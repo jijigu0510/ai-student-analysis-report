@@ -265,10 +265,11 @@
     .drop input[type=file]{display:none;}
     .drop .status{font-size:.78rem;color:var(--accent-primary);font-weight:600;margin-top:.5rem;}
     .selectors{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;margin-bottom:1.4rem;}
-    .selectors .seg-grade{display:inline-flex;background:var(--glass-bg);border:1px solid var(--panel-border);border-radius:8px;padding:3px;gap:2px;}
-    .selectors .seg-grade button{border:none;background:transparent;color:var(--text-secondary);font-weight:600;font-size:.85rem;padding:.42rem 1rem;border-radius:6px;cursor:pointer;}
-    .selectors .seg-grade button.active{background:var(--accent-primary);color:#fff;}
-    .selectors .seg-grade button:disabled{opacity:.4;cursor:not-allowed;}
+    .seg-grade{display:inline-flex;background:var(--glass-bg);border:1px solid var(--panel-border);border-radius:8px;padding:3px;gap:2px;}
+    .seg-grade button{border:none;background:transparent;color:var(--text-secondary);font-weight:600;font-size:.85rem;padding:.42rem 1rem;border-radius:6px;cursor:pointer;transition:background .12s,color .12s;}
+    .seg-grade button.active{background:var(--accent-primary);color:#fff;}
+    .seg-grade button:not(.active):hover{color:var(--text-primary);}
+    .seg-grade button:disabled{opacity:.4;cursor:not-allowed;}
     .selectors select{font-family:var(--font-sans);font-size:.9rem;padding:.5rem .7rem;border-radius:8px;
       border:1px solid var(--panel-border);background:var(--panel-bg);color:var(--text-primary);min-width:110px;cursor:pointer;}
     .selectors label{font-size:.8rem;color:var(--text-secondary);font-weight:600;margin-right:-.3rem;}
@@ -378,6 +379,62 @@
       background:#fafbfc;flex-shrink:0;}
     .reg-loading{display:flex;align-items:center;justify-content:center;flex:1;color:#8a93a3;font-size:.9rem;}
 
+    /* ---------- 업무 캘린더 ---------- */
+    .cal-bar{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between;margin:1.4rem 0 1rem;}
+    .cal-nav{display:flex;align-items:center;gap:.5rem;}
+    .cal-nav .btn{padding:.42rem .7rem;}
+    .cal-title{font-family:var(--font-serif);font-weight:600;font-size:1.15rem;color:var(--text-primary);min-width:7.2em;text-align:center;}
+    .cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;}
+    .cdow{text-align:center;font-size:.78rem;font-weight:700;color:var(--text-secondary);padding:.3rem 0;}
+    .cdow.sun{color:#e05260;} .cdow.sat{color:#4f78d6;}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+    .cal-grid .cell{min-height:94px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);
+      padding:.35rem .4rem;cursor:pointer;display:flex;flex-direction:column;gap:3px;overflow:hidden;transition:border-color .12s,background .12s;}
+    .cal-grid .cell:hover{border-color:var(--accent-primary);}
+    .cal-grid .cell.blank{border:none;background:transparent;cursor:default;}
+    .cal-grid .cell.sel{border-color:var(--accent-primary);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent-primary) inset;}
+    .cal-grid .cnum{font-size:.82rem;font-weight:700;color:var(--text-primary);width:1.7em;height:1.7em;
+      display:inline-flex;align-items:center;justify-content:center;border-radius:50%;}
+    .cal-grid .cell.sun .cnum{color:#e05260;} .cal-grid .cell.sat .cnum{color:#4f78d6;}
+    .cal-grid .cell.today .cnum{background:var(--accent-primary);color:#fff;}
+    .cal-grid .cell.today.sun .cnum,.cal-grid .cell.today.sat .cnum{color:#fff;}
+    .cchips{display:flex;flex-direction:column;gap:2px;overflow:hidden;}
+    .cchip{font-size:.66rem;font-weight:600;color:#fff;background:var(--cc);border-radius:4px;padding:1px 5px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .cmore{font-size:.64rem;color:var(--text-secondary);font-weight:700;padding-left:2px;}
+    .cal-day{margin-top:1.4rem;border-top:1px solid var(--panel-border);padding-top:1.1rem;}
+    .cday-head{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin-bottom:.85rem;}
+    .cday-head h3{margin:0;font-family:var(--font-serif);font-weight:600;font-size:1.08rem;color:var(--text-primary);}
+    .cday-count{font-size:.82rem;color:var(--accent-primary);font-weight:700;margin-left:.3rem;}
+    .cday-list{display:flex;flex-direction:column;gap:.6rem;}
+    .cday-empty{color:var(--text-secondary);font-size:.88rem;padding:1.6rem;text-align:center;
+      border:1.5px dashed var(--panel-border);border-radius:12px;}
+    .cev{display:flex;gap:.8rem;align-items:flex-start;border:1px solid var(--panel-border);border-left:4px solid var(--cc);
+      border-radius:10px;padding:.7rem .9rem;background:var(--panel-bg);}
+    .cev-main{flex:1;min-width:0;}
+    .cev-top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.25rem;}
+    .cev-cat{font-size:.72rem;font-weight:700;color:#fff;background:var(--cc);border-radius:5px;padding:1px 8px;}
+    .cev-meta{font-size:.78rem;color:var(--text-secondary);font-weight:600;}
+    .cev-body{font-size:.9rem;color:var(--text-primary);line-height:1.5;word-break:break-word;}
+    .cev-empty{color:var(--text-muted);}
+    .cev-acts{display:flex;gap:.35rem;flex-shrink:0;}
+    .cev-acts .btn{padding:.35rem .6rem;font-size:.76rem;}
+    .cal-modal{background:var(--panel-bg);border-radius:14px;max-width:520px;width:100%;max-height:92vh;
+      display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+    .cal-modal .modal-bar{display:flex;justify-content:space-between;align-items:center;gap:1rem;
+      padding:.9rem 1.2rem;border-bottom:1px solid var(--panel-border);}
+    .cal-modal .modal-bar h3{margin:0;font-family:var(--font-serif);font-weight:600;font-size:1.05rem;color:var(--text-primary);}
+    .cal-modal .modal-close{border:none;background:transparent;font-size:1.5rem;cursor:pointer;color:var(--text-muted);line-height:1;}
+    .cal-form{padding:1.1rem 1.2rem 1.2rem;display:flex;flex-direction:column;gap:.85rem;overflow:auto;}
+    .cfl{display:flex;flex-direction:column;gap:.3rem;font-size:.8rem;font-weight:700;color:var(--text-secondary);}
+    .cfl2{display:flex;gap:.8rem;} .cfl2 .cfl{flex:1;min-width:0;}
+    .cal-form input,.cal-form select,.cal-form textarea{font-family:var(--font-sans);font-size:.9rem;color:var(--text-primary);
+      background:var(--glass-bg);border:1px solid var(--panel-border);border-radius:8px;padding:.5rem .65rem;font-weight:500;width:100%;box-sizing:border-box;}
+    .cal-form textarea{resize:vertical;line-height:1.5;}
+    .cal-form input:focus,.cal-form select:focus,.cal-form textarea:focus{outline:none;border-color:var(--accent-primary);}
+    .cf-actions{display:flex;gap:.5rem;justify-content:flex-end;align-items:center;margin-top:.3rem;}
+    @media(max-width:560px){ .cal-grid .cell{min-height:64px;} .cfl2{flex-direction:column;} }
+
     @media print{
       body.printing *{visibility:hidden !important;}
       body.printing .print-target,body.printing .print-target *{visibility:visible !important;}
@@ -468,6 +525,7 @@
     set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
   };
   const WORK_MENU = [
+    { key:'grade3',   group:'3학년부', icon:'🎓', items:[] },
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
       { id:'schedule',  name:'학사일정', desc:'학사일정을 등록하고 공유합니다.' },
@@ -483,6 +541,8 @@
     { key:'character', group:'인성인권', icon:'🤝', items:[] },
     { key:'regulations', group:'각종 규정 확인하기', icon:'📋',
       direct:{ id:'regulations', name:'각종 규정 확인하기', desc:'학업성적관리 시행지침 등 학교 규정·지침 문서(.hwpx·.pdf)를 올려 보관하고, 미리보기와 다운로드를 제공합니다.' } },
+    { key:'forms', group:'각종 서식 다운받기', icon:'🗂️',
+      direct:{ id:'forms', name:'각종 서식 다운받기', desc:'각종 공문·보고·행사 서식 파일(.hwpx·.pdf)을 올려 보관하고, 미리보기와 다운로드를 제공합니다.' } },
   ];
 
   // 진학: index.html(진학지도 프로그램)을 iframe으로 내장.
@@ -591,6 +651,7 @@
     // 구현된 기능으로 분기
     if(item.id==='curr-student'){ Curriculum.render(group,item); return; }
     if(item.id==='regulations'){ Regulations.render(group,item); return; }
+    if(item.id==='forms'){ Forms.render(group,item); return; }
     if(item.id==='timetable'){ SchoolTimetable.render(group,item); return; }
     content.innerHTML=`
       <div class="crumb">업무 · ${group.group}</div>
@@ -605,32 +666,8 @@
   }
 
   function renderWorkHome(){
-    content.innerHTML=`
-      <div class="crumb">업무</div>
-      <h1 class="page-title">학년부 업무</h1>
-      <p class="page-desc">왼쪽 메뉴에서 업무 영역을 선택하세요. 대그룹은 교무학사·연구평가·교육과정·기숙사·방과후·정보방송·인성인권·각종 규정 확인하기로 구성되어 있으며, 세부 메뉴는 차례로 추가됩니다.</p>
-      <div class="card-grid">
-        ${WORK_MENU.map(g=>`
-          <div class="mini-card" data-group="${g.key}">
-            <span class="mc-num">${g.icon}</span>
-            <span class="mc-name">${g.group}</span>
-          </div>`).join('')}
-      </div>`;
-    content.querySelectorAll('.mini-card').forEach(c=>{
-      c.onclick=()=>{
-        const key=c.dataset.group;
-        const g=WORK_MENU.find(x=>x.key===key);
-        const idx=WORK_MENU.indexOf(g);
-        if(g && g.direct){   // 대그룹 자체가 기능이면 바로 열기
-          selectWorkItem(g,g.direct);
-          setActive(nav.querySelectorAll('.nav-group')[idx]?.querySelector('.nav-group-head'));
-          closeMobile(); return;
-        }
-        const groups=nav.querySelectorAll('.nav-group');
-        WORK_MENU.forEach((gg,i)=>{ if(gg.key===key) groups[i]?.classList.add('open'); });
-        groups[idx]?.scrollIntoView({behavior:'smooth',block:'nearest'});
-      };
-    });
+    // 업무 첫 화면 = 월 단위 일정 캘린더
+    WorkCalendar.render();
   }
 
   function renderAdmissionHome(){
@@ -1085,8 +1122,9 @@
      각종 규정 확인하기 (연구평가 > regulations)
      .hwpx / .pdf 문서를 이 브라우저(IndexedDB)에 보관 → 미리보기·다운로드
      ============================================================ */
-  const Regulations = (function(){
-    const DB='bago_regs', STORE='files', VER=1;
+  function makeDocLib(cfg){
+    const DB=cfg.DB, STORE='files', VER=1;
+    const PFX=cfg.PFX, NOUN=cfg.noun;
     const MAX=60*1024*1024;               // 파일당 60MB 제한
     let dbp=null, filter='';
 
@@ -1136,39 +1174,39 @@
       content.innerHTML=`
         <div class="feat-head">
           <div>
-            <div class="crumb">업무 · 각종 규정 확인하기</div>
-            <h1 class="page-title">각종 규정 확인하기</h1>
-            <p class="page-desc" style="margin-top:.4rem;">학교 규정·지침 문서(<b>.hwpx</b>·<b>.pdf</b>)를 올려 두면 이 브라우저에 보관되어, 언제든 미리보기·다운로드할 수 있습니다.</p>
+            <div class="crumb">업무 · ${cfg.title}</div>
+            <h1 class="page-title">${cfg.title}</h1>
+            <p class="page-desc" style="margin-top:.4rem;">${cfg.desc}</p>
           </div>
           <div class="feat-actions">
-            <label class="btn btn-accent">⬆️ 규정 파일 올리기
-              <input type="file" id="reg-file" accept=".hwpx,.pdf,application/pdf" multiple style="display:none;">
+            <label class="btn btn-accent">⬆️ ${NOUN} 파일 올리기
+              <input type="file" id="${PFX}-file" accept=".hwpx,.pdf,application/pdf" multiple style="display:none;">
             </label>
           </div>
         </div>
-        <div class="drop" id="reg-drop" style="margin-bottom:1.2rem;text-align:center;">
-          <h4 style="justify-content:center;">⬆️ 여기로 파일을 끌어다 놓거나, 위 '규정 파일 올리기'를 누르세요</h4>
+        <div class="drop" id="${PFX}-drop" style="margin-bottom:1.2rem;text-align:center;">
+          <h4 style="justify-content:center;">⬆️ 여기로 파일을 끌어다 놓거나, 위 '${NOUN} 파일 올리기'를 누르세요</h4>
           <p style="text-align:center;">여러 개를 한 번에 올릴 수 있습니다 · 지원 형식: .hwpx, .pdf</p>
-          <div class="status" id="reg-status"></div>
+          <div class="status" id="${PFX}-status"></div>
         </div>
         <div class="reg-toolbar">
-          <div class="reg-search">🔍 <input type="text" id="reg-q" placeholder="문서 이름으로 검색" value="${esc(filter)}"></div>
-          <span class="reg-count" id="reg-count"></span>
+          <div class="reg-search">🔍 <input type="text" id="${PFX}-q" placeholder="${NOUN} 이름으로 검색" value="${esc(filter)}"></div>
+          <span class="reg-count" id="${PFX}-count"></span>
         </div>
-        <div class="reg-list" id="reg-list"><div class="reg-loading">불러오는 중…</div></div>`;
+        <div class="reg-list" id="${PFX}-list"><div class="reg-loading">불러오는 중…</div></div>`;
 
-      const fileInp=document.getElementById('reg-file');
-      const statusEl=document.getElementById('reg-status');
+      const fileInp=document.getElementById(PFX+'-file');
+      const statusEl=document.getElementById(PFX+'-status');
       fileInp.onchange=e=>{ if(e.target.files.length) doUpload(e.target.files); e.target.value=''; };
 
       // 드래그&드롭
-      const drop=document.getElementById('reg-drop');
+      const drop=document.getElementById(PFX+'-drop');
       ;['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('loaded'); }));
       ;['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault();
         if(ev==='dragleave' && drop.contains(e.relatedTarget)) return; drop.classList.remove('loaded'); }));
       drop.addEventListener('drop',e=>{ if(e.dataTransfer && e.dataTransfer.files.length) doUpload(e.dataTransfer.files); });
 
-      document.getElementById('reg-q').oninput=e=>{ filter=e.target.value; drawList(); };
+      document.getElementById(PFX+'-q').oninput=e=>{ filter=e.target.value; drawList(); };
 
       function doUpload(fl){
         statusEl.style.color=''; statusEl.textContent='저장하는 중…';
@@ -1182,8 +1220,8 @@
     }
 
     function drawList(){
-      const listEl=document.getElementById('reg-list'); if(!listEl)return;
-      const countEl=document.getElementById('reg-count');
+      const listEl=document.getElementById(PFX+'-list'); if(!listEl)return;
+      const countEl=document.getElementById(PFX+'-count');
       listAll().then(recs=>{
         recs.sort((a,b)=>b.date-a.date);
         const q=filter.trim().toLowerCase();
@@ -1191,11 +1229,11 @@
         if(countEl) countEl.textContent=`총 ${recs.length}건${q?` · 검색 ${shown.length}건`:''}`;
         if(!recs.length){
           listEl.innerHTML=`<div class="reg-empty"><div class="ph-ico">📂</div>
-            <h3 style="margin:.2rem 0;">아직 올린 규정이 없습니다</h3>
+            <h3 style="margin:.2rem 0;">아직 올린 ${NOUN}이 없습니다</h3>
             <p style="margin:0;font-size:.85rem;">위에서 .hwpx 또는 .pdf 파일을 올리면 여기에 목록으로 쌓입니다.</p></div>`;
           return;
         }
-        if(!shown.length){ listEl.innerHTML=`<div class="reg-empty"><div class="ph-ico">🔍</div><p style="margin:0;">'${esc(filter)}'에 해당하는 문서가 없습니다.</p></div>`; return; }
+        if(!shown.length){ listEl.innerHTML=`<div class="reg-empty"><div class="ph-ico">🔍</div><p style="margin:0;">'${esc(filter)}'에 해당하는 ${NOUN}이 없습니다.</p></div>`; return; }
         listEl.innerHTML=shown.map(r=>`
           <div class="reg-item">
             <span class="reg-ico">${r.kind==='pdf'?'📕':'📘'}</span>
@@ -1233,18 +1271,18 @@
 
     // ----- 미리보기 -----
     let curUrl=null;
-    function closeModal(){ const ov=document.getElementById('reg-overlay'); if(ov)ov.remove();
+    function closeModal(){ const ov=document.getElementById(PFX+'-overlay'); if(ov)ov.remove();
       if(curUrl){ URL.revokeObjectURL(curUrl); curUrl=null; } document.removeEventListener('keydown',onKey); }
     function onKey(e){ if(e.key==='Escape')closeModal(); }
     function openModal(name, bodyHtml, noteHtml){
       closeModal();
-      const ov=document.createElement('div'); ov.className='reg-overlay'; ov.id='reg-overlay';
+      const ov=document.createElement('div'); ov.className='reg-overlay'; ov.id=PFX+'-overlay';
       ov.innerHTML=`<div class="reg-modal">
         <div class="modal-bar">
           <h3>${esc(name)}</h3>
           <div style="display:flex;gap:.5rem;align-items:center;">
-            <button class="btn" id="reg-m-dl">⬇️ 다운로드</button>
-            <button class="modal-close" id="reg-m-x" title="닫기 (Esc)">×</button>
+            <button class="btn" id="${PFX}-m-dl">⬇️ 다운로드</button>
+            <button class="modal-close" id="${PFX}-m-x" title="닫기 (Esc)">×</button>
           </div>
         </div>
         ${bodyHtml}
@@ -1252,7 +1290,7 @@
       </div>`;
       ov.addEventListener('click',e=>{ if(e.target===ov)closeModal(); });
       document.body.appendChild(ov);
-      document.getElementById('reg-m-x').onclick=closeModal;
+      document.getElementById(PFX+'-m-x').onclick=closeModal;
       document.addEventListener('keydown',onKey);
       return ov;
     }
@@ -1260,14 +1298,14 @@
     function preview(id){
       getOne(id).then(r=>{ if(!r)return;
         if(r.kind==='pdf'){
-          const ov=openModal(r.name, `<div class="reg-view" id="reg-view"><div class="reg-loading">PDF를 불러오는 중…</div></div>`,
+          const ov=openModal(r.name, `<div class="reg-view" id="${PFX}-view"><div class="reg-loading">PDF를 불러오는 중…</div></div>`,
             'PDF 원본 미리보기입니다. 상단 다운로드로 원본을 저장할 수 있습니다.');
-          document.getElementById('reg-m-dl').onclick=()=>download(id);
-          renderPdf(r.blob, ov.querySelector('#reg-view'));
+          document.getElementById(PFX+'-m-dl').onclick=()=>download(id);
+          renderPdf(r.blob, ov.querySelector('#'+PFX+'-view'));
         }else{
           const ov=openModal(r.name, `<div class="reg-text"><div class="reg-loading">한글 문서를 읽는 중…</div></div>`,
             '한글 문서(.hwpx)는 <b>글자 내용만</b> 추출한 미리보기입니다. 표·그림·서식은 다운로드한 원본에서 확인하세요.');
-          document.getElementById('reg-m-dl').onclick=()=>download(id);
+          document.getElementById(PFX+'-m-dl').onclick=()=>download(id);
           hwpxText(r.blob).then(txt=>{
             const box=ov.querySelector('.reg-text');
             if(!box)return;
@@ -1341,7 +1379,11 @@
     }
 
     return { render };
-  })();
+  }
+  const Regulations = makeDocLib({ DB:'bago_regs', PFX:'reg', title:'각종 규정 확인하기', noun:'규정',
+    desc:'학교 규정·지침 문서(<b>.hwpx</b>·<b>.pdf</b>)를 올려 두면 이 브라우저에 보관되어, 언제든 미리보기·다운로드할 수 있습니다.' });
+  const Forms = makeDocLib({ DB:'bago_forms', PFX:'frm', title:'각종 서식 다운받기', noun:'서식',
+    desc:'각종 공문·보고·행사 서식 파일(<b>.hwpx</b>·<b>.pdf</b>)을 올려 두면 이 브라우저에 보관되어, 언제든 미리보기·다운로드할 수 있습니다.' });
 
   /* ============================================================
      교무학사 > 시간표 — NEIS 고등학교 시간표(hisTimetable)
@@ -1454,6 +1496,197 @@
         </div>
         <div class="stt-wrap"><table class="tt" style="min-width:${120+classes.length*110}px;">
           <thead>${head}</thead><tbody>${bodyRows}</tbody></table></div>`;
+    }
+
+    return { render };
+  })();
+
+  /* ====================== 업무 캘린더(월 일정) ====================== */
+  const WorkCalendar = (function(){
+    const DB='bago_cal', STORE='events', VER=1;
+    const CATS=[
+      {name:'교무학사', c:'#5e6ad2'},
+      {name:'연구평가', c:'#0ea5e9'},
+      {name:'교육과정', c:'#10b981'},
+      {name:'기숙사',   c:'#f59e0b'},
+      {name:'방과후',   c:'#8b5cf6'},
+      {name:'정보방송', c:'#ec4899'},
+      {name:'국제교류', c:'#14b8a6'},
+      {name:'1학년부',  c:'#ef4444'},
+      {name:'2학년부',  c:'#d97706'},
+      {name:'3학년부',  c:'#6366f1'},
+    ];
+    const CATC={}; CATS.forEach(c=>CATC[c.name]=c.c);
+    const DOW=['일','월','화','수','목','금','토'];
+    let dbp=null, vy, vm, sel, cache=[];
+
+    function openDB(){
+      if(dbp) return dbp;
+      dbp=new Promise((res,rej)=>{
+        const rq=indexedDB.open(DB,VER);
+        rq.onupgradeneeded=()=>{ const db=rq.result;
+          if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE,{keyPath:'id',autoIncrement:true}); };
+        rq.onsuccess=()=>res(rq.result);
+        rq.onerror=()=>rej(rq.error||new Error('저장소를 열 수 없습니다.'));
+      });
+      return dbp;
+    }
+    function tx(mode){ return openDB().then(db=>db.transaction(STORE,mode).objectStore(STORE)); }
+    function reqP(r){ return new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+    function allEvents(){ return tx('readonly').then(s=>reqP(s.getAll())); }
+    function addEv(rec){ return tx('readwrite').then(s=>reqP(s.add(rec))); }
+    function putEv(rec){ return tx('readwrite').then(s=>reqP(s.put(rec))); }
+    function delEv(id){ return tx('readwrite').then(s=>reqP(s.delete(id))); }
+
+    function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function pad(n){ return String(n).padStart(2,'0'); }
+    function ymd(y,m,d){ return `${y}-${pad(m+1)}-${pad(d)}`; }
+    function todayStr(){ const t=new Date(); return ymd(t.getFullYear(),t.getMonth(),t.getDate()); }
+    function parse(s){ const a=s.split('-').map(Number); return new Date(a[0],a[1]-1,a[2]); }
+    function fmtKDate(s){ const d=parse(s); return `${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; }
+    function evOfDay(ds){ return cache.filter(e=>e.date===ds).sort((a,b)=>(a.time||'').localeCompare(b.time||'')); }
+
+    function render(){
+      content.classList.remove('frame-mode');
+      if(vy===undefined){ const t=new Date(); vy=t.getFullYear(); vm=t.getMonth(); sel=todayStr(); }
+      content.innerHTML=`
+        <div class="crumb">업무</div>
+        <h1 class="page-title">학년부 일정</h1>
+        <p class="page-desc" style="margin-top:.3rem;">월 단위 일정표입니다. 날짜를 누르면 아래에 그날의 일정이 나오고, '＋ 일정 등록'으로 새 일정을 추가합니다.</p>
+        <div class="cal-bar">
+          <div class="cal-nav">
+            <button class="btn" id="cal-prev" title="이전 달">◀</button>
+            <div class="cal-title" id="cal-title"></div>
+            <button class="btn" id="cal-next" title="다음 달">▶</button>
+            <button class="btn" id="cal-today">오늘</button>
+          </div>
+          <button class="btn btn-accent" id="cal-add">＋ 일정 등록</button>
+        </div>
+        <div class="cal-dow">${DOW.map((d,i)=>`<div class="cdow${i===0?' sun':i===6?' sat':''}">${d}</div>`).join('')}</div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="cal-day" id="cal-day"></div>`;
+      document.getElementById('cal-prev').onclick=()=>{ vm--; if(vm<0){vm=11;vy--;} drawGrid(); };
+      document.getElementById('cal-next').onclick=()=>{ vm++; if(vm>11){vm=0;vy++;} drawGrid(); };
+      document.getElementById('cal-today').onclick=()=>{ const n=new Date(); vy=n.getFullYear(); vm=n.getMonth(); sel=todayStr(); drawGrid(); drawDay(); };
+      document.getElementById('cal-add').onclick=()=>openForm(null, sel);
+      reload();
+    }
+
+    function reload(){
+      allEvents().then(evs=>{ cache=evs||[]; drawGrid(); drawDay(); })
+        .catch(()=>{ cache=[]; drawGrid(); drawDay(); });
+    }
+
+    function drawGrid(){
+      const grid=document.getElementById('cal-grid'); if(!grid)return;
+      document.getElementById('cal-title').textContent=`${vy}년 ${vm+1}월`;
+      const startDow=new Date(vy,vm,1).getDay();
+      const days=new Date(vy,vm+1,0).getDate();
+      const tstr=todayStr();
+      let cells='';
+      for(let i=0;i<startDow;i++) cells+=`<div class="cell blank"></div>`;
+      for(let d=1;d<=days;d++){
+        const ds=ymd(vy,vm,d), dow=new Date(vy,vm,d).getDay(), evs=evOfDay(ds);
+        const chips=evs.slice(0,3).map(e=>`<span class="cchip" style="--cc:${CATC[e.cat]||'#888'}" title="${esc(e.cat)}${e.time?' · '+esc(e.time):''}">${esc(e.content||e.cat)}</span>`).join('');
+        const more=evs.length>3?`<span class="cmore">+${evs.length-3}건 더</span>`:'';
+        cells+=`<div class="cell${ds===tstr?' today':''}${ds===sel?' sel':''}${dow===0?' sun':dow===6?' sat':''}" data-d="${ds}">
+          <span class="cnum">${d}</span>${(chips||more)?`<div class="cchips">${chips}${more}</div>`:''}</div>`;
+      }
+      grid.innerHTML=cells;
+      grid.querySelectorAll('.cell[data-d]').forEach(c=>{
+        c.onclick=()=>{ sel=c.dataset.d;
+          grid.querySelectorAll('.cell').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); drawDay(); };
+      });
+    }
+
+    function cardHtml(e){
+      const col=CATC[e.cat]||'#888';
+      const meta=[e.time?`🕑 ${esc(e.time)}`:'', e.place?`📍 ${esc(e.place)}`:''].filter(Boolean).join(' · ');
+      const body=esc(e.content||'').replace(/\n/g,'<br>') || '<span class="cev-empty">(내용 없음)</span>';
+      return `<div class="cev" style="--cc:${col}">
+        <div class="cev-main">
+          <div class="cev-top"><span class="cev-cat" style="--cc:${col}">${esc(e.cat)}</span>${meta?`<span class="cev-meta">${meta}</span>`:''}</div>
+          <div class="cev-body">${body}</div>
+        </div>
+        <div class="cev-acts">
+          <button class="btn" data-ev="${e.id}" data-act="edit">수정</button>
+          <button class="btn" data-ev="${e.id}" data-act="del">삭제</button>
+        </div>
+      </div>`;
+    }
+
+    function drawDay(){
+      const panel=document.getElementById('cal-day'); if(!panel)return;
+      const evs=evOfDay(sel);
+      panel.innerHTML=`
+        <div class="cday-head">
+          <h3>${fmtKDate(sel)} 일정<span class="cday-count">${evs.length}건</span></h3>
+          <button class="btn btn-accent" id="cday-add">＋ 이 날짜에 추가</button>
+        </div>
+        ${evs.length ? `<div class="cday-list">${evs.map(cardHtml).join('')}</div>`
+          : `<div class="cday-empty">이 날짜에 등록된 일정이 없습니다.<br>'＋ 이 날짜에 추가'로 일정을 넣어 보세요.</div>`}`;
+      document.getElementById('cday-add').onclick=()=>openForm(null, sel);
+      panel.querySelectorAll('button[data-ev]').forEach(b=>{
+        const id=+b.dataset.ev, act=b.dataset.act;
+        b.onclick=()=>{ const ev=cache.find(x=>x.id===id); if(!ev)return;
+          if(act==='edit')openForm(ev, ev.date); else removeEv(ev); };
+      });
+    }
+
+    function removeEv(ev){
+      if(!confirm(`이 일정을 삭제할까요?\n\n[${ev.cat}] ${ev.content||''}`))return;
+      delEv(ev.id).then(reload);
+    }
+
+    // ----- 등록/수정 폼 -----
+    let onKey=null;
+    function closeForm(){ const ov=document.getElementById('cal-overlay'); if(ov)ov.remove();
+      if(onKey){ document.removeEventListener('keydown',onKey); onKey=null; } }
+    function openForm(ev, defDate){
+      closeForm();
+      const editing=!!ev;
+      const ov=document.createElement('div'); ov.className='reg-overlay'; ov.id='cal-overlay';
+      ov.innerHTML=`<div class="cal-modal">
+        <div class="modal-bar"><h3>${editing?'일정 수정':'일정 등록'}</h3>
+          <button class="modal-close" id="cal-x" title="닫기 (Esc)">×</button></div>
+        <div class="cal-form">
+          <label class="cfl">날짜<input type="date" id="cf-date" value="${editing?ev.date:defDate}"></label>
+          <label class="cfl">대분류
+            <select id="cf-cat">${CATS.map(c=>`<option value="${c.name}"${editing&&ev.cat===c.name?' selected':''}>${c.name}</option>`).join('')}</select>
+          </label>
+          <div class="cfl2">
+            <label class="cfl">장소<input type="text" id="cf-place" placeholder="예: 본관 3층 회의실" value="${editing?esc(ev.place||''):''}"></label>
+            <label class="cfl">시간<input type="text" id="cf-time" placeholder="예: 14:00, 3교시, 오후 2시" value="${editing?esc(ev.time||''):''}"></label>
+          </div>
+          <label class="cfl">일정 내용<textarea id="cf-content" rows="4" placeholder="일정 내용을 입력하세요">${editing?esc(ev.content||''):''}</textarea></label>
+          <div class="cf-actions">
+            ${editing?`<button class="btn" id="cf-del" style="margin-right:auto;color:#d9534f;border-color:#e8b4b4;">삭제</button>`:''}
+            <button class="btn" id="cf-cancel">취소</button>
+            <button class="btn btn-accent" id="cf-save">${editing?'저장':'등록'}</button>
+          </div>
+        </div>
+      </div>`;
+      ov.addEventListener('click',e=>{ if(e.target===ov)closeForm(); });
+      document.body.appendChild(ov);
+      document.getElementById('cal-x').onclick=closeForm;
+      document.getElementById('cf-cancel').onclick=closeForm;
+      onKey=e=>{ if(e.key==='Escape')closeForm(); };
+      document.addEventListener('keydown',onKey);
+      if(editing) document.getElementById('cf-del').onclick=()=>{ closeForm(); removeEv(ev); };
+      document.getElementById('cf-date').focus();
+      document.getElementById('cf-save').onclick=()=>{
+        const date=document.getElementById('cf-date').value;
+        const cat=document.getElementById('cf-cat').value;
+        const place=document.getElementById('cf-place').value.trim();
+        const time=document.getElementById('cf-time').value.trim();
+        const cont=document.getElementById('cf-content').value.trim();
+        if(!date){ alert('날짜를 선택하세요.'); return; }
+        if(!cont){ alert('일정 내용을 입력하세요.'); return; }
+        const rec={ date, cat, place, time, content:cont, created: editing?(ev.created||Date.now()):Date.now() };
+        const p = editing ? putEv(Object.assign({id:ev.id},rec)) : addEv(rec);
+        p.then(()=>{ sel=date; vy=+date.slice(0,4); vm=+date.slice(5,7)-1; closeForm(); reload(); })
+         .catch(err=>alert('저장하지 못했습니다: '+(err&&err.message||err)));
+      };
     }
 
     return { render };
