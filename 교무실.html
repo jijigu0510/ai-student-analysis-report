@@ -433,6 +433,12 @@
     .cal-form textarea{resize:vertical;line-height:1.5;}
     .cal-form input:focus,.cal-form select:focus,.cal-form textarea:focus{outline:none;border-color:var(--accent-primary);}
     .cf-actions{display:flex;gap:.5rem;justify-content:flex-end;align-items:center;margin-top:.3rem;}
+    .cal-status{margin:-.2rem 0 .3rem;font-size:.82rem;}
+    .cal-status.loading{color:var(--text-secondary);}
+    .cal-status.error{color:#d9534f;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;
+      background:rgba(217,83,79,.08);border:1px solid rgba(217,83,79,.28);border-radius:8px;padding:.55rem .75rem;}
+    .cal-status .cal-s-msg{color:var(--text-secondary);font-weight:500;}
+    .cal-status.error .btn{padding:.3rem .6rem;font-size:.76rem;}
     @media(max-width:560px){ .cal-grid .cell{min-height:64px;} .cfl2{flex-direction:column;} }
 
     @media print{
@@ -1503,7 +1509,7 @@
 
   /* ====================== 업무 캘린더(월 일정) ====================== */
   const WorkCalendar = (function(){
-    const DB='bago_cal', STORE='events', VER=1;
+    const API='/api/calendar';
     const CATS=[
       {name:'교무학사', c:'#5e6ad2'},
       {name:'연구평가', c:'#0ea5e9'},
@@ -1518,31 +1524,27 @@
     ];
     const CATC={}; CATS.forEach(c=>CATC[c.name]=c.c);
     const DOW=['일','월','화','수','목','금','토'];
-    let dbp=null, vy, vm, sel, cache=[];
+    let vy, vm, sel, cache=[];
 
-    function openDB(){
-      if(dbp) return dbp;
-      dbp=new Promise((res,rej)=>{
-        const rq=indexedDB.open(DB,VER);
-        rq.onupgradeneeded=()=>{ const db=rq.result;
-          if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE,{keyPath:'id',autoIncrement:true}); };
-        rq.onsuccess=()=>res(rq.result);
-        rq.onerror=()=>rej(rq.error||new Error('저장소를 열 수 없습니다.'));
+    // 서버(Vercel /api/calendar → GAS → Google 스프레드시트) 호출 — 선생님들과 공유 저장
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body
+        ? { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) }
+        : { method:'GET' };
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
+        const txt=await r.text(); let j;
+        try{ j=JSON.parse(txt); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j && j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
       });
-      return dbp;
     }
-    function tx(mode){ return openDB().then(db=>db.transaction(STORE,mode).objectStore(STORE)); }
-    function reqP(r){ return new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
-    function allEvents(){ return tx('readonly').then(s=>reqP(s.getAll())); }
-    function addEv(rec){ return tx('readwrite').then(s=>reqP(s.add(rec))); }
-    function putEv(rec){ return tx('readwrite').then(s=>reqP(s.put(rec))); }
-    function delEv(id){ return tx('readwrite').then(s=>reqP(s.delete(id))); }
 
     function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function pad(n){ return String(n).padStart(2,'0'); }
     function ymd(y,m,d){ return `${y}-${pad(m+1)}-${pad(d)}`; }
     function todayStr(){ const t=new Date(); return ymd(t.getFullYear(),t.getMonth(),t.getDate()); }
-    function parse(s){ const a=s.split('-').map(Number); return new Date(a[0],a[1]-1,a[2]); }
+    function parse(s){ const a=String(s).split('-').map(Number); return new Date(a[0],a[1]-1,a[2]); }
     function fmtKDate(s){ const d=parse(s); return `${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; }
     function evOfDay(ds){ return cache.filter(e=>e.date===ds).sort((a,b)=>(a.time||'').localeCompare(b.time||'')); }
 
@@ -1552,7 +1554,7 @@
       content.innerHTML=`
         <div class="crumb">업무</div>
         <h1 class="page-title">학년부 일정</h1>
-        <p class="page-desc" style="margin-top:.3rem;">월 단위 일정표입니다. 날짜를 누르면 아래에 그날의 일정이 나오고, '＋ 일정 등록'으로 새 일정을 추가합니다.</p>
+        <p class="page-desc" style="margin-top:.3rem;">여러 선생님이 함께 보는 공유 일정표입니다. 날짜를 누르면 아래에 그날의 일정이 나오고, '＋ 일정 등록'으로 새 일정을 추가합니다.</p>
         <div class="cal-bar">
           <div class="cal-nav">
             <button class="btn" id="cal-prev" title="이전 달">◀</button>
@@ -1562,19 +1564,34 @@
           </div>
           <button class="btn btn-accent" id="cal-add">＋ 일정 등록</button>
         </div>
+        <div class="cal-status" id="cal-status"></div>
         <div class="cal-dow">${DOW.map((d,i)=>`<div class="cdow${i===0?' sun':i===6?' sat':''}">${d}</div>`).join('')}</div>
         <div class="cal-grid" id="cal-grid"></div>
         <div class="cal-day" id="cal-day"></div>`;
-      document.getElementById('cal-prev').onclick=()=>{ vm--; if(vm<0){vm=11;vy--;} drawGrid(); };
-      document.getElementById('cal-next').onclick=()=>{ vm++; if(vm>11){vm=0;vy++;} drawGrid(); };
-      document.getElementById('cal-today').onclick=()=>{ const n=new Date(); vy=n.getFullYear(); vm=n.getMonth(); sel=todayStr(); drawGrid(); drawDay(); };
+      document.getElementById('cal-prev').onclick=()=>{ vm--; if(vm<0){vm=11;vy--;} reload(); };
+      document.getElementById('cal-next').onclick=()=>{ vm++; if(vm>11){vm=0;vy++;} reload(); };
+      document.getElementById('cal-today').onclick=()=>{ const n=new Date(); vy=n.getFullYear(); vm=n.getMonth(); sel=todayStr(); reload(); };
       document.getElementById('cal-add').onclick=()=>openForm(null, sel);
-      reload();
+      drawGrid(); drawDay(); reload();
+    }
+
+    function setStatus(kind, msg){
+      const el=document.getElementById('cal-status'); if(!el)return;
+      if(kind==='loading'){ el.className='cal-status loading'; el.textContent='일정 불러오는 중…'; }
+      else if(kind==='error'){ el.className='cal-status error';
+        el.innerHTML=`⚠ 공유 일정 서버에 연결하지 못했습니다. <span class="cal-s-msg">${esc(msg||'')}</span> <button class="btn" id="cal-retry">다시 시도</button>`;
+        const rb=document.getElementById('cal-retry'); if(rb) rb.onclick=reload;
+      } else { el.className='cal-status'; el.textContent=''; }
     }
 
     function reload(){
-      allEvents().then(evs=>{ cache=evs||[]; drawGrid(); drawDay(); })
-        .catch(()=>{ cache=[]; drawGrid(); drawDay(); });
+      const rvy=vy, rvm=vm;
+      setStatus('loading'); drawGrid(); drawDay();
+      const from=ymd(vy,vm,1), to=ymd(vy,vm,new Date(vy,vm+1,0).getDate());
+      api({action:'list', from, to}).then(j=>{
+        if(rvy!==vy||rvm!==vm) return;          // 그 사이 달이 바뀌면 이 응답은 버림
+        cache=(j&&j.events)||[]; setStatus(''); drawGrid(); drawDay();
+      }).catch(err=>{ if(rvy!==vy||rvm!==vm) return; setStatus('error', err&&err.message||err); });
     }
 
     function drawGrid(){
@@ -1627,15 +1644,17 @@
           : `<div class="cday-empty">이 날짜에 등록된 일정이 없습니다.<br>'＋ 이 날짜에 추가'로 일정을 넣어 보세요.</div>`}`;
       document.getElementById('cday-add').onclick=()=>openForm(null, sel);
       panel.querySelectorAll('button[data-ev]').forEach(b=>{
-        const id=+b.dataset.ev, act=b.dataset.act;
-        b.onclick=()=>{ const ev=cache.find(x=>x.id===id); if(!ev)return;
+        const id=b.dataset.ev, act=b.dataset.act;
+        b.onclick=()=>{ const ev=cache.find(x=>String(x.id)===String(id)); if(!ev)return;
           if(act==='edit')openForm(ev, ev.date); else removeEv(ev); };
       });
     }
 
     function removeEv(ev){
       if(!confirm(`이 일정을 삭제할까요?\n\n[${ev.cat}] ${ev.content||''}`))return;
-      delEv(ev.id).then(reload);
+      setStatus('loading');
+      api({}, {action:'delete', id:ev.id}).then(reload)
+        .catch(e=>{ setStatus(''); alert('삭제하지 못했습니다: '+(e&&e.message||e)); });
     }
 
     // ----- 등록/수정 폼 -----
@@ -1674,7 +1693,8 @@
       document.addEventListener('keydown',onKey);
       if(editing) document.getElementById('cf-del').onclick=()=>{ closeForm(); removeEv(ev); };
       document.getElementById('cf-date').focus();
-      document.getElementById('cf-save').onclick=()=>{
+      const saveBtn=document.getElementById('cf-save');
+      saveBtn.onclick=()=>{
         const date=document.getElementById('cf-date').value;
         const cat=document.getElementById('cf-cat').value;
         const place=document.getElementById('cf-place').value.trim();
@@ -1682,10 +1702,12 @@
         const cont=document.getElementById('cf-content').value.trim();
         if(!date){ alert('날짜를 선택하세요.'); return; }
         if(!cont){ alert('일정 내용을 입력하세요.'); return; }
-        const rec={ date, cat, place, time, content:cont, created: editing?(ev.created||Date.now()):Date.now() };
-        const p = editing ? putEv(Object.assign({id:ev.id},rec)) : addEv(rec);
-        p.then(()=>{ sel=date; vy=+date.slice(0,4); vm=+date.slice(5,7)-1; closeForm(); reload(); })
-         .catch(err=>alert('저장하지 못했습니다: '+(err&&err.message||err)));
+        saveBtn.disabled=true; saveBtn.textContent=editing?'저장 중…':'등록 중…';
+        const payload = editing
+          ? {action:'update', id:ev.id, date, cat, place, time, content:cont}
+          : {action:'add', date, cat, place, time, content:cont};
+        api({}, payload).then(()=>{ sel=date; vy=+date.slice(0,4); vm=+date.slice(5,7)-1; closeForm(); reload(); })
+         .catch(err=>{ saveBtn.disabled=false; saveBtn.textContent=editing?'저장':'등록'; alert('저장하지 못했습니다: '+(err&&err.message||err)); });
       };
     }
 
