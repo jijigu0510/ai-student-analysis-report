@@ -328,6 +328,8 @@
       border:1.5px dashed var(--panel-border);border-radius:12px;}
     .stt-msg .ph-ico{font-size:2.3rem;margin-bottom:.5rem;}
     table.tt td .s-sub.boging{color:#c77b17;}
+    table.tt td .s-set{display:inline-block;min-width:1.2em;padding:0 .3em;margin-bottom:2px;border-radius:5px;background:#eaeefb;color:#2b3550;border:1px solid #cdd6ef;font-size:.66rem;font-weight:800;line-height:1.5;}
+    html.dark table.tt td .s-set{background:rgba(120,140,220,.18);color:#c7d2f0;border-color:rgba(120,140,220,.35);}
     table.tt td.today-col{background:#fff7e6;}
     html.dark table.tt td.today-col{background:rgba(214,158,46,.14);}
 
@@ -1359,6 +1361,18 @@
     function dObj(y){ return new Date(+y.slice(0,4), +y.slice(4,6)-1, +y.slice(6,8)); }
     function shift(y,delta){ const d=dObj(y); d.setDate(d.getDate()+delta); return ymdOf(d); }
     function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+    // NEIS는 세트 알파벳을 주지 않으므로, 학생용 시간표 번들(BAGO_TIMETABLE_2026_2)에서
+    // (학년·반·요일·교시) 위치로 세트(A~I)를 찾아 붙인다. 세트는 학년 공통(전 반 동일).
+    // 2·3학년만 번들이 있고, 월~금·정규 세트수업 칸에만 세트가 있다.
+    function setAt(grade, classNm, perio, ymd){
+      const T=window.BAGO_TIMETABLE_2026_2;
+      if(!T||!T[grade]) return '';                 // 1학년 등 세트 데이터 없음
+      const dow=dObj(ymd).getDay();                // 0=일..6=토
+      if(dow<1||dow>5) return '';                  // 월~금만
+      const cls=T[grade][(+classNm)-1]; if(!cls) return '';   // 1반→0
+      const cell=cls[(dow-1)*7+(+perio-1)];        // 월1=0 … 금7=34
+      return (cell&&cell.t==='s'&&cell.set)?cell.set:'';
+    }
 
     function render(group){
       content.classList.remove('frame-mode');
@@ -1428,7 +1442,9 @@
           const v=(grid[p]||{})[c];
           if(!v) return `<td class="free">·</td>`;
           const bo=/^\[보강\]/.test(v);
-          return `<td><span class="s-sub${bo?' boging':''}">${esc(v)}</span></td>`;
+          const st=setAt(grade,c,p,ymd);
+          const badge=st?`<span class="s-set" title="세트 ${st}">${st}</span>`:'';
+          return `<td>${badge}<span class="s-sub${bo?' boging':''}">${esc(v)}</span></td>`;
         }).join('')+`</tr>`;
       }
       const d=dObj(ymd);
