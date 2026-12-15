@@ -34,6 +34,25 @@
   </script>
 
   <link rel="stylesheet" href="styles.css?v=21">
+  <!-- 학년부 온라인 교무실(교무실.html) iframe 내장 모드: 중복 메뉴/상단바 숨김 -->
+  <script>
+    (function(){
+      try{
+        if(new URLSearchParams(location.search).get('embed')==='1'){
+          document.documentElement.classList.add('bago-embed');
+        }
+      }catch(e){}
+    })();
+  </script>
+  <style>
+    html.bago-embed .tabs-container,
+    html.bago-embed #drawer-backdrop,
+    html.bago-embed .tab-toggle-float,
+    html.bago-embed .app-headbar-left,
+    html.bago-embed #theme-toggle-btn,
+    html.bago-embed #download-manual-btn{ display:none !important; }
+    html.bago-embed header.header.app-topnav{ box-shadow:none; }
+  </style>
 </head>
 <body>
   <div class="app-background">
@@ -4745,6 +4764,34 @@ if (document.readyState === 'loading') {
         document.body.classList.add('light-mode');
         document.getElementById('theme-toggle-btn').textContent = '☀️';
       }
+    })();
+  </script>
+  <!-- 교무실.html에서 보낸 탭 전환 요청 처리 (iframe 내장용) -->
+  <script>
+    (function(){
+      function selectTab(id){
+        if(!id) return;
+        var btn=document.getElementById(id);
+        if(btn) btn.click();
+      }
+      window.addEventListener('load', function(){
+        try{
+          var t=new URLSearchParams(location.search).get('tab');
+          if(t) setTimeout(function(){ selectTab(t); }, 80);
+        }catch(e){}
+      });
+      window.addEventListener('message', function(ev){
+        var d=ev.data;
+        if(!d) return;
+        if(d.type==='bago-tab') selectTab(d.tab);
+        else if(d.type==='bago-theme'){
+          var light = d.theme!=='dark';
+          document.body.classList.toggle('light-mode', light);
+          try{ localStorage.setItem('themeMode', light?'light':'dark'); }catch(e){}
+          var tb=document.getElementById('theme-toggle-btn');
+          if(tb) tb.textContent = light ? '☀️' : '🌙';
+        }
+      });
     })();
   </script>
 </body>

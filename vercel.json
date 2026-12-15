@@ -4,6 +4,9 @@
   "functions": {
     "api/gas.mjs": {
       "maxDuration": 30
+    },
+    "api/neis.mjs": {
+      "maxDuration": 25
     }
   },
   "headers": [
