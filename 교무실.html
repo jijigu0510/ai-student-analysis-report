@@ -128,7 +128,7 @@
     /* 사이드바 */
     .sidebar{
       width:var(--sidebar-w);flex:none;height:calc(100% - var(--topbar-h));
-      position:fixed;top:var(--topbar-h);left:0;
+      position:fixed;top:var(--topbar-h);left:0;z-index:25;
       background:var(--sidebar-bg);border-right:1px solid var(--panel-border);
       overflow-y:auto;padding:1rem .8rem 2rem;
       transition:transform .22s ease;
@@ -485,12 +485,23 @@
     @media(max-width:860px){
       :root{--sidebar-w:250px;}
       .menu-toggle{display:flex;align-items:center;justify-content:center;}
-      .brand-title{font-size:.95rem;white-space:normal;line-height:1.2;}
+      .topbar{padding:0 .9rem;gap:.55rem;}
+      .brand{overflow:hidden;}
+      .brand-title{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .topbar-date{display:none;}
-      .sidebar{transform:translateX(-100%);z-index:20;box-shadow:4px 0 24px rgba(0,0,0,.4);}
+      .segment button{padding:.4rem .95rem;font-size:.85rem;}
+      /* 드로어: shell 밖 + 불투명 배경 → backdrop 위에서 선명하게, 탭 정상 동작 */
+      .sidebar{transform:translateX(-100%);background:var(--panel-bg);box-shadow:4px 0 24px rgba(0,0,0,.4);}
       body.menu-open .sidebar{transform:translateX(0);}
       body.menu-open .backdrop{display:block;}
-      .content{margin-left:0;padding:1.5rem 1.2rem 3rem;}
+      .content{margin-left:0;padding:1.4rem 1.1rem 3rem;}
+    }
+    @media(max-width:420px){
+      .topbar{padding:0 .7rem;gap:.45rem;}
+      .brand-logo,.brand-logo-fallback{width:28px;height:28px;}
+      .brand-title{font-size:.82rem;}
+      .segment button{padding:.38rem .72rem;font-size:.8rem;}
+      .menu-toggle{width:34px;height:34px;font-size:1rem;}
     }
   </style>
 </head>
@@ -524,13 +535,13 @@
     <button type="button" data-theme="dark">🌙 다크</button>
   </div>
 
-  <div class="shell">
-    <!-- 사이드바 -->
-    <aside class="sidebar" id="sidebar">
-      <div class="side-label" id="sideLabel">업무</div>
-      <nav id="nav"></nav>
-    </aside>
+  <!-- 사이드바: shell(z-index 레이어) 밖에 둬야 모바일에서 backdrop 위에 올라와 눌린다 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-label" id="sideLabel">업무</div>
+    <nav id="nav"></nav>
+  </aside>
 
+  <div class="shell">
     <!-- 콘텐츠 -->
     <main class="content" id="content"></main>
   </div>
