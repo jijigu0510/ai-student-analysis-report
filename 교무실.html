@@ -17,6 +17,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- 2026학년도 2학기 학생용 시간표 데이터(내장 기본값; PDF 업로드 시 대체) -->
   <script src="교육과정/timetable_2026_2.js"></script>
+  <!-- 3개년 교육과정 편성표(2026·2025·2024 입학생) 데이터 -->
+  <script src="교육과정/curriculum_data.js"></script>
   <style>
     :root{
       /* ===== 라이트 모드 (기본) ===== */
@@ -458,6 +460,171 @@
     .adm-note a{color:var(--accent-primary);}
     @media(max-width:560px){ .adm-row .val{text-align:left;} }
 
+    /* 교무학사 · 학사일정 */
+    .asch-up{display:flex;align-items:center;gap:1rem;border:2px dashed var(--panel-border);border-radius:12px;
+      padding:1.1rem 1.2rem;cursor:pointer;background:var(--soft-surface);transition:all .15s;max-width:820px;margin-bottom:1rem;}
+    .asch-up:hover,.asch-up.drag{border-color:var(--accent-primary);background:var(--accent-soft);}
+    .asch-up-ico{font-size:1.8rem;line-height:1;}
+    .asch-up-sub{color:var(--text-secondary);font-size:.85rem;margin-top:.15rem;}
+    .asch-status{min-height:1.2rem;font-size:.86rem;margin-bottom:.6rem;}
+    .asch-muted{color:var(--text-secondary);}
+    .asch-ok{color:#10b981;font-weight:600;}
+    .asch-err{color:#d9534f;font-weight:600;}
+    .asch-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem;max-width:820px;}
+    .asch-chip{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);
+      background:var(--card-hover);border:1px solid var(--panel-border);border-radius:999px;padding:.25rem .7rem;}
+    .asch-empty{color:var(--text-secondary);border:1px dashed var(--panel-border);border-radius:12px;
+      padding:2rem 1rem;text-align:center;line-height:1.7;max-width:820px;}
+    .asch-month{max-width:820px;border:1px solid var(--panel-border);border-radius:12px;overflow:hidden;margin-bottom:.9rem;background:var(--panel-bg);}
+    .asch-mhd{padding:.55rem .95rem;font-weight:700;background:var(--card-hover);border-bottom:1px solid var(--panel-border);}
+    .asch-row{display:flex;gap:.9rem;align-items:baseline;padding:.5rem .95rem;border-top:1px solid var(--panel-border);}
+    .asch-row:first-of-type{border-top:none;}
+    .asch-date{flex:none;width:4.6rem;color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums;font-size:.9rem;}
+    .asch-dow{color:var(--text-secondary);font-weight:400;font-size:.8rem;}
+    .asch-ev{font-size:.92rem;color:var(--text-primary);}
+    .asch-ev.exam{color:#d9534f;font-weight:600;}
+    .asch-ev.holiday{color:#e67e22;}
+    .asch-ev.term{color:#2f6fd9;font-weight:600;}
+    .asch-ev.eval{color:#8b5cf6;}
+    @media(max-width:560px){ .asch-date{width:3.8rem;} }
+
+    /* 교육과정 · 학년별 교육과정 확인하기 */
+    .gc-seg{display:inline-flex;gap:.25rem;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:10px;padding:.25rem;margin-bottom:.9rem;flex-wrap:wrap;}
+    .gc-seg-btn{border:none;background:transparent;color:var(--text-secondary);font-size:.9rem;font-weight:600;padding:.45rem .95rem;border-radius:7px;cursor:pointer;transition:all .12s;}
+    .gc-seg-btn:hover{color:var(--text-primary);}
+    .gc-seg-btn.on{background:var(--accent-primary);color:#fff;}
+    .gc-tools{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem;}
+    .gc-search{flex:1;min-width:180px;max-width:320px;padding:.45rem .7rem;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-size:.9rem;}
+    .gc-chk{display:inline-flex;align-items:center;gap:.35rem;font-size:.86rem;color:var(--text-secondary);cursor:pointer;}
+    .gc-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem;}
+    .gc-chip{display:inline-flex;align-items:center;font-size:.8rem;color:var(--text-secondary);background:var(--card-hover);border:1px solid var(--panel-border);border-radius:999px;padding:.25rem .7rem;}
+    .gc-empty{color:var(--text-secondary);border:1px dashed var(--panel-border);border-radius:12px;padding:1.6rem 1rem;text-align:center;max-width:820px;}
+    .gc-grp{max-width:860px;border:1px solid var(--panel-border);border-radius:12px;overflow:hidden;margin-bottom:.9rem;background:var(--panel-bg);}
+    .gc-ghd{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.6rem .95rem;background:var(--card-hover);border-bottom:1px solid var(--panel-border);}
+    .gc-gname{font-weight:700;font-size:.98rem;}
+    .gc-gtag{font-size:.76rem;color:var(--text-secondary);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:6px;padding:.1rem .45rem;}
+    .gc-gtag.req{background:var(--accent-soft);color:var(--accent-primary);border-color:transparent;font-weight:600;}
+    .gc-gtag.time{color:#2f6fd9;}
+    .gc-gcount{margin-left:auto;font-size:.78rem;color:var(--text-muted);}
+    .gc-row{display:flex;align-items:baseline;gap:.7rem;padding:.5rem .95rem;border-top:1px solid var(--panel-border);}
+    .gc-row:first-child{border-top:none;}
+    .gc-row.closed{opacity:.5;}
+    .gc-sub{flex:none;min-width:8.5rem;font-weight:600;font-size:.92rem;}
+    .gc-tags{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;font-size:.8rem;}
+    .gc-type{font-size:.72rem;font-weight:700;padding:.1rem .4rem;border-radius:5px;color:#fff;}
+    .gc-type.t-common{background:#64748b;}
+    .gc-type.t-general{background:#2f6fd9;}
+    .gc-type.t-career{background:#10b981;}
+    .gc-type.t-fusion{background:#8b5cf6;}
+    .gc-type.t-etc{background:#94a3b8;}
+    .gc-gun{color:var(--text-muted);}
+    .gc-when{color:var(--text-secondary);}
+    .gc-cr{color:var(--text-secondary);font-variant-numeric:tabular-nums;}
+    .gc-closed{color:#d9534f;font-weight:600;}
+    @media(max-width:560px){ .gc-sub{min-width:6.5rem;} }
+    /* 카드/표 보기 토글 */
+    .gc-view{display:inline-flex;gap:.2rem;margin-left:auto;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:8px;padding:.15rem;}
+    .gc-view-btn{border:none;background:transparent;color:var(--text-secondary);font-size:.82rem;font-weight:600;padding:.3rem .7rem;border-radius:6px;cursor:pointer;}
+    .gc-view-btn.on{background:var(--accent-primary);color:#fff;}
+    /* 엑셀 편성표 테이블 */
+    .gc-tbl-wrap{max-width:100%;max-height:72vh;overflow:auto;border:1px solid var(--panel-border);border-radius:12px;}
+    .gc-tbl{border-collapse:collapse;font-size:.8rem;min-width:760px;width:100%;}
+    .gc-tbl th,.gc-tbl td{border:1px solid var(--panel-border);padding:.35rem .5rem;white-space:nowrap;}
+    .gc-tbl thead th{position:sticky;top:0;z-index:2;background:var(--card-hover);font-weight:700;text-align:center;line-height:1.2;}
+    .gc-tbl tbody tr:nth-child(even){background:var(--card-hover);}
+    .gc-tbl td.g{color:var(--text-secondary);}
+    .gc-tbl td.sub{font-weight:600;}
+    .gc-tbl td.num{text-align:center;color:var(--text-muted);font-variant-numeric:tabular-nums;}
+    .gc-tbl td.num.has{color:var(--text-primary);font-weight:600;}
+    .gc-tbl td.open-c{text-align:center;color:#10b981;}
+    .gc-tbl td.closed-c{text-align:center;color:#d9534f;}
+    .gc-tbl tr.closed{opacity:.5;}
+    .gc-tbl tr.grp-top td{border-top:2px solid var(--accent-primary);}
+    /* 학년 세그먼트 · 액션 버튼 */
+    .gc-grade{display:inline-flex;gap:.2rem;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:9px;padding:.18rem;}
+    .gc-g-btn{border:none;background:transparent;color:var(--text-secondary);font-family:var(--font-sans);font-size:.82rem;font-weight:600;padding:.34rem .64rem;border-radius:6px;cursor:pointer;transition:all .15s;}
+    .gc-g-btn:hover{color:var(--text-primary);}
+    .gc-g-btn.on{background:var(--accent-primary);color:#fff;}
+    .gc-acts{display:inline-flex;gap:.4rem;margin-left:auto;}
+    .gc-abtn{border:1px solid var(--panel-border);background:var(--panel-bg);color:var(--text-primary);font-family:var(--font-sans);font-size:.82rem;font-weight:600;padding:.4rem .7rem;border-radius:9px;cursor:pointer;transition:all .15s;}
+    .gc-abtn:hover{border-color:var(--accent-primary);color:var(--accent-primary);}
+    .gc-chip.accent{background:var(--accent-soft);color:var(--accent-primary);border-color:transparent;}
+    /* 다크·라이트 공통 가독성: 헤더를 짝수행 줄무늬와 구분 */
+    .gc-tbl thead th{border-bottom:2px solid var(--accent-primary);box-shadow:0 1px 0 var(--panel-border);}
+    .gc-tbl tbody tr:nth-child(even){background:rgba(127,127,127,.06);}
+    /* 식별 열(선택그룹·교과·과목) 가로 고정 + 합계 행 */
+    .gc-tbl{table-layout:fixed;width:auto;min-width:0;}
+    .gc-tbl td.c-grp,.gc-tbl th.c-grp{position:sticky;left:0;z-index:2;}
+    .gc-tbl td.c-gun,.gc-tbl th.c-gun{position:sticky;left:66px;z-index:2;font-weight:600;}
+    .gc-tbl td.c-sub,.gc-tbl th.c-sub{position:sticky;left:118px;z-index:2;text-align:left;box-shadow:2px 0 0 var(--panel-border);}
+    .gc-tbl td.c-grp,.gc-tbl td.c-gun,.gc-tbl td.c-sub{background:var(--panel-bg);}
+    .gc-tbl thead th.c-grp,.gc-tbl thead th.c-gun,.gc-tbl thead th.c-sub{z-index:5;}
+    .gc-tbl td.g{vertical-align:middle;text-align:center;}
+    .gc-tbl td.g strong{display:block;font-size:.8rem;color:var(--text-primary);}
+    .gc-tbl td.g .grp-sub{display:block;margin-top:2px;font-size:.66rem;font-weight:500;line-height:1.15;color:var(--text-muted);white-space:normal;}
+    .gc-tbl tfoot td{background:var(--card-hover);font-weight:700;border-top:2px solid var(--accent-primary);position:sticky;bottom:0;z-index:3;}
+    .gc-tbl tfoot td:first-child{text-align:right;color:var(--text-secondary);}
+    /* 운영학점 ≠ 기준학점 강조 */
+    .gc-tbl td.diff{background:rgba(245,158,11,.20);font-weight:800;}
+    .gc-tbl td.diff-base{color:var(--text-muted);text-decoration:line-through;text-decoration-color:rgba(245,158,11,.7);}
+    .dir{font-weight:800;}
+    .dir.up{color:#2e9e5b;}
+    .dir.down{color:#d9534f;}
+    .gc-tbl td.diff .dir{font-size:.72em;margin-left:1px;vertical-align:1px;}
+    .gc-tbl-legend{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;font-size:.76rem;color:var(--text-secondary);margin:0 0 .5rem;}
+    .gc-tbl-legend b{color:#d97706;}
+    .gc-tbl-legend .dir{font-size:.9em;}
+    /* 교육과정 편집 UI */
+    .gc-editbar{border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:12px;padding:.8rem;margin:0 0 .8rem;display:flex;flex-direction:column;gap:.6rem;}
+    .gc-up{border:1.5px dashed var(--panel-border);border-radius:10px;padding:.9rem;text-align:center;color:var(--text-secondary);font-size:.85rem;cursor:pointer;transition:all .15s;}
+    .gc-up b{color:var(--text-primary);}
+    .gc-up:hover,.gc-up.drag{border-color:var(--accent-primary);color:var(--accent-primary);background:var(--accent-soft);}
+    .gc-editact{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;}
+    .gc-abtn.primary{background:var(--accent-primary);color:#fff;border-color:transparent;}
+    .gc-abtn.primary:hover{background:var(--accent-hover);color:#fff;}
+    .gc-estatus{font-size:.8rem;color:var(--text-secondary);}
+    .gc-ehint{font-size:.74rem;color:var(--text-muted);line-height:1.45;}
+    .gc-ehint b{color:var(--text-secondary);}
+    .gc-edit-tbl{table-layout:auto;min-width:920px;}
+    .gc-edit-tbl th{white-space:nowrap;}
+    .gc-edit-tbl td{padding:.2rem .25rem;}
+    .gc-edit-tbl td.ctr{text-align:center;}
+    .gc-edit-tbl input,.gc-edit-tbl select{width:100%;box-sizing:border-box;font-family:var(--font-sans);font-size:.78rem;padding:.28rem .3rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--bg-color);color:var(--text-primary);}
+    .gc-edit-tbl input.n{text-align:center;}
+    .gc-edit-tbl input.wide{min-width:7rem;}
+    .gc-edit-tbl input[type=checkbox]{width:1.1rem;height:1.1rem;}
+    .gc-del{border:none;background:transparent;cursor:pointer;font-size:1rem;line-height:1;}
+    .gc-del:hover{filter:brightness(1.3);}
+    @media(max-width:560px){
+      .gc-tbl{font-size:.72rem;}
+      .gc-tbl th,.gc-tbl td{padding:.32rem .26rem;}
+      .gc-tbl td.g strong{font-size:.72rem;}
+      .gc-tbl td.g .grp-sub{font-size:.58rem;}
+    }
+    /* 인쇄 최적화 (표를 한 장에 맞게 축소·흑백 친화) */
+    @media print{
+      .gc-tools,.gc-seg,.gc-chip.accent{display:none !important;}
+      .gc-tbl-wrap{max-height:none;overflow:visible;border:1px solid #999;border-radius:0;}
+      .gc-tbl{font-size:7.6pt;width:100%;}
+      .gc-tbl th,.gc-tbl td{padding:2pt 3pt;border-color:#999;}
+      .gc-tbl thead th{position:static;background:#eee !important;color:#000 !important;border-bottom:1px solid #999;box-shadow:none;}
+      .gc-tbl tbody tr{break-inside:avoid;}
+      .gc-tbl tbody tr:nth-child(even){background:#f4f4f4 !important;}
+      .gc-tbl tr.closed{opacity:1;color:#8a8a8a;}
+      .gc-tbl .gc-type{color:#000 !important;background:none !important;border:1px solid #999;font-weight:600;}
+      .gc-tbl td.open-c,.gc-tbl td.closed-c{color:#000 !important;}
+      .gc-tbl{table-layout:auto;width:100%;}
+      .gc-tbl td.c-grp,.gc-tbl td.c-gun,.gc-tbl td.c-sub,.gc-tbl th.c-grp,.gc-tbl th.c-gun,.gc-tbl th.c-sub{position:static;background:none !important;box-shadow:none;}
+      .gc-tbl tfoot td{position:static;background:#eee !important;color:#000 !important;}
+      .gc-tbl td.g .grp-sub{color:#333;}
+      .gc-tbl td.diff{background:#e6e6e6 !important;font-weight:800;}
+      .gc-tbl td.diff-base{color:#555;}
+      .gc-meta{margin:0 0 6pt;}
+      .gc-chip{border-color:#999 !important;color:#000 !important;background:none !important;}
+      .page-title{margin:0 0 6pt;font-size:14pt;}
+      .page-desc{display:none !important;}
+    }
+
     @media print{
       body.printing *{visibility:hidden !important;}
       body.printing .print-target,body.printing .print-target *{visibility:visible !important;}
@@ -569,6 +736,7 @@
     ]},
     { key:'research',  group:'연구평가', icon:'📊', items:[] },
     { key:'curriculum',group:'교육과정', icon:'📚', items:[
+      { id:'curr-grade', name:'학년별 교육과정 확인하기', desc:'입학연도별(2026·2025·2024) 교육과정 편성표를 선택그룹·학년별로 확인합니다.' },
       { id:'curr-student', name:'학생별 교육과정 확인하기', desc:'세트·분반 엑셀을 올려 학생별 선택과목과 시간표를 확인합니다.' },
     ]},
     { key:'dorm',      group:'기숙사',   icon:'🛏️', items:[] },
@@ -686,6 +854,8 @@
   function selectWorkItem(group,item){
     // 구현된 기능으로 분기
     if(item.id==='adm-schedule'){ AdmSchedule.render(group,item); return; }
+    if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
+    if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
     if(item.id==='curr-student'){ Curriculum.render(group,item); return; }
     if(item.id==='regulations'){ Regulations.render(group,item); return; }
     if(item.id==='forms'){ Forms.render(group,item); return; }
@@ -1793,6 +1963,562 @@
           군별 전형기간·합격자 발표 등 세부 일정은 대학마다 다를 수 있으니, 지원 대학의 모집요강을 반드시 확인하세요.</p>
         </div>`;
     }
+    return { render };
+  })();
+
+  /* ========================================================
+     교무학사 · 학사일정 (.hwpx 업로드 → 분석 → 서버 공유)
+     ======================================================== */
+  const AcademicSchedule = (function(){
+    const API='/api/calendar';
+    const KEY='academic_schedule';
+    let busy=false;
+    const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body
+        ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}
+        : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
+        const t=await r.text(); let j;
+        try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
+      });
+    }
+
+    // ----- .hwpx 학사일정 표 파싱 (OWPML 격자 좌표 기반) -----
+    const DAY_COLS=[2,3,7,11,15,19,23];            // 일 월 화 수 목 금 토 (날짜 셀 colAddr)
+    const EVENT_OF={3:4,7:8,11:12,15:16,19:20};    // 평일 날짜열 → 행사열
+    const DOW={2:'일',3:'월',7:'화',11:'수',15:'목',19:'금',23:'토'};
+    const tcText=tc=>[...tc.getElementsByTagName('*')].filter(e=>e.localName==='t').map(e=>e.textContent).join('').trim();
+    function colAddr(tc){ const c=[...tc.getElementsByTagName('*')].find(e=>e.localName==='cellAddr'); return c?+c.getAttribute('colAddr'):null; }
+
+    async function parseHwpx(file){
+      if(!window.JSZip) throw new Error('압축 해제 라이브러리를 불러오지 못했습니다.');
+      const zip=await JSZip.loadAsync(file);
+      let names=Object.keys(zip.files).filter(n=>/Contents\/section\d+\.xml$/i.test(n))
+        .sort((a,b)=>(+(a.match(/section(\d+)/i)||[])[1])-(+(b.match(/section(\d+)/i)||[])[1]));
+      if(!names.length) throw new Error('학사일정 내용을 찾을 수 없습니다. (.hwpx 형식인지 확인해 주세요.)');
+      const events=[]; let baseYear=null;
+      for(const n of names){
+        const xml=await zip.files[n].async('string');
+        const doc=new DOMParser().parseFromString(xml,'application/xml');
+        const all=[...doc.getElementsByTagName('*')];
+        if(baseYear===null){
+          const txt=all.filter(e=>e.localName==='t').map(e=>e.textContent).join(' ');
+          const m=txt.match(/20\d\d/); baseYear=m?+m[0]:new Date().getFullYear();
+        }
+        for(const tbl of all.filter(e=>e.localName==='tbl')){
+          const rows=[...tbl.getElementsByTagName('*')].filter(e=>e.localName==='tr');
+          const head=rows.slice(0,2).map(r=>[...r.children].filter(c=>c.localName==='tc').map(tcText).join(' ')).join(' ');
+          if(head.indexOf('수업일수')<0) continue;    // 학사일정 표만 처리
+          let curMonth=null, curYear=baseYear, prevDate=null;
+          for(const tr of rows.slice(2)){
+            const cells={};
+            [...tr.children].filter(c=>c.localName==='tc').forEach(tc=>{ const a=colAddr(tc); if(a!==null) cells[a]=tcText(tc); });
+            if(Object.values(cells).join(' ').indexOf('소계')>=0) break;   // 합계/요약 행 이후 종료
+            if(curMonth===null){
+              if(cells[0]&&/^\d+$/.test(cells[0])) curMonth=+cells[0]; else continue;
+            }
+            for(const dc of DAY_COLS){
+              const dv=cells[dc]; if(!dv||!/^\d+$/.test(dv)) continue;
+              const dnum=+dv;
+              if(prevDate!==null && dnum<prevDate){ curMonth++; if(curMonth>12){ curMonth=1; curYear++; } }
+              prevDate=dnum;
+              const ev=(cells[EVENT_OF[dc]]||'').trim();
+              if(ev) events.push({ date:`${curYear}-${String(curMonth).padStart(2,'0')}-${String(dnum).padStart(2,'0')}`, dow:DOW[dc], content:ev });
+            }
+          }
+        }
+      }
+      if(!events.length) throw new Error('일정을 추출하지 못했습니다. 이 양식의 학사일정 파일인지 확인해 주세요.');
+      return { events, baseYear };
+    }
+
+    function catOf(t){
+      if(/고사|지필|수능|수학능력/.test(t)) return 'exam';
+      if(/방학|개학|입학|졸업|종업|시업/.test(t)) return 'term';
+      if(/휴일|휴업|공휴|추석|설날|대체/.test(t)) return 'holiday';
+      if(/평가|모의/.test(t)) return 'eval';
+      return 'etc';
+    }
+    function fmtTime(ms){ if(!ms) return '-'; const d=new Date(+ms), p=n=>String(n).padStart(2,'0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+
+    function render(group,item){
+      content.classList.remove('frame-mode');
+      content.innerHTML=`
+        <div class="crumb">업무 · ${esc(group.group)}</div>
+        <h1 class="page-title">학사일정</h1>
+        <p class="page-desc">학사일정(.hwpx) 파일을 올리면 내용을 분석해 월별로 정리하고, 링크를 가진 모든 선생님에게 공유됩니다.</p>
+        <div class="asch-up" id="asch-up">
+          <input type="file" id="asch-file" accept=".hwpx" style="display:none;">
+          <div class="asch-up-ico">📅</div>
+          <div><b>학사일정 파일 올리기</b><div class="asch-up-sub">여기를 클릭하거나 .hwpx 파일을 끌어다 놓으세요</div></div>
+        </div>
+        <div class="asch-status" id="asch-status"></div>
+        <div id="asch-body"></div>`;
+      const up=document.getElementById('asch-up'), file=document.getElementById('asch-file');
+      up.onclick=()=>file.click();
+      file.onchange=()=>{ if(file.files&&file.files[0]) onUpload(file.files[0]); file.value=''; };
+      ['dragover','dragenter'].forEach(ev=>up.addEventListener(ev,e=>{ e.preventDefault(); up.classList.add('drag'); }));
+      ['dragleave','drop'].forEach(ev=>up.addEventListener(ev,e=>{ e.preventDefault(); up.classList.remove('drag'); }));
+      up.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) onUpload(f); });
+      loadStored();
+    }
+
+    function setStatus(html){ const s=document.getElementById('asch-status'); if(s) s.innerHTML=html||''; }
+
+    function loadStored(){
+      setStatus('<span class="asch-muted">불러오는 중…</span>');
+      api({action:'kv_get', key:KEY}).then(j=>{
+        let data=null; if(j.value){ try{ data=JSON.parse(j.value); }catch(_){ data=null; } }
+        renderBody(data); setStatus('');
+      }).catch(err=>{
+        setStatus(`<span class="asch-err">학사일정 서버에 연결하지 못했습니다. ${esc(err.message||err)}</span>`);
+        renderBody(null);
+      });
+    }
+
+    async function onUpload(f){
+      if(busy) return;
+      if(!/\.hwpx$/i.test(f.name)){ alert('.hwpx 형식의 학사일정 파일만 올릴 수 있습니다.'); return; }
+      const cur=document.getElementById('asch-body');
+      if(cur && cur.dataset.has==='1' && !confirm('이미 반영된 학사일정이 있습니다. 새 파일로 교체할까요?')) return;
+      busy=true; setStatus('<span class="asch-muted">파일 분석 중…</span>');
+      try{
+        const {events, baseYear}=await parseHwpx(f);
+        setStatus('<span class="asch-muted">서버에 저장 중…</span>');
+        const payload={ events, baseYear, filename:f.name, reflectedAt:Date.now(), count:events.length };
+        const r=await api({}, {action:'kv_set', key:KEY, value:JSON.stringify(payload)});
+        payload.reflectedAt=r.updated||payload.reflectedAt;
+        renderBody(payload);
+        setStatus(`<span class="asch-ok">✓ ${events.length}건의 일정을 반영했습니다.</span>`);
+      }catch(err){
+        setStatus(`<span class="asch-err">반영 실패: ${esc(err.message||err)}</span>`);
+      }finally{ busy=false; }
+    }
+
+    function renderBody(data){
+      const body=document.getElementById('asch-body'); if(!body) return;
+      if(!data || !data.events || !data.events.length){
+        body.dataset.has='0';
+        body.innerHTML=`<div class="asch-empty">아직 반영된 학사일정이 없습니다.<br>위에서 학사일정(.hwpx) 파일을 올려 주세요.</div>`;
+        return;
+      }
+      body.dataset.has='1';
+      const evs=[...data.events].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+      const groups={}; evs.forEach(e=>{ const k=e.date.slice(0,7); (groups[k]=groups[k]||[]).push(e); });
+      const meta=`<div class="asch-meta">
+          <span class="asch-chip">📎 ${esc(data.filename||'학사일정')}</span>
+          <span class="asch-chip">총 ${evs.length}건</span>
+          <span class="asch-chip">반영: ${esc(fmtTime(data.reflectedAt))}</span>
+        </div>`;
+      const sections=Object.keys(groups).sort().map(k=>{
+        const [y,m]=k.split('-');
+        const rows=groups[k].map(e=>{
+          const d=+e.date.slice(8,10);
+          return `<div class="asch-row">
+            <span class="asch-date">${+m}.${d} <span class="asch-dow">(${esc(e.dow)})</span></span>
+            <span class="asch-ev ${catOf(e.content)}">${esc(e.content)}</span>
+          </div>`;
+        }).join('');
+        return `<section class="asch-month"><div class="asch-mhd">${+y}년 ${+m}월</div>${rows}</section>`;
+      }).join('');
+      body.innerHTML=meta+sections;
+    }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     교육과정 · 학년별 교육과정 확인하기 (입학연도 세그먼트)
+     데이터: window.BAGO_CURRICULUM (교육과정/curriculum_data.js)
+     ======================================================== */
+  const GradeCurriculum = (function(){
+    const YEARS = [
+      { key:'2026', label:'2026 입학생', sub:'2022 개정' },
+      { key:'2025', label:'2025 입학생', sub:'2022 개정' },
+      { key:'2024', label:'2024 입학생', sub:'2015 개정' },
+    ];
+    let sel = '2026';
+    let view = 'table';  // 'card' | 'table'  (표가 기본)
+    let grade = 'all';   // 'all' | '1' | '2' | '3'
+    const esc = s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const TYPE_CLASS = { '공통 과목':'t-common', '일반 선택':'t-general', '진로 선택':'t-career', '융합 선택':'t-fusion' };
+    const ALL_SEMS = ['1-1','1-2','2-1','2-2','3-1','3-2'];
+    const SEM_LABEL = {'1-1':'1학년<br>1학기','1-2':'1학년<br>2학기','2-1':'2학년<br>1학기','2-2':'2학년<br>2학기','3-1':'3학년<br>1학기','3-2':'3학년<br>2학기'};
+    const SEM_PLAIN = {'1-1':'1학년 1학기','1-2':'1학년 2학기','2-1':'2학년 1학기','2-2':'2학년 2학기','3-1':'3학년 1학기','3-2':'3학년 2학기'};
+    const semsFor = ()=> grade==='all' ? ALL_SEMS : ALL_SEMS.filter(s=>s[0]===grade);
+    const inGrade = r => grade==='all' || (r.times||[]).some(t=>t[0][0]===grade);
+
+    /* ---- 서버 저장(학사일정과 같은 kv 저장소) + 편집 ---- */
+    const API='/api/calendar';
+    const SKEY='curriculum';
+    const TYPES=['공통 과목','일반 선택','진로 선택','융합 선택'];
+    let DATA=null, editMode=false, editRows=null, editYear=null, loadedOnce=false;
+    const curr = ()=> DATA || window.BAGO_CURRICULUM || {};
+    const escA = s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const numv = x=>{ const n=parseFloat(x); return isNaN(n)?'':(Number.isInteger(n)?n:n); };
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body
+        ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}
+        : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
+        const t=await r.text(); let j;
+        try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
+      });
+    }
+    function srvLoad(){
+      return api({action:'kv_get', key:SKEY}).then(j=>{
+        if(j&&j.value){ try{ const o=JSON.parse(j.value); if(o&&typeof o==='object'){ DATA=o; return true; } }catch(_){} }
+        return false;
+      }).catch(()=>false);
+    }
+    function srvSave(){ return api({}, {action:'kv_set', key:SKEY, value:JSON.stringify(curr())}); }
+
+    // 편성표 엑셀(.xlsx) → 과목 배열 (파이썬 추출기와 동일한 열 매핑)
+    function parseCurrXlsx(buf){
+      if(!window.XLSX) throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
+      const wb=XLSX.read(buf,{type:'array'});
+      const SEM={8:'1-1',9:'1-2',10:'2-1',11:'2-2',12:'3-1',13:'3-2'};
+      const SHEETS=[['2026','2026 입학생'],['2025','2025 입학생'],['2024','2024 입학생']];
+      const out={};
+      SHEETS.forEach(([key,name])=>{
+        const ws=wb.Sheets[name]; if(!ws) return;
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+        const data=[];
+        rows.slice(4).forEach(r=>{
+          const gun=(r[1]!=null?String(r[1]):'').trim();
+          const sub=(r[2]!=null?String(r[2]):'').trim();
+          if(!gun||!sub) return;
+          const typ=(r[3]!=null?String(r[3]):'').trim();
+          const grp=(r[4]!=null?String(r[4]):'').trim();
+          const times=[];
+          Object.keys(SEM).forEach(ci=>{ const nv=parseFloat(r[ci]); if(!isNaN(nv)&&nv>0) times.push([SEM[ci], Number.isInteger(nv)?nv:nv]); });
+          const gaeseol=(r[16]!=null?String(r[16]):'').trim();
+          data.push({gun,sub,typ,grp,gijun:numv(r[7]),pick:numv(r[6]),times,open:gaeseol==='미개설'?0:1});
+        });
+        out[key]=data;
+      });
+      return out;
+    }
+
+    function setEStatus(msg){ const s=document.getElementById('gc-estatus'); if(s) s.textContent=msg||''; }
+    function toggleEdit(){
+      if(editMode){ editMode=false; editRows=null; renderBody(); return; }
+      editMode=true; editRows=null; editYear=null; renderBody();
+    }
+    function addRow(){ editRows.push({gun:'',sub:'',typ:'일반 선택',grp:'선택1',gijun:'',pick:'',times:[],open:1}); renderBody();
+      const w=document.querySelector('.gc-tbl-wrap.edit'); if(w) w.scrollTop=w.scrollHeight; }
+    function delRow(i){ editRows.splice(i,1); renderBody(); }
+    function onEditInput(e){
+      const tr=e.target.closest('tr[data-i]'); if(!tr) return;
+      const r=editRows[+tr.dataset.i]; if(!r) return; const f=e.target.dataset.f;
+      if(f==='open'){ r.open=e.target.checked?1:0; }
+      else if(f==='sem'){ const s=e.target.dataset.s, v=parseFloat(e.target.value);
+        r.times=(r.times||[]).filter(t=>t[0]!==s);
+        if(!isNaN(v)&&v>0) r.times.push([s, Number.isInteger(v)?v:v]);
+        r.times.sort((a,b)=>a[0]<b[0]?-1:1); }
+      else if(f==='gijun'||f==='pick'){ r[f]=numv(e.target.value); }
+      else if(f){ r[f]=e.target.value; }
+    }
+    async function onXlsx(file){
+      setEStatus('엑셀 분석 중…');
+      try{
+        const buf=await file.arrayBuffer();
+        const parsed=parseCurrXlsx(buf);
+        const yrs=Object.keys(parsed).filter(k=>parsed[k]&&parsed[k].length);
+        if(!yrs.length){ setEStatus('엑셀에서 교육과정을 찾지 못했습니다. (시트명 2026·2025·2024 입학생 / 양식 확인)'); return; }
+        DATA=Object.assign({}, curr(), parsed);
+        editRows=JSON.parse(JSON.stringify(curr()[sel]||[])); editYear=sel;
+        renderBody();
+        setEStatus(`엑셀 반영됨 — ${yrs.map(k=>k+' '+parsed[k].length).join(' · ')}과목. '저장'을 눌러 서버에 반영하세요.`);
+      }catch(e){ setEStatus('엑셀 분석 실패: '+e.message); }
+    }
+    function commit(){
+      const all=Object.assign({}, curr());
+      all[sel]=editRows.map(r=>({gun:(r.gun||'').trim(),sub:(r.sub||'').trim(),typ:r.typ||'',grp:(r.grp||'').trim()||'지정',
+        gijun:numv(r.gijun),pick:numv(r.pick),times:(r.times||[]).slice().sort((a,b)=>a[0]<b[0]?-1:1),open:r.open?1:0}))
+        .filter(r=>r.gun||r.sub);
+      DATA=all;
+    }
+    async function doSave(){
+      if(!window.confirm(`${sel} 입학생 교육과정을 저장할까요? 모든 선생님에게 공유됩니다.`)) return;
+      setEStatus('저장 중…'); commit();
+      try{ await srvSave(); editMode=false; editRows=null; renderBody(); }
+      catch(e){ setEStatus('저장 실패: '+e.message+' · GAS(kv) 재배포가 필요할 수 있습니다.'); }
+    }
+    function wireEdit(){
+      const file=document.getElementById('gc-file'), up=document.getElementById('gc-up');
+      if(up){ up.onclick=()=>file&&file.click();
+        ['dragover','dragenter'].forEach(ev=>up.addEventListener(ev,e=>{e.preventDefault();up.classList.add('drag');}));
+        ['dragleave','drop'].forEach(ev=>up.addEventListener(ev,e=>{e.preventDefault();up.classList.remove('drag');}));
+        up.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) onXlsx(f); });
+      }
+      if(file) file.onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) onXlsx(f); };
+      const add=document.getElementById('gc-add'); if(add) add.onclick=addRow;
+      const save=document.getElementById('gc-save'); if(save) save.onclick=doSave;
+      const cancel=document.getElementById('gc-cancel'); if(cancel) cancel.onclick=()=>{ editMode=false; editRows=null; renderBody(); };
+      const tbl=document.querySelector('.gc-edit-tbl');
+      if(tbl){ tbl.addEventListener('input',onEditInput); tbl.addEventListener('change',onEditInput);
+        tbl.addEventListener('click',e=>{ const b=e.target.closest('[data-del]'); if(b) delRow(+b.dataset.del); }); }
+    }
+    function renderEditPanel(){
+      return `<div class="gc-editbar">
+        <div class="gc-up" id="gc-up"><input type="file" id="gc-file" accept=".xlsx" hidden>
+          <span>📄 수정한 <b>편성표 엑셀(.xlsx)</b>을 여기로 끌어오거나 클릭해 올리면 전체 교체</span></div>
+        <div class="gc-editact">
+          <button class="gc-abtn" id="gc-add">＋ 행 추가</button>
+          <button class="gc-abtn primary" id="gc-save">💾 저장(모두 공유)</button>
+          <button class="gc-abtn" id="gc-cancel">취소</button>
+          <span class="gc-estatus" id="gc-estatus"></span>
+        </div>
+        <div class="gc-ehint">※ 학기 칸(1-1~3-2)에는 그 학기 <b>운영 학점</b>을 적습니다(빈칸=미운영). '개설' 체크 해제 시 미개설. 저장하면 모든 선생님에게 공유됩니다.</div>
+      </div>`;
+    }
+    function renderEditTable(){
+      const SEMS6=['1-1','1-2','2-1','2-2','3-1','3-2'];
+      const head=`<thead><tr>${['선택그룹','교과(군)','과목','유형','기준','택',...SEMS6,'개설','삭제'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+      const rowsHtml=editRows.map((r,i)=>{
+        const m={}; (r.times||[]).forEach(t=>m[t[0]]=t[1]);
+        const sem=SEMS6.map(s=>`<td><input type="number" min="0" step="1" class="n" data-f="sem" data-s="${s}" value="${m[s]!=null?m[s]:''}"></td>`).join('');
+        const opts=TYPES.map(t=>`<option${t===r.typ?' selected':''}>${t}</option>`).join('');
+        return `<tr data-i="${i}">
+          <td><input data-f="grp" value="${escA(r.grp)}"></td>
+          <td><input data-f="gun" value="${escA(r.gun)}"></td>
+          <td><input class="wide" data-f="sub" value="${escA(r.sub)}"></td>
+          <td><select data-f="typ">${opts}</select></td>
+          <td><input type="number" class="n" data-f="gijun" value="${r.gijun!=null&&r.gijun!==''?r.gijun:''}"></td>
+          <td><input type="number" class="n" data-f="pick" value="${r.pick!=null&&r.pick!==''?r.pick:''}"></td>
+          ${sem}
+          <td class="ctr"><input type="checkbox" data-f="open"${r.open?' checked':''}></td>
+          <td class="ctr"><button class="gc-del" data-del="${i}" title="삭제">🗑</button></td></tr>`;
+      }).join('');
+      return `<div class="gc-tbl-wrap edit"><table class="gc-tbl gc-edit-tbl">${head}<tbody>${rowsHtml}</tbody></table></div>`;
+    }
+
+    function fmtTimes(times){
+      if(!times||!times.length) return '';
+      const byGrade={};
+      times.forEach(t=>{ const [g,s]=t[0].split('-'); (byGrade[g]=byGrade[g]||[]).push(s); });
+      return Object.keys(byGrade).sort().map(g=>`${g}학년 ${byGrade[g].sort().join('·')}학기`).join(', ');
+    }
+    const totalCredit = times => (times||[]).reduce((a,t)=>a+(+t[1]||0),0);
+    const timeSig = times => (times||[]).map(t=>t[0]).join(',');
+
+    function render(group,item){
+      content.classList.remove('frame-mode');
+      content.innerHTML = `
+        <div class="gc-wrap print-target">
+          <div class="crumb no-print">업무 · ${esc(group.group)}</div>
+          <h1 class="page-title">학년별 교육과정 확인하기</h1>
+          <p class="page-desc no-print">입학연도를 선택하면 해당 입학생의 교육과정 편성표를 보여줍니다. 카드/표 전환·학년별 보기·엑셀 내보내기·인쇄를 지원합니다.</p>
+          <div class="gc-seg no-print" id="gc-seg">
+            ${YEARS.map(y=>`<button class="gc-seg-btn${y.key===sel?' on':''}" data-y="${y.key}">${esc(y.label)}</button>`).join('')}
+          </div>
+          <div class="gc-tools no-print">
+            <input type="text" id="gc-q" class="gc-search" placeholder="과목·교과(군) 검색">
+            <label class="gc-chk"><input type="checkbox" id="gc-open"> 개설만</label>
+            <div class="gc-grade" id="gc-grade">
+              ${[['all','전체'],['1','1학년'],['2','2학년'],['3','3학년']].map(g=>`<button class="gc-g-btn${g[0]===grade?' on':''}" data-g="${g[0]}">${g[1]}</button>`).join('')}
+            </div>
+            <div class="gc-view" id="gc-view">
+              <button class="gc-view-btn${view==='card'?' on':''}" data-v="card">카드</button>
+              <button class="gc-view-btn${view==='table'?' on':''}" data-v="table">표</button>
+            </div>
+            <div class="gc-acts">
+              <button class="gc-abtn" id="gc-xlsx">⬇ 엑셀</button>
+              <button class="gc-abtn" id="gc-print">🖨 인쇄</button>
+              <button class="gc-abtn" id="gc-edit">✎ 편집</button>
+            </div>
+          </div>
+          <div id="gc-body"></div>
+        </div>`;
+      const seg=document.getElementById('gc-seg');
+      seg.querySelectorAll('.gc-seg-btn').forEach(b=>b.onclick=()=>{
+        sel=b.dataset.y;
+        seg.querySelectorAll('.gc-seg-btn').forEach(x=>x.classList.toggle('on',x===b));
+        renderBody();
+      });
+      document.getElementById('gc-q').oninput=renderBody;
+      document.getElementById('gc-open').onchange=renderBody;
+      const gg=document.getElementById('gc-grade');
+      gg.querySelectorAll('.gc-g-btn').forEach(b=>b.onclick=()=>{
+        grade=b.dataset.g;
+        gg.querySelectorAll('.gc-g-btn').forEach(x=>x.classList.toggle('on',x===b));
+        renderBody();
+      });
+      const vw=document.getElementById('gc-view');
+      vw.querySelectorAll('.gc-view-btn').forEach(b=>b.onclick=()=>{
+        view=b.dataset.v;
+        vw.querySelectorAll('.gc-view-btn').forEach(x=>x.classList.toggle('on',x===b));
+        renderBody();
+      });
+      document.getElementById('gc-xlsx').onclick=exportXlsx;
+      document.getElementById('gc-print').onclick=printNow;
+      document.getElementById('gc-edit').onclick=toggleEdit;
+      if(!loadedOnce){ loadedOnce=true; srvLoad().then(ok=>{ if(ok && !editMode) renderBody(); }); }
+      renderBody();
+    }
+
+    function currentList(){
+      const rows=curr()[sel]||[];
+      const q=((document.getElementById('gc-q')||{}).value||'').trim();
+      const openOnly=(document.getElementById('gc-open')||{}).checked;
+      return rows.filter(r=>(!openOnly||r.open)&&(!q||r.sub.includes(q)||r.gun.includes(q))&&inGrade(r));
+    }
+
+    function exportXlsx(){
+      if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; }
+      const list=currentList();
+      if(!list.length){ alert('내보낼 과목이 없습니다.'); return; }
+      const sems=semsFor();
+      const header=['선택그룹','교과(군)','과목','과목유형','기준학점',...sems.map(s=>SEM_PLAIN[s]),'운영학점','개설여부'];
+      const aoa=[header];
+      list.forEach(r=>{ const m={}; (r.times||[]).forEach(t=>m[t[0]]=t[1]);
+        aoa.push([r.grp,r.gun,r.sub,r.typ,r.gijun,...sems.map(s=>m[s]||''),totalCredit(r.times),r.open?'개설':'미개설']); });
+      const ws=XLSX.utils.aoa_to_sheet(aoa);
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sel+' 입학생');
+      XLSX.writeFile(wb, `${sel}입학생_교육과정${grade==='all'?'':'_'+grade+'학년'}.xlsx`);
+    }
+
+    function printNow(){
+      document.body.classList.add('printing');
+      const done=()=>{ document.body.classList.remove('printing'); window.removeEventListener('afterprint',done); };
+      window.addEventListener('afterprint',done);
+      setTimeout(()=>window.print(), 60);
+    }
+
+    function renderBody(){
+      const body=document.getElementById('gc-body'); if(!body) return;
+      const rows = curr()[sel] || [];
+      if(editMode){
+        if(editRows===null || editYear!==sel){ editRows=JSON.parse(JSON.stringify(rows)); editYear=sel; }
+        const yy=YEARS.find(y=>y.key===sel);
+        body.innerHTML=`<div class="gc-meta"><span class="gc-chip accent">✎ ${esc(yy.label)} 편집 중</span><span class="gc-chip">${editRows.length}과목</span></div>`+renderEditPanel()+renderEditTable();
+        wireEdit(); return;
+      }
+      if(!rows.length){ body.innerHTML=`<div class="gc-empty">교육과정 데이터를 불러오지 못했습니다.</div>`; return; }
+      const q=(document.getElementById('gc-q').value||'').trim();
+      const openOnly=document.getElementById('gc-open').checked;
+
+      // 전체 그룹 통계(필터 전) — 순서 보존
+      const order=[]; const full={};
+      rows.forEach(r=>{ if(!(r.grp in full)){ full[r.grp]={all:[],openN:0,pick:r.pick,sig:timeSig(r.times)}; order.push(r.grp); }
+        const f=full[r.grp]; f.all.push(r); if(r.open) f.openN++; if(timeSig(r.times)!==f.sig) f.sig=null; });
+
+      const y=YEARS.find(y=>y.key===sel);
+      const openCnt=rows.filter(r=>r.open).length;
+      const meta=`<div class="gc-meta">
+        <span class="gc-chip">${esc(y.label)} · ${esc(y.sub)} 교육과정</span>
+        <span class="gc-chip">전체 ${rows.length}과목</span>
+        <span class="gc-chip">개설 ${openCnt} · 미개설 ${rows.length-openCnt}</span>
+        ${grade==='all'?'':`<span class="gc-chip accent">${grade}학년만</span>`}
+      </div>`;
+
+      const match=r=>(!openOnly||r.open)&&(!q||r.sub.includes(q)||r.gun.includes(q))&&inGrade(r);
+
+      if(view==='table'){ body.innerHTML = meta + renderTable(rows.filter(match)); return; }
+
+      const sections=order.map(grp=>{
+        const f=full[grp];
+        const shown=f.all.filter(match);
+        if(!shown.length) return '';
+        const isReq = grp==='지정';
+        const commonTime = (!isReq && f.sig) ? fmtTimes(f.all[0].times) : '';
+        let head;
+        if(isReq){
+          head=`<div class="gc-ghd"><span class="gc-gname">지정 과목</span><span class="gc-gtag req">공통·필수</span><span class="gc-gcount">${f.all.length}과목</span></div>`;
+        }else{
+          const pickTag = f.all.length>1 ? `<span class="gc-gtag">${(f.pick&&f.pick<f.all.length)?`${f.all.length}과목 중 택 ${f.pick}`:`${f.all.length}과목`}</span>` : '';
+          head=`<div class="gc-ghd"><span class="gc-gname">${esc(grp)}</span>${commonTime?`<span class="gc-gtag time">${esc(commonTime)}</span>`:''}${pickTag}<span class="gc-gcount">개설 ${f.openN}/${f.all.length}</span></div>`;
+        }
+        const items=shown.map(r=>{
+          const tcls=TYPE_CLASS[r.typ]||'t-etc';
+          const credit=totalCredit(r.times);
+          const when = isReq ? fmtTimes(r.times) : '';
+          const tlabel=(r.typ||'').replace(' 과목','').replace(' 선택','선택');
+          return `<div class="gc-row${r.open?'':' closed'}">
+            <span class="gc-sub">${esc(r.sub)}</span>
+            <span class="gc-tags">
+              <span class="gc-type ${tcls}">${esc(tlabel)}</span>
+              <span class="gc-gun">${esc(r.gun)}</span>
+              ${when?`<span class="gc-when">${esc(when)}</span>`:''}
+              <span class="gc-cr">${credit}학점</span>
+              ${r.open?'':'<span class="gc-closed">미개설</span>'}
+            </span>
+          </div>`;
+        }).join('');
+        return `<section class="gc-grp">${head}<div class="gc-rows">${items}</div></section>`;
+      }).join('');
+
+      body.innerHTML = meta + (sections || `<div class="gc-empty">검색 결과가 없습니다.</div>`);
+    }
+
+    // 교과(군)별 색 (라이트·다크 공통으로 읽히는 중간 채도)
+    const GUN_COLOR={'국어':'#e06c75','수학':'#539bf5','영어':'#c678dd','사회':'#e0944a','역사':'#d98b3b','한국사':'#d98b3b','도덕':'#b07cc6','과학':'#45b6c2','체육':'#89c362','예술':'#ec6ca0','음악':'#ec6ca0','미술':'#ec6ca0','기술·가정':'#8a93a3','기술가정':'#8a93a3','정보':'#5ba3b0','제2외국어':'#6f86d6','한문':'#6f86d6','교양':'#9aa0a6'};
+
+    // 엑셀 편성표 형태 — 학년·학기 그리드 (학년 선택 시 해당 학년 열만)
+    function renderTable(list){
+      if(!list.length) return `<div class="gc-empty">조건에 맞는 과목이 없습니다.</div>`;
+      const sems=semsFor();
+      // 입학연도 전체 기준 그룹 규모(‘N과목 중 택 M’ 분모)
+      const yearRows=curr()[sel]||[];
+      const gstat={}; yearRows.forEach(r=>{ (gstat[r.grp]=gstat[r.grp]||{size:0,pick:r.pick}).size++; });
+
+      const cols = `<colgroup>
+        <col style="width:66px"><col style="width:52px"><col style="width:118px">
+        <col style="width:66px"><col style="width:38px">
+        ${sems.map(()=>'<col style="width:46px">').join('')}
+        <col style="width:44px"><col style="width:50px"></colgroup>`;
+      const semTh=sems.map(s=>`<th>${SEM_LABEL[s]}</th>`).join('');
+      const head=`<thead><tr>
+        <th class="c-grp">선택<br>그룹</th><th class="c-gun">교과<br>(군)</th><th class="c-sub">과목</th>
+        <th>유형</th><th>기준<br>학점</th>${semTh}<th>운영<br>학점</th><th>개설</th></tr></thead>`;
+
+      const totSem=sems.map(()=>0); let totRun=0, diffN=0;
+      let prev=null;
+      const rowsHtml=list.map((r,i)=>{
+        const m={}; (r.times||[]).forEach(t=>m[t[0]]=t[1]);
+        const cred=sems.map((s,j)=>{ if(m[s]) totSem[j]+=+m[s]; return `<td class="num${m[s]?' has':''}">${m[s]||''}</td>`; }).join('');
+        const op=totalCredit(r.times); totRun+=op;
+        const gj=+r.gijun||0; const diff=r.open&&gj&&op!==gj; if(diff) diffN++;
+        const tcls=TYPE_CLASS[r.typ]||'t-etc';
+        const tlabel=(r.typ||'').replace(' 과목','').replace(' 선택','선택');
+        const newGrp=(r.grp!==prev); prev=r.grp;
+        let grpCell='';
+        if(newGrp){
+          let span=1; while(i+span<list.length && list[i+span].grp===r.grp) span++;
+          const gs=gstat[r.grp]||{size:span,pick:r.pick};
+          const isReq=r.grp==='지정';
+          const sub=isReq?'공통·필수':((gs.pick&&gs.pick<gs.size)?`${gs.size}과목 중 택 ${gs.pick}`:`${gs.size}과목`);
+          grpCell=`<td class="c-grp g" rowspan="${span}"><strong>${esc(r.grp)}</strong><span class="grp-sub">${sub}</span></td>`;
+        }
+        const gunStyle=GUN_COLOR[r.gun]?` style="color:${GUN_COLOR[r.gun]}"`:'';
+        return `<tr class="${r.open?'':'closed'}${newGrp?' grp-top':''}">
+          ${grpCell}<td class="c-gun"${gunStyle}>${esc(r.gun)}</td><td class="c-sub sub">${esc(r.sub)}</td>
+          <td><span class="gc-type ${tcls}">${esc(tlabel)}</span></td>
+          <td class="num${diff?' diff-base':''}">${r.gijun||''}</td>${cred}
+          <td class="num has${diff?' diff':''}">${op}${diff?`<span class="dir ${op>gj?'up':'down'}">${op>gj?'▲':'▼'}</span>`:''}</td>
+          <td class="${r.open?'open-c':'closed-c'}">${r.open?'개설':'미개설'}</td></tr>`;
+      }).join('');
+
+      const foot=`<tfoot><tr class="sum">
+        <td colspan="5">표시 과목 합계</td>
+        ${totSem.map(v=>`<td class="num has">${v||''}</td>`).join('')}
+        <td class="num has">${totRun}</td><td></td></tr></tfoot>`;
+
+      const legend = diffN?`<div class="gc-tbl-legend">운영학점이 기준학점과 다른 과목 <b>${diffN}과목</b> · <span class="dir up">▲</span> 증 <span class="dir down">▼</span> 감</div>`:'';
+      return legend + `<div class="gc-tbl-wrap"><table class="gc-tbl">${cols}${head}<tbody>${rowsHtml}</tbody>${foot}</table></div>`;
+    }
+
     return { render };
   })();
 
