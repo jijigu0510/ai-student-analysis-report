@@ -552,6 +552,24 @@
     /* 다크·라이트 공통 가독성: 헤더를 짝수행 줄무늬와 구분 */
     .gc-tbl thead th{border-bottom:2px solid var(--accent-primary);box-shadow:0 1px 0 var(--panel-border);}
     .gc-tbl tbody tr:nth-child(even){background:rgba(127,127,127,.06);}
+    /* 식별 열(선택그룹·교과·과목) 가로 고정 + 합계 행 */
+    .gc-tbl{table-layout:fixed;width:auto;min-width:0;}
+    .gc-tbl td.c-grp,.gc-tbl th.c-grp{position:sticky;left:0;z-index:2;}
+    .gc-tbl td.c-gun,.gc-tbl th.c-gun{position:sticky;left:66px;z-index:2;font-weight:600;}
+    .gc-tbl td.c-sub,.gc-tbl th.c-sub{position:sticky;left:118px;z-index:2;text-align:left;box-shadow:2px 0 0 var(--panel-border);}
+    .gc-tbl td.c-grp,.gc-tbl td.c-gun,.gc-tbl td.c-sub{background:var(--panel-bg);}
+    .gc-tbl thead th.c-grp,.gc-tbl thead th.c-gun,.gc-tbl thead th.c-sub{z-index:5;}
+    .gc-tbl td.g{vertical-align:middle;text-align:center;}
+    .gc-tbl td.g strong{display:block;font-size:.8rem;color:var(--text-primary);}
+    .gc-tbl td.g .grp-sub{display:block;margin-top:2px;font-size:.66rem;font-weight:500;line-height:1.15;color:var(--text-muted);white-space:normal;}
+    .gc-tbl tfoot td{background:var(--card-hover);font-weight:700;border-top:2px solid var(--accent-primary);position:sticky;bottom:0;z-index:3;}
+    .gc-tbl tfoot td:first-child{text-align:right;color:var(--text-secondary);}
+    @media(max-width:560px){
+      .gc-tbl{font-size:.72rem;}
+      .gc-tbl th,.gc-tbl td{padding:.32rem .26rem;}
+      .gc-tbl td.g strong{font-size:.72rem;}
+      .gc-tbl td.g .grp-sub{font-size:.58rem;}
+    }
     /* 인쇄 최적화 (표를 한 장에 맞게 축소·흑백 친화) */
     @media print{
       .gc-tools,.gc-seg,.gc-chip.accent{display:none !important;}
@@ -564,6 +582,10 @@
       .gc-tbl tr.closed{opacity:1;color:#8a8a8a;}
       .gc-tbl .gc-type{color:#000 !important;background:none !important;border:1px solid #999;font-weight:600;}
       .gc-tbl td.open-c,.gc-tbl td.closed-c{color:#000 !important;}
+      .gc-tbl{table-layout:auto;width:100%;}
+      .gc-tbl td.c-grp,.gc-tbl td.c-gun,.gc-tbl td.c-sub,.gc-tbl th.c-grp,.gc-tbl th.c-gun,.gc-tbl th.c-sub{position:static;background:none !important;box-shadow:none;}
+      .gc-tbl tfoot td{position:static;background:#eee !important;color:#000 !important;}
+      .gc-tbl td.g .grp-sub{color:#333;}
       .gc-meta{margin:0 0 6pt;}
       .gc-chip{border-color:#999 !important;color:#000 !important;background:none !important;}
       .page-title{margin:0 0 6pt;font-size:14pt;}
@@ -2250,27 +2272,59 @@
       body.innerHTML = meta + (sections || `<div class="gc-empty">검색 결과가 없습니다.</div>`);
     }
 
+    // 교과(군)별 색 (라이트·다크 공통으로 읽히는 중간 채도)
+    const GUN_COLOR={'국어':'#e06c75','수학':'#539bf5','영어':'#c678dd','사회':'#e0944a','역사':'#d98b3b','한국사':'#d98b3b','도덕':'#b07cc6','과학':'#45b6c2','체육':'#89c362','예술':'#ec6ca0','음악':'#ec6ca0','미술':'#ec6ca0','기술·가정':'#8a93a3','기술가정':'#8a93a3','정보':'#5ba3b0','제2외국어':'#6f86d6','한문':'#6f86d6','교양':'#9aa0a6'};
+
     // 엑셀 편성표 형태 — 학년·학기 그리드 (학년 선택 시 해당 학년 열만)
     function renderTable(list){
       if(!list.length) return `<div class="gc-empty">조건에 맞는 과목이 없습니다.</div>`;
       const sems=semsFor();
-      const H=['선택<br>그룹','교과(군)','과목','유형','기준<br>학점',...sems.map(s=>SEM_LABEL[s]),'운영<br>학점','개설'];
-      const head=`<thead><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+      // 입학연도 전체 기준 그룹 규모(‘N과목 중 택 M’ 분모)
+      const yearRows=(window.BAGO_CURRICULUM||{})[sel]||[];
+      const gstat={}; yearRows.forEach(r=>{ (gstat[r.grp]=gstat[r.grp]||{size:0,pick:r.pick}).size++; });
+
+      const cols = `<colgroup>
+        <col style="width:66px"><col style="width:52px"><col style="width:118px">
+        <col style="width:66px"><col style="width:38px">
+        ${sems.map(()=>'<col style="width:46px">').join('')}
+        <col style="width:44px"><col style="width:50px"></colgroup>`;
+      const semTh=sems.map(s=>`<th>${SEM_LABEL[s]}</th>`).join('');
+      const head=`<thead><tr>
+        <th class="c-grp">선택<br>그룹</th><th class="c-gun">교과<br>(군)</th><th class="c-sub">과목</th>
+        <th>유형</th><th>기준<br>학점</th>${semTh}<th>운영<br>학점</th><th>개설</th></tr></thead>`;
+
+      const totSem=sems.map(()=>0); let totRun=0;
       let prev=null;
-      const rowsHtml=list.map(r=>{
+      const rowsHtml=list.map((r,i)=>{
         const m={}; (r.times||[]).forEach(t=>m[t[0]]=t[1]);
-        const cred=sems.map(s=>`<td class="num${m[s]?' has':''}">${m[s]||''}</td>`).join('');
+        const cred=sems.map((s,j)=>{ if(m[s]) totSem[j]+=+m[s]; return `<td class="num${m[s]?' has':''}">${m[s]||''}</td>`; }).join('');
+        totRun+=totalCredit(r.times);
         const tcls=TYPE_CLASS[r.typ]||'t-etc';
         const tlabel=(r.typ||'').replace(' 과목','').replace(' 선택','선택');
-        const sep=(r.grp!==prev); prev=r.grp;
-        return `<tr class="${r.open?'':'closed'}${sep?' grp-top':''}">
-          <td class="g">${esc(r.grp)}</td><td>${esc(r.gun)}</td><td class="sub">${esc(r.sub)}</td>
+        const newGrp=(r.grp!==prev); prev=r.grp;
+        let grpCell='';
+        if(newGrp){
+          let span=1; while(i+span<list.length && list[i+span].grp===r.grp) span++;
+          const gs=gstat[r.grp]||{size:span,pick:r.pick};
+          const isReq=r.grp==='지정';
+          const sub=isReq?'공통·필수':((gs.pick&&gs.pick<gs.size)?`${gs.size}과목 중 택 ${gs.pick}`:`${gs.size}과목`);
+          grpCell=`<td class="c-grp g" rowspan="${span}"><strong>${esc(r.grp)}</strong><span class="grp-sub">${sub}</span></td>`;
+        }
+        const gunStyle=GUN_COLOR[r.gun]?` style="color:${GUN_COLOR[r.gun]}"`:'';
+        return `<tr class="${r.open?'':'closed'}${newGrp?' grp-top':''}">
+          ${grpCell}<td class="c-gun"${gunStyle}>${esc(r.gun)}</td><td class="c-sub sub">${esc(r.sub)}</td>
           <td><span class="gc-type ${tcls}">${esc(tlabel)}</span></td>
           <td class="num">${r.gijun||''}</td>${cred}
           <td class="num has">${totalCredit(r.times)}</td>
           <td class="${r.open?'open-c':'closed-c'}">${r.open?'개설':'미개설'}</td></tr>`;
       }).join('');
-      return `<div class="gc-tbl-wrap"><table class="gc-tbl">${head}<tbody>${rowsHtml}</tbody></table></div>`;
+
+      const foot=`<tfoot><tr class="sum">
+        <td colspan="5">표시 과목 합계</td>
+        ${totSem.map(v=>`<td class="num has">${v||''}</td>`).join('')}
+        <td class="num has">${totRun}</td><td></td></tr></tfoot>`;
+
+      return `<div class="gc-tbl-wrap"><table class="gc-tbl">${cols}${head}<tbody>${rowsHtml}</tbody>${foot}</table></div>`;
     }
 
     return { render };
