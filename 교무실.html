@@ -564,6 +564,16 @@
     .gc-tbl td.g .grp-sub{display:block;margin-top:2px;font-size:.66rem;font-weight:500;line-height:1.15;color:var(--text-muted);white-space:normal;}
     .gc-tbl tfoot td{background:var(--card-hover);font-weight:700;border-top:2px solid var(--accent-primary);position:sticky;bottom:0;z-index:3;}
     .gc-tbl tfoot td:first-child{text-align:right;color:var(--text-secondary);}
+    /* 운영학점 ≠ 기준학점 강조 */
+    .gc-tbl td.diff{background:rgba(245,158,11,.20);font-weight:800;}
+    .gc-tbl td.diff-base{color:var(--text-muted);text-decoration:line-through;text-decoration-color:rgba(245,158,11,.7);}
+    .dir{font-weight:800;}
+    .dir.up{color:#2e9e5b;}
+    .dir.down{color:#d9534f;}
+    .gc-tbl td.diff .dir{font-size:.72em;margin-left:1px;vertical-align:1px;}
+    .gc-tbl-legend{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;font-size:.76rem;color:var(--text-secondary);margin:0 0 .5rem;}
+    .gc-tbl-legend b{color:#d97706;}
+    .gc-tbl-legend .dir{font-size:.9em;}
     @media(max-width:560px){
       .gc-tbl{font-size:.72rem;}
       .gc-tbl th,.gc-tbl td{padding:.32rem .26rem;}
@@ -586,6 +596,8 @@
       .gc-tbl td.c-grp,.gc-tbl td.c-gun,.gc-tbl td.c-sub,.gc-tbl th.c-grp,.gc-tbl th.c-gun,.gc-tbl th.c-sub{position:static;background:none !important;box-shadow:none;}
       .gc-tbl tfoot td{position:static;background:#eee !important;color:#000 !important;}
       .gc-tbl td.g .grp-sub{color:#333;}
+      .gc-tbl td.diff{background:#e6e6e6 !important;font-weight:800;}
+      .gc-tbl td.diff-base{color:#555;}
       .gc-meta{margin:0 0 6pt;}
       .gc-chip{border-color:#999 !important;color:#000 !important;background:none !important;}
       .page-title{margin:0 0 6pt;font-size:14pt;}
@@ -2293,12 +2305,13 @@
         <th class="c-grp">선택<br>그룹</th><th class="c-gun">교과<br>(군)</th><th class="c-sub">과목</th>
         <th>유형</th><th>기준<br>학점</th>${semTh}<th>운영<br>학점</th><th>개설</th></tr></thead>`;
 
-      const totSem=sems.map(()=>0); let totRun=0;
+      const totSem=sems.map(()=>0); let totRun=0, diffN=0;
       let prev=null;
       const rowsHtml=list.map((r,i)=>{
         const m={}; (r.times||[]).forEach(t=>m[t[0]]=t[1]);
         const cred=sems.map((s,j)=>{ if(m[s]) totSem[j]+=+m[s]; return `<td class="num${m[s]?' has':''}">${m[s]||''}</td>`; }).join('');
-        totRun+=totalCredit(r.times);
+        const op=totalCredit(r.times); totRun+=op;
+        const gj=+r.gijun||0; const diff=r.open&&gj&&op!==gj; if(diff) diffN++;
         const tcls=TYPE_CLASS[r.typ]||'t-etc';
         const tlabel=(r.typ||'').replace(' 과목','').replace(' 선택','선택');
         const newGrp=(r.grp!==prev); prev=r.grp;
@@ -2314,8 +2327,8 @@
         return `<tr class="${r.open?'':'closed'}${newGrp?' grp-top':''}">
           ${grpCell}<td class="c-gun"${gunStyle}>${esc(r.gun)}</td><td class="c-sub sub">${esc(r.sub)}</td>
           <td><span class="gc-type ${tcls}">${esc(tlabel)}</span></td>
-          <td class="num">${r.gijun||''}</td>${cred}
-          <td class="num has">${totalCredit(r.times)}</td>
+          <td class="num${diff?' diff-base':''}">${r.gijun||''}</td>${cred}
+          <td class="num has${diff?' diff':''}">${op}${diff?`<span class="dir ${op>gj?'up':'down'}">${op>gj?'▲':'▼'}</span>`:''}</td>
           <td class="${r.open?'open-c':'closed-c'}">${r.open?'개설':'미개설'}</td></tr>`;
       }).join('');
 
@@ -2324,7 +2337,8 @@
         ${totSem.map(v=>`<td class="num has">${v||''}</td>`).join('')}
         <td class="num has">${totRun}</td><td></td></tr></tfoot>`;
 
-      return `<div class="gc-tbl-wrap"><table class="gc-tbl">${cols}${head}<tbody>${rowsHtml}</tbody>${foot}</table></div>`;
+      const legend = diffN?`<div class="gc-tbl-legend">운영학점이 기준학점과 다른 과목 <b>${diffN}과목</b> · <span class="dir up">▲</span> 증 <span class="dir down">▼</span> 감</div>`:'';
+      return legend + `<div class="gc-tbl-wrap"><table class="gc-tbl">${cols}${head}<tbody>${rowsHtml}</tbody>${foot}</table></div>`;
     }
 
     return { render };
