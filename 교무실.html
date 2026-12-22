@@ -17,6 +17,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- 2026학년도 2학기 학생용 시간표 데이터(내장 기본값; PDF 업로드 시 대체) -->
   <script src="교육과정/timetable_2026_2.js"></script>
+  <!-- 3개년 교육과정 편성표(2026·2025·2024 입학생) 데이터 -->
+  <script src="교육과정/curriculum_data.js"></script>
   <style>
     :root{
       /* ===== 라이트 모드 (기본) ===== */
@@ -486,6 +488,41 @@
     .asch-ev.eval{color:#8b5cf6;}
     @media(max-width:560px){ .asch-date{width:3.8rem;} }
 
+    /* 교육과정 · 학년별 교육과정 확인하기 */
+    .gc-seg{display:inline-flex;gap:.25rem;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:10px;padding:.25rem;margin-bottom:.9rem;flex-wrap:wrap;}
+    .gc-seg-btn{border:none;background:transparent;color:var(--text-secondary);font-size:.9rem;font-weight:600;padding:.45rem .95rem;border-radius:7px;cursor:pointer;transition:all .12s;}
+    .gc-seg-btn:hover{color:var(--text-primary);}
+    .gc-seg-btn.on{background:var(--accent-primary);color:#fff;}
+    .gc-tools{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem;}
+    .gc-search{flex:1;min-width:180px;max-width:320px;padding:.45rem .7rem;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-size:.9rem;}
+    .gc-chk{display:inline-flex;align-items:center;gap:.35rem;font-size:.86rem;color:var(--text-secondary);cursor:pointer;}
+    .gc-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem;}
+    .gc-chip{display:inline-flex;align-items:center;font-size:.8rem;color:var(--text-secondary);background:var(--card-hover);border:1px solid var(--panel-border);border-radius:999px;padding:.25rem .7rem;}
+    .gc-empty{color:var(--text-secondary);border:1px dashed var(--panel-border);border-radius:12px;padding:1.6rem 1rem;text-align:center;max-width:820px;}
+    .gc-grp{max-width:860px;border:1px solid var(--panel-border);border-radius:12px;overflow:hidden;margin-bottom:.9rem;background:var(--panel-bg);}
+    .gc-ghd{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.6rem .95rem;background:var(--card-hover);border-bottom:1px solid var(--panel-border);}
+    .gc-gname{font-weight:700;font-size:.98rem;}
+    .gc-gtag{font-size:.76rem;color:var(--text-secondary);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:6px;padding:.1rem .45rem;}
+    .gc-gtag.req{background:var(--accent-soft);color:var(--accent-primary);border-color:transparent;font-weight:600;}
+    .gc-gtag.time{color:#2f6fd9;}
+    .gc-gcount{margin-left:auto;font-size:.78rem;color:var(--text-muted);}
+    .gc-row{display:flex;align-items:baseline;gap:.7rem;padding:.5rem .95rem;border-top:1px solid var(--panel-border);}
+    .gc-row:first-child{border-top:none;}
+    .gc-row.closed{opacity:.5;}
+    .gc-sub{flex:none;min-width:8.5rem;font-weight:600;font-size:.92rem;}
+    .gc-tags{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;font-size:.8rem;}
+    .gc-type{font-size:.72rem;font-weight:700;padding:.1rem .4rem;border-radius:5px;color:#fff;}
+    .gc-type.t-common{background:#64748b;}
+    .gc-type.t-general{background:#2f6fd9;}
+    .gc-type.t-career{background:#10b981;}
+    .gc-type.t-fusion{background:#8b5cf6;}
+    .gc-type.t-etc{background:#94a3b8;}
+    .gc-gun{color:var(--text-muted);}
+    .gc-when{color:var(--text-secondary);}
+    .gc-cr{color:var(--text-secondary);font-variant-numeric:tabular-nums;}
+    .gc-closed{color:#d9534f;font-weight:600;}
+    @media(max-width:560px){ .gc-sub{min-width:6.5rem;} }
+
     @media print{
       body.printing *{visibility:hidden !important;}
       body.printing .print-target,body.printing .print-target *{visibility:visible !important;}
@@ -597,6 +634,7 @@
     ]},
     { key:'research',  group:'연구평가', icon:'📊', items:[] },
     { key:'curriculum',group:'교육과정', icon:'📚', items:[
+      { id:'curr-grade', name:'학년별 교육과정 확인하기', desc:'입학연도별(2026·2025·2024) 교육과정 편성표를 선택그룹·학년별로 확인합니다.' },
       { id:'curr-student', name:'학생별 교육과정 확인하기', desc:'세트·분반 엑셀을 올려 학생별 선택과목과 시간표를 확인합니다.' },
     ]},
     { key:'dorm',      group:'기숙사',   icon:'🛏️', items:[] },
@@ -715,6 +753,7 @@
     // 구현된 기능으로 분기
     if(item.id==='adm-schedule'){ AdmSchedule.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
+    if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
     if(item.id==='curr-student'){ Curriculum.render(group,item); return; }
     if(item.id==='regulations'){ Regulations.render(group,item); return; }
     if(item.id==='forms'){ Forms.render(group,item); return; }
@@ -1987,6 +2026,114 @@
         return `<section class="asch-month"><div class="asch-mhd">${+y}년 ${+m}월</div>${rows}</section>`;
       }).join('');
       body.innerHTML=meta+sections;
+    }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     교육과정 · 학년별 교육과정 확인하기 (입학연도 세그먼트)
+     데이터: window.BAGO_CURRICULUM (교육과정/curriculum_data.js)
+     ======================================================== */
+  const GradeCurriculum = (function(){
+    const YEARS = [
+      { key:'2026', label:'2026 입학생', sub:'2022 개정' },
+      { key:'2025', label:'2025 입학생', sub:'2022 개정' },
+      { key:'2024', label:'2024 입학생', sub:'2015 개정' },
+    ];
+    let sel = '2026';
+    const esc = s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const TYPE_CLASS = { '공통 과목':'t-common', '일반 선택':'t-general', '진로 선택':'t-career', '융합 선택':'t-fusion' };
+
+    function fmtTimes(times){
+      if(!times||!times.length) return '';
+      const byGrade={};
+      times.forEach(t=>{ const [g,s]=t[0].split('-'); (byGrade[g]=byGrade[g]||[]).push(s); });
+      return Object.keys(byGrade).sort().map(g=>`${g}학년 ${byGrade[g].sort().join('·')}학기`).join(', ');
+    }
+    const totalCredit = times => (times||[]).reduce((a,t)=>a+(+t[1]||0),0);
+    const timeSig = times => (times||[]).map(t=>t[0]).join(',');
+
+    function render(group,item){
+      content.classList.remove('frame-mode');
+      content.innerHTML = `
+        <div class="crumb">업무 · ${esc(group.group)}</div>
+        <h1 class="page-title">학년별 교육과정 확인하기</h1>
+        <p class="page-desc">입학연도를 선택하면 해당 입학생의 교육과정 편성표를 선택그룹·학년별로 보여줍니다.</p>
+        <div class="gc-seg" id="gc-seg">
+          ${YEARS.map(y=>`<button class="gc-seg-btn${y.key===sel?' on':''}" data-y="${y.key}">${esc(y.label)}</button>`).join('')}
+        </div>
+        <div class="gc-tools">
+          <input type="text" id="gc-q" class="gc-search" placeholder="과목·교과(군) 검색">
+          <label class="gc-chk"><input type="checkbox" id="gc-open"> 개설 과목만</label>
+        </div>
+        <div id="gc-body"></div>`;
+      const seg=document.getElementById('gc-seg');
+      seg.querySelectorAll('.gc-seg-btn').forEach(b=>b.onclick=()=>{
+        sel=b.dataset.y;
+        seg.querySelectorAll('.gc-seg-btn').forEach(x=>x.classList.toggle('on',x===b));
+        renderBody();
+      });
+      document.getElementById('gc-q').oninput=renderBody;
+      document.getElementById('gc-open').onchange=renderBody;
+      renderBody();
+    }
+
+    function renderBody(){
+      const body=document.getElementById('gc-body'); if(!body) return;
+      const DATA = window.BAGO_CURRICULUM || {};
+      const rows = DATA[sel] || [];
+      if(!rows.length){ body.innerHTML=`<div class="gc-empty">교육과정 데이터를 불러오지 못했습니다.</div>`; return; }
+      const q=(document.getElementById('gc-q').value||'').trim();
+      const openOnly=document.getElementById('gc-open').checked;
+
+      // 전체 그룹 통계(필터 전) — 순서 보존
+      const order=[]; const full={};
+      rows.forEach(r=>{ if(!(r.grp in full)){ full[r.grp]={all:[],openN:0,pick:r.pick,sig:timeSig(r.times)}; order.push(r.grp); }
+        const f=full[r.grp]; f.all.push(r); if(r.open) f.openN++; if(timeSig(r.times)!==f.sig) f.sig=null; });
+
+      const y=YEARS.find(y=>y.key===sel);
+      const openCnt=rows.filter(r=>r.open).length;
+      const meta=`<div class="gc-meta">
+        <span class="gc-chip">${esc(y.label)} · ${esc(y.sub)} 교육과정</span>
+        <span class="gc-chip">전체 ${rows.length}과목</span>
+        <span class="gc-chip">개설 ${openCnt} · 미개설 ${rows.length-openCnt}</span>
+      </div>`;
+
+      const match=r=>(!openOnly||r.open)&&(!q||r.sub.includes(q)||r.gun.includes(q));
+      const sections=order.map(grp=>{
+        const f=full[grp];
+        const shown=f.all.filter(match);
+        if(!shown.length) return '';
+        const isReq = grp==='지정';
+        const commonTime = (!isReq && f.sig) ? fmtTimes(f.all[0].times) : '';
+        let head;
+        if(isReq){
+          head=`<div class="gc-ghd"><span class="gc-gname">지정 과목</span><span class="gc-gtag req">공통·필수</span><span class="gc-gcount">${f.all.length}과목</span></div>`;
+        }else{
+          const pickTag = f.all.length>1 ? `<span class="gc-gtag">${(f.pick&&f.pick<f.all.length)?`${f.all.length}과목 중 택 ${f.pick}`:`${f.all.length}과목`}</span>` : '';
+          head=`<div class="gc-ghd"><span class="gc-gname">${esc(grp)}</span>${commonTime?`<span class="gc-gtag time">${esc(commonTime)}</span>`:''}${pickTag}<span class="gc-gcount">개설 ${f.openN}/${f.all.length}</span></div>`;
+        }
+        const items=shown.map(r=>{
+          const tcls=TYPE_CLASS[r.typ]||'t-etc';
+          const credit=totalCredit(r.times);
+          const when = isReq ? fmtTimes(r.times) : '';
+          const tlabel=(r.typ||'').replace(' 과목','').replace(' 선택','선택');
+          return `<div class="gc-row${r.open?'':' closed'}">
+            <span class="gc-sub">${esc(r.sub)}</span>
+            <span class="gc-tags">
+              <span class="gc-type ${tcls}">${esc(tlabel)}</span>
+              <span class="gc-gun">${esc(r.gun)}</span>
+              ${when?`<span class="gc-when">${esc(when)}</span>`:''}
+              <span class="gc-cr">${credit}학점</span>
+              ${r.open?'':'<span class="gc-closed">미개설</span>'}
+            </span>
+          </div>`;
+        }).join('');
+        return `<section class="gc-grp">${head}<div class="gc-rows">${items}</div></section>`;
+      }).join('');
+
+      body.innerHTML = meta + (sections || `<div class="gc-empty">검색 결과가 없습니다.</div>`);
     }
 
     return { render };
