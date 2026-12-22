@@ -574,6 +574,27 @@
     .gc-tbl-legend{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;font-size:.76rem;color:var(--text-secondary);margin:0 0 .5rem;}
     .gc-tbl-legend b{color:#d97706;}
     .gc-tbl-legend .dir{font-size:.9em;}
+    /* 교육과정 편집 UI */
+    .gc-editbar{border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:12px;padding:.8rem;margin:0 0 .8rem;display:flex;flex-direction:column;gap:.6rem;}
+    .gc-up{border:1.5px dashed var(--panel-border);border-radius:10px;padding:.9rem;text-align:center;color:var(--text-secondary);font-size:.85rem;cursor:pointer;transition:all .15s;}
+    .gc-up b{color:var(--text-primary);}
+    .gc-up:hover,.gc-up.drag{border-color:var(--accent-primary);color:var(--accent-primary);background:var(--accent-soft);}
+    .gc-editact{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;}
+    .gc-abtn.primary{background:var(--accent-primary);color:#fff;border-color:transparent;}
+    .gc-abtn.primary:hover{background:var(--accent-hover);color:#fff;}
+    .gc-estatus{font-size:.8rem;color:var(--text-secondary);}
+    .gc-ehint{font-size:.74rem;color:var(--text-muted);line-height:1.45;}
+    .gc-ehint b{color:var(--text-secondary);}
+    .gc-edit-tbl{table-layout:auto;min-width:920px;}
+    .gc-edit-tbl th{white-space:nowrap;}
+    .gc-edit-tbl td{padding:.2rem .25rem;}
+    .gc-edit-tbl td.ctr{text-align:center;}
+    .gc-edit-tbl input,.gc-edit-tbl select{width:100%;box-sizing:border-box;font-family:var(--font-sans);font-size:.78rem;padding:.28rem .3rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--bg-color);color:var(--text-primary);}
+    .gc-edit-tbl input.n{text-align:center;}
+    .gc-edit-tbl input.wide{min-width:7rem;}
+    .gc-edit-tbl input[type=checkbox]{width:1.1rem;height:1.1rem;}
+    .gc-del{border:none;background:transparent;cursor:pointer;font-size:1rem;line-height:1;}
+    .gc-del:hover{filter:brightness(1.3);}
     @media(max-width:560px){
       .gc-tbl{font-size:.72rem;}
       .gc-tbl th,.gc-tbl td{padding:.32rem .26rem;}
@@ -2133,6 +2154,155 @@
     const semsFor = ()=> grade==='all' ? ALL_SEMS : ALL_SEMS.filter(s=>s[0]===grade);
     const inGrade = r => grade==='all' || (r.times||[]).some(t=>t[0][0]===grade);
 
+    /* ---- 서버 저장(학사일정과 같은 kv 저장소) + 편집 ---- */
+    const API='/api/calendar';
+    const SKEY='curriculum';
+    const TYPES=['공통 과목','일반 선택','진로 선택','융합 선택'];
+    let DATA=null, editMode=false, editRows=null, editYear=null, loadedOnce=false;
+    const curr = ()=> DATA || window.BAGO_CURRICULUM || {};
+    const escA = s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const numv = x=>{ const n=parseFloat(x); return isNaN(n)?'':(Number.isInteger(n)?n:n); };
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body
+        ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}
+        : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
+        const t=await r.text(); let j;
+        try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
+      });
+    }
+    function srvLoad(){
+      return api({action:'kv_get', key:SKEY}).then(j=>{
+        if(j&&j.value){ try{ const o=JSON.parse(j.value); if(o&&typeof o==='object'){ DATA=o; return true; } }catch(_){} }
+        return false;
+      }).catch(()=>false);
+    }
+    function srvSave(){ return api({}, {action:'kv_set', key:SKEY, value:JSON.stringify(curr())}); }
+
+    // 편성표 엑셀(.xlsx) → 과목 배열 (파이썬 추출기와 동일한 열 매핑)
+    function parseCurrXlsx(buf){
+      if(!window.XLSX) throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
+      const wb=XLSX.read(buf,{type:'array'});
+      const SEM={8:'1-1',9:'1-2',10:'2-1',11:'2-2',12:'3-1',13:'3-2'};
+      const SHEETS=[['2026','2026 입학생'],['2025','2025 입학생'],['2024','2024 입학생']];
+      const out={};
+      SHEETS.forEach(([key,name])=>{
+        const ws=wb.Sheets[name]; if(!ws) return;
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+        const data=[];
+        rows.slice(4).forEach(r=>{
+          const gun=(r[1]!=null?String(r[1]):'').trim();
+          const sub=(r[2]!=null?String(r[2]):'').trim();
+          if(!gun||!sub) return;
+          const typ=(r[3]!=null?String(r[3]):'').trim();
+          const grp=(r[4]!=null?String(r[4]):'').trim();
+          const times=[];
+          Object.keys(SEM).forEach(ci=>{ const nv=parseFloat(r[ci]); if(!isNaN(nv)&&nv>0) times.push([SEM[ci], Number.isInteger(nv)?nv:nv]); });
+          const gaeseol=(r[16]!=null?String(r[16]):'').trim();
+          data.push({gun,sub,typ,grp,gijun:numv(r[7]),pick:numv(r[6]),times,open:gaeseol==='미개설'?0:1});
+        });
+        out[key]=data;
+      });
+      return out;
+    }
+
+    function setEStatus(msg){ const s=document.getElementById('gc-estatus'); if(s) s.textContent=msg||''; }
+    function toggleEdit(){
+      if(editMode){ editMode=false; editRows=null; renderBody(); return; }
+      editMode=true; editRows=null; editYear=null; renderBody();
+    }
+    function addRow(){ editRows.push({gun:'',sub:'',typ:'일반 선택',grp:'선택1',gijun:'',pick:'',times:[],open:1}); renderBody();
+      const w=document.querySelector('.gc-tbl-wrap.edit'); if(w) w.scrollTop=w.scrollHeight; }
+    function delRow(i){ editRows.splice(i,1); renderBody(); }
+    function onEditInput(e){
+      const tr=e.target.closest('tr[data-i]'); if(!tr) return;
+      const r=editRows[+tr.dataset.i]; if(!r) return; const f=e.target.dataset.f;
+      if(f==='open'){ r.open=e.target.checked?1:0; }
+      else if(f==='sem'){ const s=e.target.dataset.s, v=parseFloat(e.target.value);
+        r.times=(r.times||[]).filter(t=>t[0]!==s);
+        if(!isNaN(v)&&v>0) r.times.push([s, Number.isInteger(v)?v:v]);
+        r.times.sort((a,b)=>a[0]<b[0]?-1:1); }
+      else if(f==='gijun'||f==='pick'){ r[f]=numv(e.target.value); }
+      else if(f){ r[f]=e.target.value; }
+    }
+    async function onXlsx(file){
+      setEStatus('엑셀 분석 중…');
+      try{
+        const buf=await file.arrayBuffer();
+        const parsed=parseCurrXlsx(buf);
+        const yrs=Object.keys(parsed).filter(k=>parsed[k]&&parsed[k].length);
+        if(!yrs.length){ setEStatus('엑셀에서 교육과정을 찾지 못했습니다. (시트명 2026·2025·2024 입학생 / 양식 확인)'); return; }
+        DATA=Object.assign({}, curr(), parsed);
+        editRows=JSON.parse(JSON.stringify(curr()[sel]||[])); editYear=sel;
+        renderBody();
+        setEStatus(`엑셀 반영됨 — ${yrs.map(k=>k+' '+parsed[k].length).join(' · ')}과목. '저장'을 눌러 서버에 반영하세요.`);
+      }catch(e){ setEStatus('엑셀 분석 실패: '+e.message); }
+    }
+    function commit(){
+      const all=Object.assign({}, curr());
+      all[sel]=editRows.map(r=>({gun:(r.gun||'').trim(),sub:(r.sub||'').trim(),typ:r.typ||'',grp:(r.grp||'').trim()||'지정',
+        gijun:numv(r.gijun),pick:numv(r.pick),times:(r.times||[]).slice().sort((a,b)=>a[0]<b[0]?-1:1),open:r.open?1:0}))
+        .filter(r=>r.gun||r.sub);
+      DATA=all;
+    }
+    async function doSave(){
+      if(!window.confirm(`${sel} 입학생 교육과정을 저장할까요? 모든 선생님에게 공유됩니다.`)) return;
+      setEStatus('저장 중…'); commit();
+      try{ await srvSave(); editMode=false; editRows=null; renderBody(); }
+      catch(e){ setEStatus('저장 실패: '+e.message+' · GAS(kv) 재배포가 필요할 수 있습니다.'); }
+    }
+    function wireEdit(){
+      const file=document.getElementById('gc-file'), up=document.getElementById('gc-up');
+      if(up){ up.onclick=()=>file&&file.click();
+        ['dragover','dragenter'].forEach(ev=>up.addEventListener(ev,e=>{e.preventDefault();up.classList.add('drag');}));
+        ['dragleave','drop'].forEach(ev=>up.addEventListener(ev,e=>{e.preventDefault();up.classList.remove('drag');}));
+        up.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) onXlsx(f); });
+      }
+      if(file) file.onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) onXlsx(f); };
+      const add=document.getElementById('gc-add'); if(add) add.onclick=addRow;
+      const save=document.getElementById('gc-save'); if(save) save.onclick=doSave;
+      const cancel=document.getElementById('gc-cancel'); if(cancel) cancel.onclick=()=>{ editMode=false; editRows=null; renderBody(); };
+      const tbl=document.querySelector('.gc-edit-tbl');
+      if(tbl){ tbl.addEventListener('input',onEditInput); tbl.addEventListener('change',onEditInput);
+        tbl.addEventListener('click',e=>{ const b=e.target.closest('[data-del]'); if(b) delRow(+b.dataset.del); }); }
+    }
+    function renderEditPanel(){
+      return `<div class="gc-editbar">
+        <div class="gc-up" id="gc-up"><input type="file" id="gc-file" accept=".xlsx" hidden>
+          <span>📄 수정한 <b>편성표 엑셀(.xlsx)</b>을 여기로 끌어오거나 클릭해 올리면 전체 교체</span></div>
+        <div class="gc-editact">
+          <button class="gc-abtn" id="gc-add">＋ 행 추가</button>
+          <button class="gc-abtn primary" id="gc-save">💾 저장(모두 공유)</button>
+          <button class="gc-abtn" id="gc-cancel">취소</button>
+          <span class="gc-estatus" id="gc-estatus"></span>
+        </div>
+        <div class="gc-ehint">※ 학기 칸(1-1~3-2)에는 그 학기 <b>운영 학점</b>을 적습니다(빈칸=미운영). '개설' 체크 해제 시 미개설. 저장하면 모든 선생님에게 공유됩니다.</div>
+      </div>`;
+    }
+    function renderEditTable(){
+      const SEMS6=['1-1','1-2','2-1','2-2','3-1','3-2'];
+      const head=`<thead><tr>${['선택그룹','교과(군)','과목','유형','기준','택',...SEMS6,'개설','삭제'].map(h=>`<th>${h}</th>`).join('')}</tr></thead>`;
+      const rowsHtml=editRows.map((r,i)=>{
+        const m={}; (r.times||[]).forEach(t=>m[t[0]]=t[1]);
+        const sem=SEMS6.map(s=>`<td><input type="number" min="0" step="1" class="n" data-f="sem" data-s="${s}" value="${m[s]!=null?m[s]:''}"></td>`).join('');
+        const opts=TYPES.map(t=>`<option${t===r.typ?' selected':''}>${t}</option>`).join('');
+        return `<tr data-i="${i}">
+          <td><input data-f="grp" value="${escA(r.grp)}"></td>
+          <td><input data-f="gun" value="${escA(r.gun)}"></td>
+          <td><input class="wide" data-f="sub" value="${escA(r.sub)}"></td>
+          <td><select data-f="typ">${opts}</select></td>
+          <td><input type="number" class="n" data-f="gijun" value="${r.gijun!=null&&r.gijun!==''?r.gijun:''}"></td>
+          <td><input type="number" class="n" data-f="pick" value="${r.pick!=null&&r.pick!==''?r.pick:''}"></td>
+          ${sem}
+          <td class="ctr"><input type="checkbox" data-f="open"${r.open?' checked':''}></td>
+          <td class="ctr"><button class="gc-del" data-del="${i}" title="삭제">🗑</button></td></tr>`;
+      }).join('');
+      return `<div class="gc-tbl-wrap edit"><table class="gc-tbl gc-edit-tbl">${head}<tbody>${rowsHtml}</tbody></table></div>`;
+    }
+
     function fmtTimes(times){
       if(!times||!times.length) return '';
       const byGrade={};
@@ -2165,6 +2335,7 @@
             <div class="gc-acts">
               <button class="gc-abtn" id="gc-xlsx">⬇ 엑셀</button>
               <button class="gc-abtn" id="gc-print">🖨 인쇄</button>
+              <button class="gc-abtn" id="gc-edit">✎ 편집</button>
             </div>
           </div>
           <div id="gc-body"></div>
@@ -2191,11 +2362,13 @@
       });
       document.getElementById('gc-xlsx').onclick=exportXlsx;
       document.getElementById('gc-print').onclick=printNow;
+      document.getElementById('gc-edit').onclick=toggleEdit;
+      if(!loadedOnce){ loadedOnce=true; srvLoad().then(ok=>{ if(ok && !editMode) renderBody(); }); }
       renderBody();
     }
 
     function currentList(){
-      const rows=(window.BAGO_CURRICULUM||{})[sel]||[];
+      const rows=curr()[sel]||[];
       const q=((document.getElementById('gc-q')||{}).value||'').trim();
       const openOnly=(document.getElementById('gc-open')||{}).checked;
       return rows.filter(r=>(!openOnly||r.open)&&(!q||r.sub.includes(q)||r.gun.includes(q))&&inGrade(r));
@@ -2225,8 +2398,13 @@
 
     function renderBody(){
       const body=document.getElementById('gc-body'); if(!body) return;
-      const DATA = window.BAGO_CURRICULUM || {};
-      const rows = DATA[sel] || [];
+      const rows = curr()[sel] || [];
+      if(editMode){
+        if(editRows===null || editYear!==sel){ editRows=JSON.parse(JSON.stringify(rows)); editYear=sel; }
+        const yy=YEARS.find(y=>y.key===sel);
+        body.innerHTML=`<div class="gc-meta"><span class="gc-chip accent">✎ ${esc(yy.label)} 편집 중</span><span class="gc-chip">${editRows.length}과목</span></div>`+renderEditPanel()+renderEditTable();
+        wireEdit(); return;
+      }
       if(!rows.length){ body.innerHTML=`<div class="gc-empty">교육과정 데이터를 불러오지 못했습니다.</div>`; return; }
       const q=(document.getElementById('gc-q').value||'').trim();
       const openOnly=document.getElementById('gc-open').checked;
@@ -2292,7 +2470,7 @@
       if(!list.length) return `<div class="gc-empty">조건에 맞는 과목이 없습니다.</div>`;
       const sems=semsFor();
       // 입학연도 전체 기준 그룹 규모(‘N과목 중 택 M’ 분모)
-      const yearRows=(window.BAGO_CURRICULUM||{})[sel]||[];
+      const yearRows=curr()[sel]||[];
       const gstat={}; yearRows.forEach(r=>{ (gstat[r.grp]=gstat[r.grp]||{size:0,pick:r.pick}).size++; });
 
       const cols = `<colgroup>
