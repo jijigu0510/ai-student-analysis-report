@@ -548,6 +548,18 @@
     .c-sign{min-width:3.4em;}
     .att-sign-in{width:100%;box-sizing:border-box;border:none;border-bottom:1px dashed var(--panel-border);background:transparent;font-family:var(--font-sans);font-size:.82rem;color:var(--text-primary);padding:.35rem .2rem;text-align:center;}
     .att-sign-in:focus{outline:none;border-bottom-color:var(--accent-primary);}
+    /* 주간 네비게이션 */
+    .att-weeknav{display:inline-flex;align-items:center;gap:.3rem;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:999px;padding:.2rem .3rem;}
+    .att-weeknav .att-wk{padding:.3rem .55rem!important;font-weight:800;line-height:1;}
+    .att-wk-label{min-width:11.5em;text-align:center;font-size:.84rem;font-weight:800;color:var(--accent-primary);white-space:nowrap;}
+    .att-weeknav input[type=date]{font-family:var(--font-sans);font-size:.78rem;padding:.26rem .35rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
+    .att-weeknav .att-wk-today{padding:.3rem .6rem!important;}
+    /* 주간 2줄 헤더 (날짜 ↑ / 감독교사 ↓) */
+    .att-weekly thead tr.hd-sup th,.att-weekly thead tr.hd-sup td{position:sticky;z-index:3;background:var(--accent-soft);}
+    .att-weekly thead .c-suplabel{z-index:4;font-weight:800;color:var(--text-primary);}
+    .att-weekly thead .c-suphd{padding:.1rem .2rem;}
+    .att-weekly thead .c-suphd .att-sup-in{font-size:.8rem;padding:.25rem .15rem;}
+    .att-weekly .c-date{min-width:3.6em;}
     /* 인쇄 범위 컨트롤 */
     .att-prange{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);font-weight:700;flex-wrap:wrap;}
     .att-prange input[type=date],.att-prange select{font-family:var(--font-sans);font-size:.78rem;padding:.26rem .35rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
@@ -2247,6 +2259,7 @@
     let grade=(store.get('bago_attend_grade'))||'3';
     const cache={};                                 // 학년 → data (세그먼트 전환 시 재사용)
     let data=null, loaded=false, saveT=null, saving=false, offline=false;
+    let weekMon=null;                               // 현재 보고 있는 주의 월요일(ymd) — 주간 뷰
 
     function blank(){ const students=[]; for(let i=1;i<=12;i++) students.push({id:i,hak:'',name:''}); return {v:2,seq:13,students,dates:[],att:{},sign:{}}; }
     function norm(d){ if(!d.att)d.att={}; if(!d.dates)d.dates=[]; if(!d.students)d.students=[]; if(!d.sign)d.sign={}; if(!d.supv)d.supv={}; return d; }
@@ -2280,14 +2293,20 @@
           '</div>'+
           '<div class="att-bar">'+
             '<div class="att-bar-l">'+
+              '<span class="att-weeknav">'+
+                '<button class="btn att-wk" id="att-wk-prev" title="이전 주">◀</button>'+
+                '<b class="att-wk-label" id="att-wk-label">주간</b>'+
+                '<button class="btn att-wk" id="att-wk-next" title="다음 주">▶</button>'+
+                '<input type="date" id="att-wk-jump" title="주 선택">'+
+                '<button class="btn att-wk-today" id="att-wk-today">오늘</button>'+
+              '</span>'+
               '<button class="btn" id="att-add-stu">＋ 학생 추가</button>'+
-              '<span class="att-date-add"><input type="date" id="att-date-in"><button class="btn" id="att-add-date">＋ 날짜 추가</button></span>'+
               '<button class="btn" id="att-import-btn">📥 명단 가져오기(엑셀·CSV)</button>'+
               '<input type="file" id="att-import" accept=".xlsx,.xls,.csv" hidden>'+
             '</div>'+
             '<div class="att-bar-r">'+
               '<span class="att-save ok" id="att-save">불러오는 중…</span>'+
-              '<span class="att-prange">🖨 인쇄 <input type="date" id="att-pstart"><span class="att-tilde">~</span><input type="date" id="att-pend">'+
+              '<span class="att-prange">🖨 <input type="date" id="att-pstart"><span class="att-tilde">~</span><input type="date" id="att-pend">'+
                 '<select id="att-pmode"><option value="this">이 학년</option><option value="all">1·2·3학년(각 1장)</option></select>'+
                 '<button class="btn" id="att-print">인쇄</button></span>'+
             '</div>'+
@@ -2298,12 +2317,16 @@
         '</div>';
       document.querySelector('.att-legend').innerHTML=
         '칸을 누르면 '+STATUS.filter(s=>s.k).map(s=>'<b class="att-lg '+s.cls+'">'+s.lbl+'</b> '+s.name).join(' · ')+
-        ' 순으로 바뀝니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있습니다. 맨 아래 <b>감독교사</b>는 야자 감독 배정에서 자동으로 채워지고(직접 수정 가능), 그 아래에 서명합니다. 모든 변경은 자동 저장되어 함께 공유됩니다.';
+        ' 순으로 바뀝니다. <b>한 주(월~금)</b>씩 보여주며 ◀ ▶ 또는 날짜 선택으로 주를 이동합니다. 날짜 아래 <b>감독교사</b>는 야자 감독 배정에서 자동으로 채워지고(직접 수정 가능), 맨 아래에 서명합니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있고, 모든 변경은 자동 저장되어 함께 공유됩니다.';
       [...document.querySelectorAll('#att-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
       document.getElementById('att-add-stu').onclick=addStudent;
-      document.getElementById('att-add-date').onclick=addDate;
       document.getElementById('att-print').onclick=doPrint;
-      const wk=weekMonFri(new Date()); document.getElementById('att-pstart').value=wk[0]; document.getElementById('att-pend').value=wk[1];
+      document.getElementById('att-wk-prev').onclick=()=>shiftWeek(-1);
+      document.getElementById('att-wk-next').onclick=()=>shiftWeek(1);
+      document.getElementById('att-wk-today').onclick=()=>gotoWeek(ymdLocal(new Date()));
+      document.getElementById('att-wk-jump').onchange=e=>{ if(e.target.value)gotoWeek(e.target.value); };
+      if(!weekMon){ const firstY=(YJ.days&&YJ.days.length)?YJ.days[0][0]:null; const today=ymdLocal(new Date()); const base=(firstY&&today<firstY)?firstY:today; weekMon=weekMonFri(base)[0]; }
+      syncWeekUI();
       document.getElementById('att-import-btn').onclick=()=>document.getElementById('att-import').click();
       document.getElementById('att-import').onchange=onImport;
       markSeg();
@@ -2329,13 +2352,28 @@
       });
     }
 
+    function curWeekDays(){ const out=[]; let d=new Date(weekMon+'T00:00:00'); for(let i=0;i<5;i++){ out.push(ymdLocal(d)); d.setDate(d.getDate()+1); } return out; }
+    function syncWeekUI(){ if(!weekMon)return; const D=curWeekDays();
+      const lab=document.getElementById('att-wk-label'); if(lab)lab.textContent=fmtRange(D[0],D[4]);
+      const jp=document.getElementById('att-wk-jump'); if(jp)jp.value=weekMon;
+      const ps=document.getElementById('att-pstart'), pe=document.getElementById('att-pend'); if(ps)ps.value=D[0]; if(pe)pe.value=D[4]; }
+    function shiftWeek(n){ const d=new Date(weekMon+'T00:00:00'); d.setDate(d.getDate()+n*7); weekMon=ymdLocal(d); syncWeekUI(); draw(); }
+    function gotoWeek(dateStr){ weekMon=weekMonFri(dateStr)[0]; syncWeekUI(); draw(); }
+
     function draw(){
       const host=document.getElementById('att-scroll'); if(!host)return;
-      const D=data.dates;
-      let h='<table class="att-tbl"><thead><tr>'+
-        '<th class="c-seq">순</th><th class="c-hak">학번</th><th class="c-name">이름</th>';
-      D.forEach((ds,ci)=>{ const f=fmtDate(ds); h+='<th class="c-date"><span class="dd">'+f.md+'</span><span class="dw">('+f.dow+')</span><button class="att-del-date" data-ci="'+ci+'" title="날짜 삭제">✕</button></th>'; });
-      h+='<th class="c-act"></th></tr></thead><tbody>';
+      const D=curWeekDays();
+      let h='<table class="att-tbl att-weekly"><thead>'+
+        '<tr>'+
+          '<th class="c-seq" rowspan="2">순</th>'+
+          '<th class="c-hak" rowspan="2">학번</th>'+
+          '<th class="c-name">이름</th>';
+      D.forEach(ds=>{ const f=fmtDate(ds); h+='<th class="c-date"><span class="dd">'+f.md+'</span> <span class="dw">('+f.dow+')</span></th>'; });
+      h+='<th class="c-act" rowspan="2"></th></tr>'+
+        '<tr class="hd-sup"><th class="c-name c-suplabel">감독교사</th>';
+      D.forEach(ds=>{ const auto=supWho(ds); const v=(data.supv&&(ds in data.supv))?data.supv[ds]:auto;
+        h+='<td class="c-suphd"><input class="att-sup-in'+(v&&v===auto?' auto':'')+'" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="감독" title="'+(auto?('야자 감독 배정: '+escA(auto)+' (수정 가능)'):'야자 배정이 없는 날 — 직접 입력')+'"></td>'; });
+      h+='</tr></thead><tbody>';
       data.students.forEach((st,ri)=>{
         h+='<tr><td class="c-seq">'+(ri+1)+'</td>'+
           '<td class="c-hak"><input class="att-in" data-ri="'+ri+'" data-f="hak" value="'+escA(st.hak)+'" placeholder="학번"></td>'+
@@ -2343,18 +2381,10 @@
         D.forEach(ds=>{ const k=(data.att[ds]&&data.att[ds][st.id])||''; const s=STATUS[SMAP[k]||0]; h+='<td class="c-cell"><button class="att-cell '+s.cls+'" data-id="'+st.id+'" data-ds="'+ds+'" title="'+s.name+'">'+s.lbl+'</button></td>'; });
         h+='<td class="c-act"><button class="att-del-stu" data-ri="'+ri+'" title="행 삭제">✕</button></td></tr>';
       });
-      h+='</tbody>';
-      if(D.length){
-        h+='<tfoot>'+
-          '<tr class="att-sup"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">감독교사</th>';
-        D.forEach(ds=>{ const auto=supWho(ds); const v=(data.supv&&(ds in data.supv))?data.supv[ds]:auto;
-          h+='<td class="c-sup"><input class="att-sup-in'+(v&&v===auto?' auto':'')+'" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="감독교사" title="'+(auto?('야자 감독 배정: '+escA(auto)+' (수정 가능)'):'야자 배정이 없는 날 — 직접 입력')+'"></td>'; });
-        h+='<th class="c-act"></th></tr>'+
-          '<tr class="att-sign"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">서명</th>';
-        D.forEach(ds=>{ const v=(data.sign&&data.sign[ds])||''; h+='<td class="c-sign"><input class="att-sign-in" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="서명"></td>'; });
-        h+='<th class="c-act"></th></tr></tfoot>';
-      }
-      h+='</table>';
+      h+='</tbody><tfoot>'+
+        '<tr class="att-sign"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">서명</th>';
+      D.forEach(ds=>{ const v=(data.sign&&data.sign[ds])||''; h+='<td class="c-sign"><input class="att-sign-in" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="서명"></td>'; });
+      h+='<th class="c-act"></th></tr></tfoot></table>';
       if(!data.students.length) h='<p class="att-empty">학생이 없습니다. ‘＋ 학생 추가’ 또는 ‘📥 명단 가져오기’로 추가하세요.</p>'+h;
       host.innerHTML=h;
       host.querySelectorAll('.att-in').forEach(inp=>{ inp.oninput=()=>{ data.students[+inp.dataset.ri][inp.dataset.f]=inp.value; scheduleSave(); }; });
@@ -2362,7 +2392,9 @@
       host.querySelectorAll('.att-sign-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.sign)data.sign={}; const v=inp.value; if(v)data.sign[inp.dataset.ds]=v; else delete data.sign[inp.dataset.ds]; scheduleSave(); }; });
       host.querySelectorAll('.att-sup-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.supv)data.supv={}; const v=inp.value; if(v)data.supv[inp.dataset.ds]=v; else delete data.supv[inp.dataset.ds]; inp.classList.remove('auto'); scheduleSave(); }; });
       host.querySelectorAll('.att-del-stu').forEach(btn=>{ btn.onclick=()=>{ const ri=+btn.dataset.ri, st=data.students[ri]; if(!confirm((st.name||('순 '+(ri+1)))+' 학생을 삭제할까요?'))return; data.students.splice(ri,1); scheduleSave(); draw(); }; });
-      host.querySelectorAll('.att-del-date').forEach(btn=>{ btn.onclick=()=>{ const ci=+btn.dataset.ci, ds=data.dates[ci]; if(!confirm(fmtDate(ds).md+' 날짜 열을 삭제할까요? (그 날 출석·서명 기록도 지워집니다)'))return; data.dates.splice(ci,1); delete data.att[ds]; if(data.sign)delete data.sign[ds]; if(data.supv)delete data.supv[ds]; scheduleSave(); draw(); }; });
+      // 2줄 헤더: 감독교사 행을 날짜 행 바로 아래에 고정
+      const topRow=host.querySelector('thead tr:first-child');
+      if(topRow){ const hpx=topRow.getBoundingClientRect().height; host.querySelectorAll('thead tr.hd-sup th, thead tr.hd-sup td').forEach(e=>{ e.style.top=hpx+'px'; }); }
     }
 
     function cycle(ds,id,btn){
@@ -2374,13 +2406,6 @@
       scheduleSave();
     }
     function addStudent(){ if(!loaded)return; data.students.push({id:nextSeq(),hak:'',name:''}); scheduleSave(); draw(); }
-    function addDate(){
-      if(!loaded)return;
-      const ds=document.getElementById('att-date-in').value;
-      if(!ds){ alert('추가할 날짜를 선택하세요.'); return; }
-      if(data.dates.includes(ds)){ alert('이미 있는 날짜입니다.'); return; }
-      data.dates.push(ds); data.dates.sort(); scheduleSave(); draw();
-    }
 
     // ----- 인쇄 (날짜 범위 · 학년별 한 장 · 출석+감독+서명) -----
     function ymdLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
