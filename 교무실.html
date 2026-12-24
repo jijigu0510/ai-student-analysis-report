@@ -2445,20 +2445,20 @@
         html+='<section class="pp"'+(gi<grades.length-1?' style="page-break-after:always"':'')+'>'+
           '<h2 class="pp-title">'+GN[g]+' 야간자율학습 출석부</h2>'+
           '<div class="pp-range">'+fmtRange(start,end)+'</div>'+
-          '<table class="pp-tbl"><thead><tr><th class="pp-seq">순</th><th class="pp-hak">학번</th><th class="pp-name">이름</th>';
+          '<table class="pp-tbl"><thead>'+
+            '<tr><th class="pp-seq" rowspan="3">순</th><th class="pp-hak" rowspan="3">학번</th><th class="pp-name">이름</th>';
         days.forEach(ds=>{ const f=fmtDate(ds); html+='<th class="pp-d">'+f.md+'<br><span class="pp-dw">('+f.dow+')</span></th>'; });
+        html+='</tr><tr class="pp-sup"><th class="pp-name pp-lbl">감독교사</th>';
+        days.forEach(ds=>{ const auto=supWho(ds); const v=(d.supv&&(ds in d.supv))?d.supv[ds]:auto; html+='<td class="pp-c pp-supc">'+esc(v||'')+'</td>'; });
+        html+='</tr><tr class="pp-sign"><th class="pp-name pp-lbl">서명</th>';
+        days.forEach(ds=>{ const v=(d.sign&&d.sign[ds])||''; html+='<td class="pp-signc">'+esc(v)+'</td>'; });
         html+='</tr></thead><tbody>';
         d.students.forEach((st,i)=>{
           html+='<tr><td class="pp-seq">'+(i+1)+'</td><td class="pp-hak">'+esc(st.hak||'')+'</td><td class="pp-name pp-nm">'+esc(st.name||'')+'</td>';
           days.forEach(ds=>{ const k=(d.att[ds]&&d.att[ds][st.id])||''; const s=STATUS[SMAP[k]||0]; html+='<td class="pp-c">'+(s.k?s.lbl:'')+'</td>'; });
           html+='</tr>';
         });
-        html+='</tbody><tfoot>'+
-          '<tr class="pp-sup"><th class="pp-lbl" colspan="3">감독교사</th>';
-        days.forEach(ds=>{ const auto=supWho(ds); const v=(d.supv&&(ds in d.supv))?d.supv[ds]:auto; html+='<td class="pp-c">'+esc(v||'')+'</td>'; });
-        html+='</tr><tr class="pp-sign"><th class="pp-lbl" colspan="3">감독 서명</th>';
-        days.forEach(()=>{ html+='<td class="pp-signc"></td>'; });
-        html+='</tr></tfoot></table></section>';
+        html+='</tbody></table></section>';
       });
       area.innerHTML=html;
     }
