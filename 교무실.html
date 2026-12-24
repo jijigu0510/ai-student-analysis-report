@@ -540,6 +540,11 @@
     table.att-tbl tfoot .c-name{font-weight:800;color:var(--text-primary);}
     .c-supname{font-weight:700;color:var(--accent-primary);white-space:nowrap;font-size:.82rem;}
     .c-supname[data-none]{color:var(--text-muted);font-weight:500;}
+    .c-sup{min-width:4.4em;}
+    .att-sup-in{width:100%;box-sizing:border-box;border:none;border-bottom:1px solid transparent;background:transparent;font-family:var(--font-sans);font-weight:700;font-size:.82rem;color:var(--text-primary);padding:.3rem .2rem;text-align:center;}
+    .att-sup-in.auto{color:var(--accent-primary);}
+    .att-sup-in:focus{outline:none;border-bottom-color:var(--accent-primary);}
+    .att-sup-in::placeholder{color:var(--text-muted);font-weight:500;}
     .c-sign{min-width:3.4em;}
     .att-sign-in{width:100%;box-sizing:border-box;border:none;border-bottom:1px dashed var(--panel-border);background:transparent;font-family:var(--font-sans);font-size:.82rem;color:var(--text-primary);padding:.35rem .2rem;text-align:center;}
     .att-sign-in:focus{outline:none;border-bottom-color:var(--accent-primary);}
@@ -553,7 +558,7 @@
       table.att-tbl thead th,table.att-tbl .c-seq,table.att-tbl .c-hak,table.att-tbl .c-name{position:static;box-shadow:none;}
       .att-cell{color:#000;background:none;}
       .att-sign-in{border-bottom:1px solid #000;}
-      .c-supname{color:#000;}
+      .c-supname,.att-sup-in{color:#000;}
     }
 
     /* 3학년부 · 대입 주요일정 */
@@ -2230,7 +2235,7 @@
     let data=null, loaded=false, saveT=null, saving=false, offline=false;
 
     function blank(){ const students=[]; for(let i=1;i<=12;i++) students.push({id:i,hak:'',name:''}); return {v:2,seq:13,students,dates:[],att:{},sign:{}}; }
-    function norm(d){ if(!d.att)d.att={}; if(!d.dates)d.dates=[]; if(!d.students)d.students=[]; if(!d.sign)d.sign={}; return d; }
+    function norm(d){ if(!d.att)d.att={}; if(!d.dates)d.dates=[]; if(!d.students)d.students=[]; if(!d.sign)d.sign={}; if(!d.supv)d.supv={}; return d; }
     function nextSeq(){ if(!data.seq||data.seq<=0) data.seq=(data.students.reduce((m,s)=>Math.max(m,+s.id||0),0)||0)+1; return data.seq++; }
 
     function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); clearTimeout(saveT); saveT=setTimeout(saveNow,800); }
@@ -2276,7 +2281,7 @@
         '</div>';
       document.querySelector('.att-legend').innerHTML=
         '칸을 누르면 '+STATUS.filter(s=>s.k).map(s=>'<b class="att-lg '+s.cls+'">'+s.lbl+'</b> '+s.name).join(' · ')+
-        ' 순으로 바뀝니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있습니다. 맨 아래 <b>감독교사</b>는 야자 감독 배정에서 자동 표시되고, 그 아래에 서명합니다. 모든 변경은 자동 저장되어 함께 공유됩니다.';
+        ' 순으로 바뀝니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있습니다. 맨 아래 <b>감독교사</b>는 야자 감독 배정에서 자동으로 채워지고(직접 수정 가능), 그 아래에 서명합니다. 모든 변경은 자동 저장되어 함께 공유됩니다.';
       [...document.querySelectorAll('#att-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
       document.getElementById('att-add-stu').onclick=addStudent;
       document.getElementById('att-add-date').onclick=addDate;
@@ -2324,7 +2329,8 @@
       if(D.length){
         h+='<tfoot>'+
           '<tr class="att-sup"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">감독교사</th>';
-        D.forEach(ds=>{ const w=supWho(ds); h+='<td class="c-supname"'+(w?'':' data-none="1"')+'>'+esc(w||'-')+'</td>'; });
+        D.forEach(ds=>{ const auto=supWho(ds); const v=(data.supv&&(ds in data.supv))?data.supv[ds]:auto;
+          h+='<td class="c-sup"><input class="att-sup-in'+(v&&v===auto?' auto':'')+'" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="감독교사" title="'+(auto?('야자 감독 배정: '+escA(auto)+' (수정 가능)'):'야자 배정이 없는 날 — 직접 입력')+'"></td>'; });
         h+='<th class="c-act"></th></tr>'+
           '<tr class="att-sign"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">서명</th>';
         D.forEach(ds=>{ const v=(data.sign&&data.sign[ds])||''; h+='<td class="c-sign"><input class="att-sign-in" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="서명"></td>'; });
@@ -2336,8 +2342,9 @@
       host.querySelectorAll('.att-in').forEach(inp=>{ inp.oninput=()=>{ data.students[+inp.dataset.ri][inp.dataset.f]=inp.value; scheduleSave(); }; });
       host.querySelectorAll('.att-cell').forEach(btn=>{ btn.onclick=()=>cycle(btn.dataset.ds,+btn.dataset.id,btn); });
       host.querySelectorAll('.att-sign-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.sign)data.sign={}; const v=inp.value; if(v)data.sign[inp.dataset.ds]=v; else delete data.sign[inp.dataset.ds]; scheduleSave(); }; });
+      host.querySelectorAll('.att-sup-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.supv)data.supv={}; const v=inp.value; if(v)data.supv[inp.dataset.ds]=v; else delete data.supv[inp.dataset.ds]; inp.classList.remove('auto'); scheduleSave(); }; });
       host.querySelectorAll('.att-del-stu').forEach(btn=>{ btn.onclick=()=>{ const ri=+btn.dataset.ri, st=data.students[ri]; if(!confirm((st.name||('순 '+(ri+1)))+' 학생을 삭제할까요?'))return; data.students.splice(ri,1); scheduleSave(); draw(); }; });
-      host.querySelectorAll('.att-del-date').forEach(btn=>{ btn.onclick=()=>{ const ci=+btn.dataset.ci, ds=data.dates[ci]; if(!confirm(fmtDate(ds).md+' 날짜 열을 삭제할까요? (그 날 출석·서명 기록도 지워집니다)'))return; data.dates.splice(ci,1); delete data.att[ds]; if(data.sign)delete data.sign[ds]; scheduleSave(); draw(); }; });
+      host.querySelectorAll('.att-del-date').forEach(btn=>{ btn.onclick=()=>{ const ci=+btn.dataset.ci, ds=data.dates[ci]; if(!confirm(fmtDate(ds).md+' 날짜 열을 삭제할까요? (그 날 출석·서명 기록도 지워집니다)'))return; data.dates.splice(ci,1); delete data.att[ds]; if(data.sign)delete data.sign[ds]; if(data.supv)delete data.supv[ds]; scheduleSave(); draw(); }; });
     }
 
     function cycle(ds,id,btn){
