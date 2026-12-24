@@ -450,6 +450,11 @@
     .yaja-on .cal-grid .cell.has-yaja{background:var(--accent-soft);}
     .cell-yaja{margin-top:auto;}
     .cell-noyaja{color:var(--text-muted);font-size:.7rem;}
+    .yaja-gnote{display:block;margin-top:2px;font-size:.6rem;font-weight:700;color:#d9822b;line-height:1.2;}
+    .yaja-mark{margin-top:auto;align-self:flex-start;font-size:.64rem;font-weight:700;color:var(--text-secondary);
+      background:rgba(127,127,127,.12);border:1px solid var(--panel-border);border-radius:5px;padding:1px 5px;
+      max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .yaja-on .cal-grid .cell:has(.yaja-mark){background:rgba(127,127,127,.05);}
     select.yaja-sel{width:100%;box-sizing:border-box;font-family:var(--font-sans);font-size:.72rem;font-weight:700;
       color:var(--text-primary);background:var(--panel-bg);border:1px solid var(--accent-primary);border-radius:6px;
       padding:.2rem .15rem;cursor:pointer;}
@@ -1766,6 +1771,13 @@
     const YKEY='yaja_2027';
     const YJ = (window.BAGO_YAJA)||{teachers:[],days:[]};
     const YJMAP={}; (YJ.days||[]).forEach(a=>{ YJMAP[a[0]]={sem:a[1],g2:a[2],g3:a[3],who:a[4],ev:a[5]}; });
+    const YMARK=YJ.marks||{};   // 야자가 없는 평일의 학사일정 사유
+    function yGradeNote(ds){    // 특정 학년이 안 되는 야자일 사유
+      const d=YJMAP[ds]; if(!d) return '';
+      if(!d.g2) return '2학년 ✕'+(d.ev?' ('+d.ev+')':'');
+      if(!d.g3) return '3학년 ✕ (수능 이후)';
+      return '';
+    }
     let yMode=false, yOver=null, yLoaded=false, ySaveT=null, ySaving=false;
     function yWho(ds){ const o=yOver||{}; return (ds in o) ? o[ds] : (YJMAP[ds]?YJMAP[ds].who:''); }
     function yEligible(ds,t){ const d=YJMAP[ds]; if(!d||!t)return true;
@@ -1865,8 +1877,14 @@
         let inner;
         if(yMode){
           const yj=YJMAP[ds];
-          inner = yj ? `<div class="cell-yaja">${yCellHtml(ds)}</div>`
-                     : `<span class="cell-noyaja">${evs.length?'·':''}</span>`;
+          if(yj){
+            const note=yGradeNote(ds);
+            inner = `<div class="cell-yaja">${yCellHtml(ds)}${note?`<span class="yaja-gnote">${esc(note)}</span>`:''}</div>`;
+          } else if(YMARK[ds]){
+            inner = `<span class="yaja-mark" title="야자 없음: ${esc(YMARK[ds])}">${esc(YMARK[ds])}</span>`;
+          } else {
+            inner = `<span class="cell-noyaja">${evs.length?'·':''}</span>`;
+          }
         } else {
           const chips=evs.slice(0,3).map(e=>`<span class="cchip" style="--cc:${CATC[e.cat]||'#888'}" title="${esc(e.cat)}${e.time?' · '+esc(e.time):''}">${esc(e.content||e.cat)}</span>`).join('');
           const more=evs.length>3?`<span class="cmore">+${evs.length-3}건 더</span>`:'';
@@ -2059,7 +2077,7 @@
           </tbody>
           <tfoot><tr><td>전체 합계</td><td class="num">${s3[0]+s2s[0]+s1s[0]}</td><td class="num">${s3[1]+s2s[1]+s1s[1]}</td><td class="num tot">${s3[0]+s3[1]+s2s[0]+s2s[1]+s1s[0]+s1s[1]}</td></tr></tfoot>
         </table></div>
-        <p class="yaja-rule">자동 배정 규칙 · 야자일 = 평일 중 휴일·고사·체육대회·대수능모의평가·방학·졸업식 제외 / 3학년 담임은 수능(11/18) 이전까지 / 수련활동(2) 날(4/5·4/6)은 2학년 담임 제외 · 전체 균등, 남는 횟수는 3학년 담임에 우선 배정.</p>`;
+        <p class="yaja-rule">자동 배정 규칙 · 야자일 = 평일 중 휴일·고사·체육대회·대수능모의평가·방학·졸업식 제외(달력에 사유 표시) / 3학년 담임은 수능(11/18) 이전까지, 수련활동(2) 날(4/5·4/6)은 2학년 담임 제외 · <b>3월 첫주는 3학년 담임</b>, 1·2학년 담임은 균등(불가피하면 1반 담임 우선), 3학년 담임이 가장 많이.</p>`;
       const rb=document.getElementById('yaja-reset'); if(rb)rb.onclick=yReset;
       const sv=document.getElementById('yaja-save'); if(sv&&ySaving){ sv.className='yaja-save saving'; sv.textContent='저장 중…'; }
     }
