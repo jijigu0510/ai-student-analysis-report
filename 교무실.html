@@ -554,11 +554,13 @@
     .att-wk-label{min-width:11.5em;text-align:center;font-size:.84rem;font-weight:800;color:var(--accent-primary);white-space:nowrap;}
     .att-weeknav input[type=date]{font-family:var(--font-sans);font-size:.78rem;padding:.26rem .35rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
     .att-weeknav .att-wk-today{padding:.3rem .6rem!important;}
-    /* 주간 2줄 헤더 (날짜 ↑ / 감독교사 ↓) */
-    .att-weekly thead tr.hd-sup th,.att-weekly thead tr.hd-sup td{position:sticky;z-index:3;background:var(--accent-soft);}
-    .att-weekly thead .c-suplabel{z-index:4;font-weight:800;color:var(--text-primary);}
-    .att-weekly thead .c-suphd{padding:.1rem .2rem;}
+    /* 주간 3줄 헤더 (날짜 ↑ / 감독교사 / 서명 ↓) */
+    .att-weekly thead tr.hd-sup th,.att-weekly thead tr.hd-sup td,
+    .att-weekly thead tr.hd-sign th,.att-weekly thead tr.hd-sign td{position:sticky;z-index:3;background:var(--accent-soft);}
+    .att-weekly thead .c-suplabel,.att-weekly thead .c-signlabel{z-index:4;font-weight:800;color:var(--text-primary);}
+    .att-weekly thead .c-suphd,.att-weekly thead .c-signhd{padding:.1rem .2rem;}
     .att-weekly thead .c-suphd .att-sup-in{font-size:.8rem;padding:.25rem .15rem;}
+    .att-weekly thead .c-signhd .att-sign-in{font-size:.8rem;padding:.3rem .15rem;}
     .att-weekly .c-date{min-width:3.6em;}
     /* 인쇄 범위 컨트롤 */
     .att-prange{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);font-weight:700;flex-wrap:wrap;}
@@ -2317,7 +2319,7 @@
         '</div>';
       document.querySelector('.att-legend').innerHTML=
         '칸을 누르면 '+STATUS.filter(s=>s.k).map(s=>'<b class="att-lg '+s.cls+'">'+s.lbl+'</b> '+s.name).join(' · ')+
-        ' 순으로 바뀝니다. <b>한 주(월~금)</b>씩 보여주며 ◀ ▶ 또는 날짜 선택으로 주를 이동합니다. 날짜 아래 <b>감독교사</b>는 야자 감독 배정에서 자동으로 채워지고(직접 수정 가능), 맨 아래에 서명합니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있고, 모든 변경은 자동 저장되어 함께 공유됩니다.';
+        ' 순으로 바뀝니다. <b>한 주(월~금)</b>씩 보여주며 ◀ ▶ 또는 날짜 선택으로 주를 이동합니다. 날짜 아래 <b>감독교사</b>는 야자 감독 배정에서 자동으로 채워지고(직접 수정 가능), 그 아래 <b>서명칸</b>에 날짜별로 서명합니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있고, 모든 변경은 자동 저장되어 함께 공유됩니다.';
       [...document.querySelectorAll('#att-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
       document.getElementById('att-add-stu').onclick=addStudent;
       document.getElementById('att-print').onclick=doPrint;
@@ -2365,14 +2367,17 @@
       const D=curWeekDays();
       let h='<table class="att-tbl att-weekly"><thead>'+
         '<tr>'+
-          '<th class="c-seq" rowspan="2">순</th>'+
-          '<th class="c-hak" rowspan="2">학번</th>'+
+          '<th class="c-seq" rowspan="3">순</th>'+
+          '<th class="c-hak" rowspan="3">학번</th>'+
           '<th class="c-name">이름</th>';
       D.forEach(ds=>{ const f=fmtDate(ds); h+='<th class="c-date"><span class="dd">'+f.md+'</span> <span class="dw">('+f.dow+')</span></th>'; });
-      h+='<th class="c-act" rowspan="2"></th></tr>'+
+      h+='<th class="c-act" rowspan="3"></th></tr>'+
         '<tr class="hd-sup"><th class="c-name c-suplabel">감독교사</th>';
       D.forEach(ds=>{ const auto=supWho(ds); const v=(data.supv&&(ds in data.supv))?data.supv[ds]:auto;
         h+='<td class="c-suphd"><input class="att-sup-in'+(v&&v===auto?' auto':'')+'" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="감독" title="'+(auto?('야자 감독 배정: '+escA(auto)+' (수정 가능)'):'야자 배정이 없는 날 — 직접 입력')+'"></td>'; });
+      h+='</tr>'+
+        '<tr class="hd-sign"><th class="c-name c-signlabel">서명</th>';
+      D.forEach(ds=>{ const v=(data.sign&&data.sign[ds])||''; h+='<td class="c-signhd"><input class="att-sign-in" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="서명" title="감독교사 서명"></td>'; });
       h+='</tr></thead><tbody>';
       data.students.forEach((st,ri)=>{
         h+='<tr><td class="c-seq">'+(ri+1)+'</td>'+
@@ -2381,10 +2386,7 @@
         D.forEach(ds=>{ const k=(data.att[ds]&&data.att[ds][st.id])||''; const s=STATUS[SMAP[k]||0]; h+='<td class="c-cell"><button class="att-cell '+s.cls+'" data-id="'+st.id+'" data-ds="'+ds+'" title="'+s.name+'">'+s.lbl+'</button></td>'; });
         h+='<td class="c-act"><button class="att-del-stu" data-ri="'+ri+'" title="행 삭제">✕</button></td></tr>';
       });
-      h+='</tbody><tfoot>'+
-        '<tr class="att-sign"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">서명</th>';
-      D.forEach(ds=>{ const v=(data.sign&&data.sign[ds])||''; h+='<td class="c-sign"><input class="att-sign-in" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="서명"></td>'; });
-      h+='<th class="c-act"></th></tr></tfoot></table>';
+      h+='</tbody></table>';
       if(!data.students.length) h='<p class="att-empty">학생이 없습니다. ‘＋ 학생 추가’ 또는 ‘📥 명단 가져오기’로 추가하세요.</p>'+h;
       host.innerHTML=h;
       host.querySelectorAll('.att-in').forEach(inp=>{ inp.oninput=()=>{ data.students[+inp.dataset.ri][inp.dataset.f]=inp.value; scheduleSave(); }; });
@@ -2392,9 +2394,11 @@
       host.querySelectorAll('.att-sign-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.sign)data.sign={}; const v=inp.value; if(v)data.sign[inp.dataset.ds]=v; else delete data.sign[inp.dataset.ds]; scheduleSave(); }; });
       host.querySelectorAll('.att-sup-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.supv)data.supv={}; const v=inp.value; if(v)data.supv[inp.dataset.ds]=v; else delete data.supv[inp.dataset.ds]; inp.classList.remove('auto'); scheduleSave(); }; });
       host.querySelectorAll('.att-del-stu').forEach(btn=>{ btn.onclick=()=>{ const ri=+btn.dataset.ri, st=data.students[ri]; if(!confirm((st.name||('순 '+(ri+1)))+' 학생을 삭제할까요?'))return; data.students.splice(ri,1); scheduleSave(); draw(); }; });
-      // 2줄 헤더: 감독교사 행을 날짜 행 바로 아래에 고정
-      const topRow=host.querySelector('thead tr:first-child');
-      if(topRow){ const hpx=topRow.getBoundingClientRect().height; host.querySelectorAll('thead tr.hd-sup th, thead tr.hd-sup td').forEach(e=>{ e.style.top=hpx+'px'; }); }
+      // 3줄 헤더: 감독교사·서명 행을 날짜 행 아래로 차례로 고정
+      const topRow=host.querySelector('thead tr:first-child'), supRow=host.querySelector('thead tr.hd-sup');
+      if(topRow&&supRow){ const h1=topRow.getBoundingClientRect().height, h2=supRow.getBoundingClientRect().height;
+        host.querySelectorAll('thead tr.hd-sup th, thead tr.hd-sup td').forEach(e=>{ e.style.top=h1+'px'; });
+        host.querySelectorAll('thead tr.hd-sign th, thead tr.hd-sign td').forEach(e=>{ e.style.top=(h1+h2)+'px'; }); }
     }
 
     function cycle(ds,id,btn){
