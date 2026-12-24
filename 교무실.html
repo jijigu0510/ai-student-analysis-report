@@ -19,6 +19,8 @@
   <script src="교육과정/timetable_2026_2.js"></script>
   <!-- 3개년 교육과정 편성표(2026·2025·2024 입학생) 데이터 -->
   <script src="교육과정/curriculum_data.js"></script>
+  <!-- 2027학년도 야자 감독 배정표(학사일정 기반 기본 배정) 데이터 -->
+  <script src="yaja_data.js"></script>
   <style>
     :root{
       /* ===== 라이트 모드 (기본) ===== */
@@ -441,7 +443,40 @@
       background:rgba(217,83,79,.08);border:1px solid rgba(217,83,79,.28);border-radius:8px;padding:.55rem .75rem;}
     .cal-status .cal-s-msg{color:var(--text-secondary);font-weight:500;}
     .cal-status.error .btn{padding:.3rem .6rem;font-size:.76rem;}
-    @media(max-width:560px){ .cal-grid .cell{min-height:64px;} .cfl2{flex-direction:column;} }
+    .cal-acts{display:flex;gap:.5rem;flex-wrap:wrap;}
+    #cal-yaja-btn.on{background:var(--accent-primary);color:#fff;border-color:var(--accent-primary);}
+    /* 야자 모드 달력 셀 */
+    .yaja-on .cal-grid .cell{cursor:default;}
+    .yaja-on .cal-grid .cell.has-yaja{background:var(--accent-soft);}
+    .cell-yaja{margin-top:auto;}
+    .cell-noyaja{color:var(--text-muted);font-size:.7rem;}
+    select.yaja-sel{width:100%;box-sizing:border-box;font-family:var(--font-sans);font-size:.72rem;font-weight:700;
+      color:var(--text-primary);background:var(--panel-bg);border:1px solid var(--accent-primary);border-radius:6px;
+      padding:.2rem .15rem;cursor:pointer;}
+    select.yaja-sel:focus{outline:none;box-shadow:0 0 0 2px var(--accent-soft);}
+    select.yaja-sel.empty{border-style:dashed;border-color:var(--text-muted);color:var(--text-muted);font-weight:600;}
+    select.yaja-sel.changed{border-color:#f59e0b;background:rgba(245,158,11,.12);}
+    /* 야자 학기별 요약 패널 */
+    .cal-yaja{margin-top:1.4rem;border-top:1px solid var(--panel-border);padding-top:1.1rem;}
+    .yaja-head{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin-bottom:.4rem;}
+    .yaja-head h3{margin:0;font-family:var(--font-serif);font-weight:600;font-size:1.08rem;color:var(--text-primary);}
+    .yaja-head-r{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;}
+    .yaja-head-r .btn{padding:.35rem .6rem;font-size:.76rem;}
+    .yaja-save{font-size:.78rem;font-weight:700;}
+    .yaja-save.ok{color:#2e9e5b;} .yaja-save.saving{color:var(--text-secondary);} .yaja-save.err{color:#d9534f;cursor:pointer;text-decoration:underline;}
+    .yaja-note{font-size:.82rem;color:var(--text-secondary);margin:.1rem 0 .8rem;line-height:1.5;}
+    .yaja-sum-wrap{overflow-x:auto;}
+    table.yaja-sum{border-collapse:collapse;width:100%;max-width:480px;font-size:.86rem;}
+    table.yaja-sum th,table.yaja-sum td{border:1px solid var(--panel-border);padding:.4rem .6rem;text-align:left;}
+    table.yaja-sum thead th{background:var(--accent-soft);color:var(--text-primary);font-weight:700;border-bottom:2px solid var(--accent-primary);}
+    table.yaja-sum td.num{text-align:center;font-variant-numeric:tabular-nums;width:3.6em;}
+    table.yaja-sum td.tot{font-weight:800;color:var(--accent-primary);}
+    table.yaja-sum .yt-name{font-weight:600;color:var(--text-primary);}
+    table.yaja-sum tr.yt-grp td{background:rgba(127,127,127,.08);font-weight:800;color:var(--text-secondary);}
+    table.yaja-sum tfoot td{background:var(--accent-soft);font-weight:800;color:var(--text-primary);border-top:2px solid var(--accent-primary);}
+    .yaja-rule{font-size:.76rem;color:var(--text-muted);margin:.7rem 0 0;line-height:1.55;max-width:680px;}
+    @media(max-width:560px){ .cal-grid .cell{min-height:64px;} .cfl2{flex-direction:column;}
+      .yaja-on .cal-grid .cell{min-height:72px;} select.yaja-sel{font-size:.62rem;padding:.15rem 0;} }
 
     /* 3학년부 · 대입 주요일정 */
     .adm-wrap{max-width:820px;}
@@ -1727,6 +1762,21 @@
     const DOW=['일','월','화','수','목','금','토'];
     let vy, vm, sel, cache=[];
 
+    /* ----- 야자 감독 배정(학사일정 기반) ----- */
+    const YKEY='yaja_2027';
+    const YJ = (window.BAGO_YAJA)||{teachers:[],days:[]};
+    const YJMAP={}; (YJ.days||[]).forEach(a=>{ YJMAP[a[0]]={sem:a[1],g2:a[2],g3:a[3],who:a[4],ev:a[5]}; });
+    let yMode=false, yOver=null, yLoaded=false, ySaveT=null, ySaving=false;
+    function yWho(ds){ const o=yOver||{}; return (ds in o) ? o[ds] : (YJMAP[ds]?YJMAP[ds].who:''); }
+    function yEligible(ds,t){ const d=YJMAP[ds]; if(!d||!t)return true;
+      if(t.charAt(0)==='2' && !d.g2) return false;      // (2) 수련활동일 → 2학년 담임 불가
+      if(t.charAt(0)==='3' && !d.g3) return false;      // 수능 이후 → 3학년 담임 불가
+      return true; }
+    function ySemCounts(){ // 효과 배정 기준 학기별 횟수
+      const c={}; YJ.teachers.forEach(t=>c[t]={1:0,2:0}); let blank=0;
+      Object.keys(YJMAP).forEach(ds=>{ const who=yWho(ds); if(who&&c[who])c[who][YJMAP[ds].sem]++; else if(!who)blank++; });
+      return {c,blank}; }
+
     // 서버(Vercel /api/calendar → GAS → Google 스프레드시트) 호출 — 선생님들과 공유 저장
     function api(params, body){
       const qs=new URLSearchParams(params||{}).toString();
@@ -1763,16 +1813,23 @@
             <button class="btn" id="cal-next" title="다음 달">▶</button>
             <button class="btn" id="cal-today">오늘</button>
           </div>
-          <button class="btn btn-accent" id="cal-add">＋ 일정 등록</button>
+          <div class="cal-acts">
+            <button class="btn" id="cal-yaja-btn" title="야자 감독 배정 보기/수정">🌙 야자 감독</button>
+            <button class="btn btn-accent" id="cal-add">＋ 일정 등록</button>
+          </div>
         </div>
         <div class="cal-status" id="cal-status"></div>
-        <div class="cal-dow">${DOW.map((d,i)=>`<div class="cdow${i===0?' sun':i===6?' sat':''}">${d}</div>`).join('')}</div>
-        <div class="cal-grid" id="cal-grid"></div>
-        <div class="cal-day" id="cal-day"></div>`;
+        <div id="cal-wrap">
+          <div class="cal-dow">${DOW.map((d,i)=>`<div class="cdow${i===0?' sun':i===6?' sat':''}">${d}</div>`).join('')}</div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div>
+        <div class="cal-day" id="cal-day"></div>
+        <div class="cal-yaja" id="cal-yaja" style="display:none"></div>`;
       document.getElementById('cal-prev').onclick=()=>{ vm--; if(vm<0){vm=11;vy--;} reload(); };
       document.getElementById('cal-next').onclick=()=>{ vm++; if(vm>11){vm=0;vy++;} reload(); };
       document.getElementById('cal-today').onclick=()=>{ const n=new Date(); vy=n.getFullYear(); vm=n.getMonth(); sel=todayStr(); reload(); };
       document.getElementById('cal-add').onclick=()=>openForm(null, sel);
+      document.getElementById('cal-yaja-btn').onclick=toggleYaja;
       drawGrid(); drawDay(); reload();
     }
 
@@ -1787,11 +1844,11 @@
 
     function reload(){
       const rvy=vy, rvm=vm;
-      setStatus('loading'); drawGrid(); drawDay();
+      setStatus('loading'); drawGrid(); if(yMode)drawYaja(); else drawDay();
       const from=ymd(vy,vm,1), to=ymd(vy,vm,new Date(vy,vm+1,0).getDate());
       api({action:'list', from, to}).then(j=>{
         if(rvy!==vy||rvm!==vm) return;          // 그 사이 달이 바뀌면 이 응답은 버림
-        cache=(j&&j.events)||[]; setStatus(''); drawGrid(); drawDay();
+        cache=(j&&j.events)||[]; setStatus(''); drawGrid(); if(yMode)drawYaja(); else drawDay();
       }).catch(err=>{ if(rvy!==vy||rvm!==vm) return; setStatus('error', err&&err.message||err); });
     }
 
@@ -1805,15 +1862,29 @@
       for(let i=0;i<startDow;i++) cells+=`<div class="cell blank"></div>`;
       for(let d=1;d<=days;d++){
         const ds=ymd(vy,vm,d), dow=new Date(vy,vm,d).getDay(), evs=evOfDay(ds);
-        const chips=evs.slice(0,3).map(e=>`<span class="cchip" style="--cc:${CATC[e.cat]||'#888'}" title="${esc(e.cat)}${e.time?' · '+esc(e.time):''}">${esc(e.content||e.cat)}</span>`).join('');
-        const more=evs.length>3?`<span class="cmore">+${evs.length-3}건 더</span>`:'';
-        cells+=`<div class="cell${ds===tstr?' today':''}${ds===sel?' sel':''}${dow===0?' sun':dow===6?' sat':''}" data-d="${ds}">
-          <span class="cnum">${d}</span>${(chips||more)?`<div class="cchips">${chips}${more}</div>`:''}</div>`;
+        let inner;
+        if(yMode){
+          const yj=YJMAP[ds];
+          inner = yj ? `<div class="cell-yaja">${yCellHtml(ds)}</div>`
+                     : `<span class="cell-noyaja">${evs.length?'·':''}</span>`;
+        } else {
+          const chips=evs.slice(0,3).map(e=>`<span class="cchip" style="--cc:${CATC[e.cat]||'#888'}" title="${esc(e.cat)}${e.time?' · '+esc(e.time):''}">${esc(e.content||e.cat)}</span>`).join('');
+          const more=evs.length>3?`<span class="cmore">+${evs.length-3}건 더</span>`:'';
+          inner = (chips||more)?`<div class="cchips">${chips}${more}</div>`:'';
+        }
+        cells+=`<div class="cell${ds===tstr?' today':''}${ds===sel?' sel':''}${dow===0?' sun':dow===6?' sat':''}${yMode&&YJMAP[ds]?' has-yaja':''}" data-d="${ds}">
+          <span class="cnum">${d}</span>${inner}</div>`;
       }
       grid.innerHTML=cells;
+      if(yMode){
+        grid.querySelectorAll('select.yaja-sel').forEach(s=>{
+          s.onchange=()=>ySet(s.dataset.yd, s.value);
+          s.onclick=e=>e.stopPropagation();   // 셀 선택과 분리
+        });
+      }
       grid.querySelectorAll('.cell[data-d]').forEach(c=>{
         c.onclick=()=>{ sel=c.dataset.d;
-          grid.querySelectorAll('.cell').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); drawDay(); };
+          grid.querySelectorAll('.cell').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); if(!yMode)drawDay(); };
       });
     }
 
@@ -1910,6 +1981,105 @@
         api({}, payload).then(()=>{ sel=date; vy=+date.slice(0,4); vm=+date.slice(5,7)-1; closeForm(); reload(); })
          .catch(err=>{ saveBtn.disabled=false; saveBtn.textContent=editing?'저장':'등록'; alert('저장하지 못했습니다: '+(err&&err.message||err)); });
       };
+    }
+
+    /* ----- 야자: 서버 저장소(override map) 로드/저장 ----- */
+    function yLoad(){
+      return api({action:'kv_get', key:YKEY}).then(j=>{
+        let v=null; try{ v=j&&j.value?JSON.parse(j.value):null; }catch(_){}
+        yOver=(v&&typeof v==='object')?v:{}; yLoaded=true; return true;
+      }).catch(()=>{ if(!yOver)yOver={}; yLoaded=true; return false; });
+    }
+    function yScheduleSave(){
+      const el=document.getElementById('yaja-save'); if(el){ el.className='yaja-save saving'; el.textContent='저장 중…'; }
+      if(ySaveT)clearTimeout(ySaveT); ySaveT=setTimeout(ySaveNow,700);
+    }
+    function ySaveNow(){
+      ySaving=true;
+      api({}, {action:'kv_set', key:YKEY, value:JSON.stringify(yOver||{})}).then(()=>{
+        ySaving=false; const el=document.getElementById('yaja-save');
+        if(el){ el.className='yaja-save ok'; el.textContent='✓ 저장됨 (모두 공유)'; }
+      }).catch(err=>{ ySaving=false; const el=document.getElementById('yaja-save');
+        if(el){ el.className='yaja-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=ySaveNow; } });
+    }
+    function ySet(ds, who){
+      if(!yLoaded){ return; }   // 서버 로드 전에는 저장 금지(덮어쓰기 방지)
+      if(!yOver)yOver={};
+      const def=YJMAP[ds]?YJMAP[ds].who:'';
+      if(who===def) delete yOver[ds]; else yOver[ds]=who;   // 기본값과 같으면 override 제거(간결 저장)
+      yScheduleSave(); drawGrid(); drawYaja();
+    }
+    function yReset(){
+      if(!confirm('야자 감독 배정을 처음 자동 배정값으로 되돌릴까요?\n(직접 수정한 내용이 모두 사라집니다)'))return;
+      yOver={}; yScheduleSave(); drawGrid(); drawYaja();
+    }
+
+    /* ----- 야자: 달력 셀 안의 드롭다운 ----- */
+    function yCellHtml(ds){
+      const d=YJMAP[ds]; if(!d) return '';
+      const cur=yWho(ds);
+      const opts=['<option value="">— 없음 —</option>'].concat(YJ.teachers.map(t=>{
+        const dis=!yEligible(ds,t); const title=dis?(t.charAt(0)==='2'?'수련활동(2학년)일 — 배정 불가':'수능 이후 — 3학년 배정 불가'):'';
+        return `<option value="${esc(t)}"${t===cur?' selected':''}${dis?' disabled':''} title="${title}">${esc(t)}</option>`;
+      })).join('');
+      const changed=(cur!==d.who);
+      return `<select class="yaja-sel${cur?'':' empty'}${changed?' changed':''}" data-yd="${ds}"${yLoaded?'':' disabled'} title="${!yLoaded?'불러오는 중…':(d.ev?esc(d.ev):'')}">${opts}</select>`;
+    }
+
+    /* ----- 야자: 학기별 요약 + 상태 패널 ----- */
+    function drawYaja(){
+      const panel=document.getElementById('cal-yaja'); if(!panel)return;
+      const {c,blank}=ySemCounts();
+      const rowsFor=list=>list.map(t=>{
+        const s1=c[t][1], s2=c[t][2];
+        return `<tr><td class="yt-name">${esc(t)}</td><td class="num">${s1}</td><td class="num">${s2}</td><td class="num tot">${s1+s2}</td></tr>`;
+      }).join('');
+      const g3=YJ.g3list||YJ.teachers.filter(t=>t.charAt(0)==='3');
+      const g2=YJ.g2list||YJ.teachers.filter(t=>t.charAt(0)==='2');
+      const g1=YJ.teachers.filter(t=>t.charAt(0)==='1');
+      const sum=g=>g.reduce((a,t)=>{a[0]+=c[t][1];a[1]+=c[t][2];return a;},[0,0]);
+      const s3=sum(g3), s2s=sum(g2), s1s=sum(g1);
+      const grpRow=(lbl,s)=>`<tr class="yt-grp"><td>${lbl} 소계</td><td class="num">${s[0]}</td><td class="num">${s[1]}</td><td class="num tot">${s[0]+s[1]}</td></tr>`;
+      panel.innerHTML=`
+        <div class="yaja-head">
+          <h3>🌙 야자 감독 학기별 배정 횟수</h3>
+          <div class="yaja-head-r">
+            <span class="yaja-save ok" id="yaja-save">✓ 저장됨 (모두 공유)</span>
+            <button class="btn" id="yaja-reset" title="자동 배정값으로 되돌리기">↺ 자동배정 복원</button>
+          </div>
+        </div>
+        <p class="yaja-note">달력의 각 야자일 칸에서 드롭다운으로 담임을 바꾸거나 '— 없음 —'으로 비울 수 있습니다. 바꾸면 자동 저장되어 모든 선생님에게 공유됩니다.
+          ${blank?` · <b>미배정 ${blank}일</b>`:''}</p>
+        <div class="yaja-sum-wrap"><table class="yaja-sum">
+          <thead><tr><th>담임</th><th>1학기</th><th>2학기</th><th>계</th></tr></thead>
+          <tbody>
+            ${rowsFor(g3)}${grpRow('3학년',s3)}
+            ${rowsFor(g2)}${grpRow('2학년',s2s)}
+            ${rowsFor(g1)}${grpRow('1학년',s1s)}
+          </tbody>
+          <tfoot><tr><td>전체 합계</td><td class="num">${s3[0]+s2s[0]+s1s[0]}</td><td class="num">${s3[1]+s2s[1]+s1s[1]}</td><td class="num tot">${s3[0]+s3[1]+s2s[0]+s2s[1]+s1s[0]+s1s[1]}</td></tr></tfoot>
+        </table></div>
+        <p class="yaja-rule">자동 배정 규칙 · 야자일 = 평일 중 휴일·고사·체육대회·대수능모의평가·방학·졸업식 제외 / 3학년 담임은 수능(11/18) 이전까지 / 수련활동(2) 날(4/5·4/6)은 2학년 담임 제외 · 전체 균등, 남는 횟수는 3학년 담임에 우선 배정.</p>`;
+      const rb=document.getElementById('yaja-reset'); if(rb)rb.onclick=yReset;
+      const sv=document.getElementById('yaja-save'); if(sv&&ySaving){ sv.className='yaja-save saving'; sv.textContent='저장 중…'; }
+    }
+
+    function toggleYaja(){
+      yMode=!yMode;
+      const wrap=document.getElementById('cal-wrap'); if(wrap)wrap.classList.toggle('yaja-on',yMode);
+      const btn=document.getElementById('cal-yaja-btn'); if(btn){ btn.classList.toggle('on',yMode); btn.textContent=yMode?'🌙 야자 감독 끄기':'🌙 야자 감독'; }
+      const dayP=document.getElementById('cal-day'), yP=document.getElementById('cal-yaja');
+      if(dayP)dayP.style.display=yMode?'none':'';
+      if(yP)yP.style.display=yMode?'':'none';
+      if(yMode && !YJMAP[ymd(vy,vm,1)] && !Object.keys(YJMAP).some(k=>k.startsWith(ymd(vy,vm,1).slice(0,7)))){
+        // 현재 달에 야자 데이터가 없으면 첫 야자 달(2027-03)로 이동
+        vy=2027; vm=2; sel='2027-03-02';
+      }
+      if(yMode && !yLoaded){ yLoad().then(()=>{ drawGrid(); drawYaja(); }); }
+      drawGrid();
+      if(yMode) drawYaja();
+      if(!yMode) drawDay();
+      reload();
     }
 
     return { render };
