@@ -21,6 +21,62 @@
   <script src="교육과정/curriculum_data.js"></script>
   <!-- 2027학년도 야자 감독 배정표(학사일정 기반 기본 배정) 데이터 -->
   <script src="yaja_data.js"></script>
+  <!-- 접근 비밀번호(APP_PASSWORD) 처리: /api/calendar 호출에 x-app-key 자동 부착.
+       비밀번호는 이 탭(sessionStorage)에만 보관되고 서버로만 전송됩니다. 진학앱과 동일 키 공유. -->
+  <script>
+  (function(){
+    var raw = window.fetch.bind(window);
+    window.__rawFetch = raw;
+    window.__getAppKey = function(){ try{ return sessionStorage.getItem('appKey') || ''; }catch(e){ return ''; } };
+    window.__setAppKey = function(k){ try{ k ? sessionStorage.setItem('appKey', k) : sessionStorage.removeItem('appKey'); }catch(e){} };
+    var needs = null;  // null=미확인, true=필요, false=불필요
+    async function checkReq(){
+      if (needs !== null) return needs;
+      try { var r = await raw('/api/calendar?ping=1'); needs = (r.status === 401); }
+      catch(e){ needs = false; }
+      return needs;
+    }
+    function promptKey(msg){
+      var k = window.prompt(msg || '이 프로그램의 접근 비밀번호를 입력하세요.', '');
+      if (k){ window.__setAppKey(k); return true; }
+      return false;
+    }
+    async function ensureKey(){
+      for (var i=0; i<3; i++){
+        if (!promptKey(i===0 ? '이 프로그램의 접근 비밀번호를 입력하세요.'
+                             : '비밀번호가 맞지 않습니다. 다시 입력하세요.')) return false;
+        var r = await raw('/api/calendar?ping=1', { headers: { 'x-app-key': window.__getAppKey() } });
+        if (r.status !== 401) return true;
+        window.__setAppKey('');
+      }
+      return false;
+    }
+    function withKeyInit(init){
+      var k = window.__getAppKey();
+      var ni = Object.assign({}, init || {});
+      if (k) ni.headers = Object.assign({}, ni.headers || {}, { 'x-app-key': k });
+      return ni;
+    }
+    window.fetch = async function(input, init){
+      var url = (typeof input === 'string') ? input : (input && input.url) || '';
+      if (url.indexOf('/api/calendar') !== 0) return raw(input, init);
+      if (await checkReq()){ if (!window.__getAppKey()) await ensureKey(); }
+      var res = await raw(input, withKeyInit(init));
+      if (res.status === 401){
+        window.__setAppKey('');
+        if (promptKey('비밀번호가 맞지 않습니다. 다시 입력하세요.')) res = await raw(input, withKeyInit(init));
+      }
+      return res;
+    };
+    // 페이지를 열 때 비밀번호가 필요하면 미리 받아둔다(불필요하면 아무 일도 없음).
+    window.addEventListener('DOMContentLoaded', function(){
+      setTimeout(async function(){
+        try { if (!(await checkReq())) return; if (window.__getAppKey()) return; await ensureKey(); }
+        catch(e){}
+      }, 300);
+    });
+  })();
+  </script>
   <style>
     :root{
       /* ===== 라이트 모드 (기본) ===== */
@@ -2243,9 +2299,6 @@
       {k:'',  lbl:'·', name:'미입력', cls:''},
       {k:'O', lbl:'○', name:'출석',   cls:'ok'},
       {k:'X', lbl:'✕', name:'결석',   cls:'ab'},
-      {k:'지',lbl:'지', name:'지각',   cls:'late'},
-      {k:'조',lbl:'조', name:'조퇴',   cls:'early'},
-      {k:'공',lbl:'공', name:'공결',   cls:'excused'},
     ];
     const SMAP={}; STATUS.forEach((s,i)=>{ SMAP[s.k]=i; });
 
@@ -2445,20 +2498,20 @@
         html+='<section class="pp"'+(gi<grades.length-1?' style="page-break-after:always"':'')+'>'+
           '<h2 class="pp-title">'+GN[g]+' 야간자율학습 출석부</h2>'+
           '<div class="pp-range">'+fmtRange(start,end)+'</div>'+
-          '<table class="pp-tbl"><thead><tr><th class="pp-seq">순</th><th class="pp-hak">학번</th><th class="pp-name">이름</th>';
+          '<table class="pp-tbl"><thead>'+
+            '<tr><th class="pp-seq" rowspan="3">순</th><th class="pp-hak" rowspan="3">학번</th><th class="pp-name">이름</th>';
         days.forEach(ds=>{ const f=fmtDate(ds); html+='<th class="pp-d">'+f.md+'<br><span class="pp-dw">('+f.dow+')</span></th>'; });
+        html+='</tr><tr class="pp-sup"><th class="pp-name pp-lbl">감독교사</th>';
+        days.forEach(ds=>{ const auto=supWho(ds); const v=(d.supv&&(ds in d.supv))?d.supv[ds]:auto; html+='<td class="pp-c pp-supc">'+esc(v||'')+'</td>'; });
+        html+='</tr><tr class="pp-sign"><th class="pp-name pp-lbl">서명</th>';
+        days.forEach(ds=>{ const v=(d.sign&&d.sign[ds])||''; html+='<td class="pp-signc">'+esc(v)+'</td>'; });
         html+='</tr></thead><tbody>';
         d.students.forEach((st,i)=>{
           html+='<tr><td class="pp-seq">'+(i+1)+'</td><td class="pp-hak">'+esc(st.hak||'')+'</td><td class="pp-name pp-nm">'+esc(st.name||'')+'</td>';
           days.forEach(ds=>{ const k=(d.att[ds]&&d.att[ds][st.id])||''; const s=STATUS[SMAP[k]||0]; html+='<td class="pp-c">'+(s.k?s.lbl:'')+'</td>'; });
           html+='</tr>';
         });
-        html+='</tbody><tfoot>'+
-          '<tr class="pp-sup"><th class="pp-lbl" colspan="3">감독교사</th>';
-        days.forEach(ds=>{ const auto=supWho(ds); const v=(d.supv&&(ds in d.supv))?d.supv[ds]:auto; html+='<td class="pp-c">'+esc(v||'')+'</td>'; });
-        html+='</tr><tr class="pp-sign"><th class="pp-lbl" colspan="3">감독 서명</th>';
-        days.forEach(()=>{ html+='<td class="pp-signc"></td>'; });
-        html+='</tr></tfoot></table></section>';
+        html+='</tbody></table></section>';
       });
       area.innerHTML=html;
     }
