@@ -25,8 +25,23 @@ export default async function handler(req, res) {
     });
   }
 
-  // 브라우저가 보낸 쿼리 + 서버 토큰
-  const params = { ...(req.query || {}) };
+  // ── 접근 제한 (APP_PASSWORD가 설정된 경우에만 동작) ──
+  //   kv 저장이 쿼리 key= 를 kv 키 이름으로 쓰므로, 접근 비밀번호는 x-app-key 헤더로만 받는다.
+  const pw = process.env.APP_PASSWORD;
+  if (pw) {
+    const given = req.headers['x-app-key'] || '';
+    if (given !== pw) {
+      return res.status(401).json({ ok: false, error: '접근 권한이 없습니다.' });
+    }
+  }
+  // 접근키 필요 여부 확인용 핑(인증 통과 후 즉시 응답)
+  if (req.query && req.query.ping) {
+    return res.status(200).json({ ok: true, auth: !!pw });
+  }
+
+  // 브라우저가 보낸 쿼리(ping 제외) + 서버 토큰
+  const { ping, ...rest } = req.query || {};
+  const params = { ...rest };
   if (process.env.GAS_TOKEN) params.token = process.env.GAS_TOKEN;
   const qs = new URLSearchParams(params).toString();
   const url = target + (target.includes('?') ? '&' : '?') + qs;
