@@ -531,15 +531,29 @@
     .c-act{width:1.8em;min-width:1.8em;}
     .att-empty{color:var(--text-secondary);font-size:.86rem;margin:.4rem 0;}
     .att-loading{padding:1rem;color:var(--text-secondary);}
+    /* 학년 세그먼트 */
+    .att-seg{display:inline-flex;gap:.2rem;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:999px;padding:.22rem;margin:0 0 .7rem;}
+    .att-seg button{border:none;background:transparent;color:var(--text-secondary);font-family:var(--font-sans);font-weight:700;font-size:.85rem;padding:.35rem .95rem;border-radius:999px;cursor:pointer;}
+    .att-seg button.on{background:var(--accent-primary);color:#fff;}
+    /* 감독교사 · 서명 (tfoot) */
+    table.att-tbl tfoot th,table.att-tbl tfoot td{background:rgba(127,127,127,.07);}
+    table.att-tbl tfoot .c-name{font-weight:800;color:var(--text-primary);}
+    .c-supname{font-weight:700;color:var(--accent-primary);white-space:nowrap;font-size:.82rem;}
+    .c-supname[data-none]{color:var(--text-muted);font-weight:500;}
+    .c-sign{min-width:3.4em;}
+    .att-sign-in{width:100%;box-sizing:border-box;border:none;border-bottom:1px dashed var(--panel-border);background:transparent;font-family:var(--font-sans);font-size:.82rem;color:var(--text-primary);padding:.35rem .2rem;text-align:center;}
+    .att-sign-in:focus{outline:none;border-bottom-color:var(--accent-primary);}
     @media print{
       body{background:#fff;}
       body *{visibility:hidden;}
       .att-wrap, .att-wrap *{visibility:visible;}
       .att-wrap{position:absolute;left:0;top:0;width:100%;}
-      .att-bar,.att-legend,.att-del-date,.att-del-stu,.c-act{display:none!important;}
+      .att-seg,.att-bar,.att-legend,.att-del-date,.att-del-stu,.c-act{display:none!important;}
       .att-scroll{overflow:visible;border:none;}
       table.att-tbl thead th,table.att-tbl .c-seq,table.att-tbl .c-hak,table.att-tbl .c-name{position:static;box-shadow:none;}
       .att-cell{color:#000;background:none;}
+      .att-sign-in{border-bottom:1px solid #000;}
+      .c-supname{color:#000;}
     }
 
     /* 3학년부 · 대입 주요일정 */
@@ -827,7 +841,7 @@
   const WORK_MENU = [
     { key:'grade3',   group:'3학년부', icon:'🎓', items:[
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
-      { id:'yaja-attend', name:'야자 출석부', desc:'순·학번·이름으로 명단을 만들고, 날짜별로 야간자율학습 출석을 입력합니다. 모든 선생님과 자동 공유됩니다.' },
+      { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -2172,17 +2186,12 @@
   })();
 
   /* ========================================================================
-     3학년부 · 대입 주요일정 (2028학년도)
-     — 날짜가 바뀌면 아래 PHASES 배열의 값만 고치면 화면에 바로 반영됩니다.
-       출처: 한국대학교육협의회「2028학년도 대학입학전형 시행계획」(2026.4.29.) + 교육부 수능 일정.
-     ======================================================================== */
-  /* ========================================================================
      3학년부 · 야자 출석부
-     — 순·학번·이름 명단 + 날짜별 야간자율학습 출석 입력. kv(yaja_attend_3)로 공유 저장.
+     — 1·2·3학년 세그먼트, 순·학번·이름 명단 + 날짜별 출석, 날짜별 감독교사 자동(야자 감독 배정)
+       + 서명, 엑셀·CSV 명단 가져오기. kv(yaja_attend_1/2/3)로 학년별 공유 저장.
      ======================================================================== */
   const AttendBook = (function(){
     const API='/api/calendar';
-    const KEY='yaja_attend_3';
     const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
     const escA=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
     function api(params, body){
@@ -2206,16 +2215,30 @@
       {k:'공',lbl:'공', name:'공결',   cls:'excused'},
     ];
     const SMAP={}; STATUS.forEach((s,i)=>{ SMAP[s.k]=i; });
+
+    // 감독교사 자동 표시 — 야자 감독 달력과 같은 데이터(yaja_data.js + kv yaja_2027)
+    const SUPKEY='yaja_2027';
+    const YJ=(window.BAGO_YAJA)||{days:[]};
+    const YJMAP={}; (YJ.days||[]).forEach(a=>{ YJMAP[a[0]]=a[4]; });   // 날짜 → 담임
+    let sup=null, supLoaded=false;
+    function supWho(ds){ const o=sup||{}; return (ds in o)?o[ds]:(YJMAP[ds]||''); }
+    function loadSup(){ return api({action:'kv_get',key:SUPKEY}).then(r=>{ try{ sup=(r&&r.value)?JSON.parse(r.value):{}; }catch(_){ sup={}; } }).catch(()=>{ sup={}; }).then(()=>{ supLoaded=true; }); }
+
+    const GKEY=g=>'yaja_attend_'+g;                 // 학년별 저장 키
+    let grade=(store.get('bago_attend_grade'))||'3';
+    const cache={};                                 // 학년 → data (세그먼트 전환 시 재사용)
     let data=null, loaded=false, saveT=null, saving=false, offline=false;
 
-    function blank(){ const students=[]; for(let i=1;i<=12;i++) students.push({id:i,hak:'',name:''}); return {v:1,seq:13,students,dates:[],att:{}}; }
+    function blank(){ const students=[]; for(let i=1;i<=12;i++) students.push({id:i,hak:'',name:''}); return {v:2,seq:13,students,dates:[],att:{},sign:{}}; }
+    function norm(d){ if(!d.att)d.att={}; if(!d.dates)d.dates=[]; if(!d.students)d.students=[]; if(!d.sign)d.sign={}; return d; }
     function nextSeq(){ if(!data.seq||data.seq<=0) data.seq=(data.students.reduce((m,s)=>Math.max(m,+s.id||0),0)||0)+1; return data.seq++; }
 
     function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); clearTimeout(saveT); saveT=setTimeout(saveNow,800); }
     function saveNow(){
-      api({},{action:'kv_set',key:KEY,value:JSON.stringify(data)})
-        .then(()=>{ saving=false; paint('ok'); })
-        .catch(()=>{ saving=false; paint('err'); });
+      const g=grade, clean=Object.assign({},data); delete clean.__offline;
+      api({},{action:'kv_set',key:GKEY(g),value:JSON.stringify(clean)})
+        .then(()=>{ saving=false; if(g===grade)paint('ok'); })
+        .catch(()=>{ saving=false; if(g===grade)paint('err'); });
     }
     function paint(state){
       const el=document.getElementById('att-save'); if(!el)return;
@@ -2233,10 +2256,15 @@
         '<h1 class="page-title">'+esc(item.name)+'</h1>'+
         '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
         '<div class="att-wrap">'+
+          '<div class="att-seg" id="att-seg">'+
+            '<button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button>'+
+          '</div>'+
           '<div class="att-bar">'+
             '<div class="att-bar-l">'+
               '<button class="btn" id="att-add-stu">＋ 학생 추가</button>'+
               '<span class="att-date-add"><input type="date" id="att-date-in"><button class="btn" id="att-add-date">＋ 날짜 추가</button></span>'+
+              '<button class="btn" id="att-import-btn">📥 명단 가져오기(엑셀·CSV)</button>'+
+              '<input type="file" id="att-import" accept=".xlsx,.xls,.csv" hidden>'+
             '</div>'+
             '<div class="att-bar-r">'+
               '<span class="att-save ok" id="att-save">불러오는 중…</span>'+
@@ -2248,23 +2276,33 @@
         '</div>';
       document.querySelector('.att-legend').innerHTML=
         '칸을 누르면 '+STATUS.filter(s=>s.k).map(s=>'<b class="att-lg '+s.cls+'">'+s.lbl+'</b> '+s.name).join(' · ')+
-        ' 순으로 바뀝니다. 학번·이름은 칸에 바로 입력하세요. 모든 변경은 자동 저장되어 함께 공유됩니다.';
+        ' 순으로 바뀝니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있습니다. 맨 아래 <b>감독교사</b>는 야자 감독 배정에서 자동 표시되고, 그 아래에 서명합니다. 모든 변경은 자동 저장되어 함께 공유됩니다.';
+      [...document.querySelectorAll('#att-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
       document.getElementById('att-add-stu').onclick=addStudent;
       document.getElementById('att-add-date').onclick=addDate;
       document.getElementById('att-print').onclick=()=>window.print();
-      document.getElementById('att-date-in').value='2027-03-02';
-      load();
+      document.getElementById('att-import-btn').onclick=()=>document.getElementById('att-import').click();
+      document.getElementById('att-import').onchange=onImport;
+      markSeg();
+      if(!supLoaded){ loadSup().then(load); } else { load(); }
     }
 
+    function markSeg(){ [...document.querySelectorAll('#att-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
+    function switchGrade(g){ if(g===grade)return; grade=g; store.set('bago_attend_grade',g); markSeg(); load(); }
+
     function load(){
-      loaded=false; offline=false;
-      api({action:'kv_get',key:KEY}).then(r=>{
+      loaded=false;
+      if(cache[grade]){ data=cache[grade]; offline=!!data.__offline; loaded=true; draw(); paint(offline?undefined:'ok'); return; }
+      const host=document.getElementById('att-scroll'); if(host)host.innerHTML='<div class="att-loading">불러오는 중…</div>';
+      const g=grade;
+      api({action:'kv_get',key:GKEY(g)}).then(r=>{
+        if(g!==grade)return;
         let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ v=null; }
-        data=(v&&v.students)?v:blank();
-        if(!data.att)data.att={}; if(!data.dates)data.dates=[]; if(!data.students)data.students=[];
-        loaded=true; draw(); paint('ok');
+        data=norm((v&&v.students)?v:blank()); cache[grade]=data;
+        offline=false; loaded=true; draw(); paint('ok');
       }).catch(()=>{
-        data=blank(); loaded=true; offline=true; draw(); paint();
+        if(g!==grade)return;
+        data=norm(blank()); data.__offline=true; cache[grade]=data; offline=true; loaded=true; draw(); paint();
       });
     }
 
@@ -2282,13 +2320,24 @@
         D.forEach(ds=>{ const k=(data.att[ds]&&data.att[ds][st.id])||''; const s=STATUS[SMAP[k]||0]; h+='<td class="c-cell"><button class="att-cell '+s.cls+'" data-id="'+st.id+'" data-ds="'+ds+'" title="'+s.name+'">'+s.lbl+'</button></td>'; });
         h+='<td class="c-act"><button class="att-del-stu" data-ri="'+ri+'" title="행 삭제">✕</button></td></tr>';
       });
-      h+='</tbody></table>';
-      if(!data.students.length) h='<p class="att-empty">학생이 없습니다. ‘＋ 학생 추가’로 추가하세요.</p>'+h;
+      h+='</tbody>';
+      if(D.length){
+        h+='<tfoot>'+
+          '<tr class="att-sup"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">감독교사</th>';
+        D.forEach(ds=>{ const w=supWho(ds); h+='<td class="c-supname"'+(w?'':' data-none="1"')+'>'+esc(w||'-')+'</td>'; });
+        h+='<th class="c-act"></th></tr>'+
+          '<tr class="att-sign"><th class="c-seq"></th><th class="c-hak"></th><th class="c-name">서명</th>';
+        D.forEach(ds=>{ const v=(data.sign&&data.sign[ds])||''; h+='<td class="c-sign"><input class="att-sign-in" data-ds="'+ds+'" value="'+escA(v)+'" placeholder="서명"></td>'; });
+        h+='<th class="c-act"></th></tr></tfoot>';
+      }
+      h+='</table>';
+      if(!data.students.length) h='<p class="att-empty">학생이 없습니다. ‘＋ 학생 추가’ 또는 ‘📥 명단 가져오기’로 추가하세요.</p>'+h;
       host.innerHTML=h;
       host.querySelectorAll('.att-in').forEach(inp=>{ inp.oninput=()=>{ data.students[+inp.dataset.ri][inp.dataset.f]=inp.value; scheduleSave(); }; });
       host.querySelectorAll('.att-cell').forEach(btn=>{ btn.onclick=()=>cycle(btn.dataset.ds,+btn.dataset.id,btn); });
+      host.querySelectorAll('.att-sign-in').forEach(inp=>{ inp.oninput=()=>{ if(!data.sign)data.sign={}; const v=inp.value; if(v)data.sign[inp.dataset.ds]=v; else delete data.sign[inp.dataset.ds]; scheduleSave(); }; });
       host.querySelectorAll('.att-del-stu').forEach(btn=>{ btn.onclick=()=>{ const ri=+btn.dataset.ri, st=data.students[ri]; if(!confirm((st.name||('순 '+(ri+1)))+' 학생을 삭제할까요?'))return; data.students.splice(ri,1); scheduleSave(); draw(); }; });
-      host.querySelectorAll('.att-del-date').forEach(btn=>{ btn.onclick=()=>{ const ci=+btn.dataset.ci, ds=data.dates[ci]; if(!confirm(fmtDate(ds).md+' 날짜 열을 삭제할까요? (그 날 출석 기록도 지워집니다)'))return; data.dates.splice(ci,1); delete data.att[ds]; scheduleSave(); draw(); }; });
+      host.querySelectorAll('.att-del-date').forEach(btn=>{ btn.onclick=()=>{ const ci=+btn.dataset.ci, ds=data.dates[ci]; if(!confirm(fmtDate(ds).md+' 날짜 열을 삭제할까요? (그 날 출석·서명 기록도 지워집니다)'))return; data.dates.splice(ci,1); delete data.att[ds]; if(data.sign)delete data.sign[ds]; scheduleSave(); draw(); }; });
     }
 
     function cycle(ds,id,btn){
@@ -2307,9 +2356,66 @@
       if(data.dates.includes(ds)){ alert('이미 있는 날짜입니다.'); return; }
       data.dates.push(ds); data.dates.sort(); scheduleSave(); draw();
     }
+
+    // ----- 엑셀·CSV 명단 가져오기 (학번·이름 자동 인식) -----
+    const cellv=v=>String(v==null?'':v).trim();
+    function onImport(e){
+      const f=e.target.files&&e.target.files[0]; if(!f){ return; }
+      const rd=new FileReader();
+      rd.onload=()=>{ try{ importBuf(rd.result); }catch(err){ alert('명단을 읽지 못했습니다.\n'+((err&&err.message)||err)); } e.target.value=''; };
+      rd.onerror=()=>{ alert('파일을 읽지 못했습니다.'); e.target.value=''; };
+      rd.readAsArrayBuffer(f);
+    }
+    function importBuf(buf){
+      if(!loaded){ alert('출석부를 먼저 불러온 뒤에 가져올 수 있습니다.'); return; }
+      if(!window.XLSX) throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
+      const b=new Uint8Array(buf);
+      const isZip=b.length>3&&b[0]===0x50&&b[1]===0x4B&&b[2]===0x03&&b[3]===0x04;      // .xlsx
+      const isOle=b.length>1&&b[0]===0xD0&&b[1]===0xCF;                                 // .xls
+      let wb;
+      if(isZip||isOle){ wb=XLSX.read(buf,{type:'array'}); }
+      else{ let txt=new TextDecoder('utf-8').decode(b); if(txt.charCodeAt(0)===0xFEFF)txt=txt.slice(1); wb=XLSX.read(txt,{type:'string'}); }  // CSV(UTF-8)
+      const ws=wb.Sheets[wb.SheetNames[0]]; if(!ws) throw new Error('시트를 찾지 못했습니다.');
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+      let hi=-1,hakC=-1,nameC=-1;
+      for(let i=0;i<Math.min(rows.length,20);i++){
+        const r=(rows[i]||[]).map(cellv);
+        const h=r.findIndex(c=>/학\s*번|^번호$/.test(c));
+        const n=r.findIndex(c=>/이\s*름|성\s*명/.test(c));
+        if(h>=0&&n>=0){ hi=i; hakC=h; nameC=n; break; }
+      }
+      const imported=[];
+      if(hi>=0){
+        for(let i=hi+1;i<rows.length;i++){ const hak=cellv((rows[i]||[])[hakC]), nm=cellv((rows[i]||[])[nameC]); if(!hak&&!nm)continue; imported.push({hak,name:nm}); }
+      }else{
+        const maxC=rows.reduce((m,r)=>Math.max(m,(r||[]).length),0);
+        let bH=-1,bHs=0,bN=-1,bNs=0;
+        for(let c=0;c<maxC;c++){ let dig=0,kor=0,tot=0;
+          for(let i=0;i<rows.length;i++){ const v=cellv((rows[i]||[])[c]); if(!v)continue; tot++; if(/^\d{3,7}$/.test(v))dig++; if(/^[가-힣]{2,5}$/.test(v))kor++; }
+          if(tot>=3){ if(dig/tot>bHs){bHs=dig/tot;bH=c;} if(kor/tot>bNs){bNs=kor/tot;bN=c;} }
+        }
+        if(bH>=0&&bN>=0&&bHs>=0.5&&bNs>=0.5){ hakC=bH; nameC=bN;
+          for(let i=0;i<rows.length;i++){ const hak=cellv((rows[i]||[])[hakC]), nm=cellv((rows[i]||[])[nameC]); if(!/^\d{3,7}$/.test(hak)&&!/^[가-힣]{2,5}$/.test(nm))continue; imported.push({hak,name:nm}); }
+        }
+      }
+      if(!imported.length) throw new Error('학번·이름을 찾지 못했습니다.\n표에 ‘학번’, ‘이름(또는 성명)’ 머리글이 있는지 확인해 주세요.');
+      const hasData=data.students.some(s=>cellv(s.hak)||cellv(s.name));
+      let replace=true;
+      if(hasData) replace=confirm(imported.length+'명을 불러왔습니다.\n\n[확인] 기존 명단을 교체\n[취소] 기존 명단 뒤에 추가');
+      if(replace){ data.students=[]; data.att={}; data.seq=1; }
+      imported.forEach(st=>data.students.push({id:nextSeq(),hak:st.hak,name:st.name}));
+      scheduleSave(); draw();
+      alert(imported.length+'명을 '+(replace?'불러왔습니다.':'명단에 추가했습니다.')+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
+    }
+
     return { render };
   })();
 
+  /* ========================================================================
+     3학년부 · 대입 주요일정 (2028학년도)
+     — 날짜가 바뀌면 아래 PHASES 배열의 값만 고치면 화면에 바로 반영됩니다.
+       출처: 한국대학교육협의회「2028학년도 대학입학전형 시행계획」(2026.4.29.) + 교육부 수능 일정.
+     ======================================================================== */
   const AdmSchedule = (function(){
     const YEAR = '2028학년도';
     const PHASES = [
