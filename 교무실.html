@@ -712,6 +712,18 @@
     .umap-sch::before{content:'';width:.6rem;height:.6rem;border-radius:50%;flex:none;}
     .umap-sch.uni::before{background:#3b6fe0;} .umap-sch.col::before{background:#e08a2b;}
     .umap-sch:hover{background:var(--card-hover);border-color:var(--accent-primary);transform:translateY(-1px);}
+    .umap-search{position:relative;margin:.15rem 0 .35rem;max-width:440px;}
+    .umap-search input{width:100%;box-sizing:border-box;padding:.52rem .85rem;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.9rem;}
+    .umap-search input:focus{outline:none;border-color:var(--accent-primary);box-shadow:0 0 0 3px rgba(94,106,210,.15);}
+    .umap-sresult{position:absolute;left:0;right:0;top:calc(100% + 5px);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:9px;box-shadow:0 10px 28px rgba(10,14,25,.2);z-index:30;max-height:340px;overflow:auto;display:none;}
+    .umap-sresult.open{display:block;}
+    .umap-srow{display:flex;align-items:center;gap:.5rem;width:100%;text-align:left;padding:.52rem .85rem;border:none;border-bottom:1px solid var(--panel-border);background:none;color:var(--text-primary);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;}
+    .umap-srow:last-child{border-bottom:none;}
+    .umap-srow:hover{background:var(--card-hover);}
+    .umap-srow::before{content:'';width:.55rem;height:.55rem;border-radius:50%;flex:none;}
+    .umap-srow.uni::before{background:#3b6fe0;} .umap-srow.col::before{background:#e08a2b;}
+    .umap-sreg{margin-left:auto;font-size:.78rem;font-weight:500;color:var(--text-muted);white-space:nowrap;}
+    .umap-sempty{padding:.6rem .85rem;color:var(--text-muted);font-size:.86rem;}
     .umap-legend{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);font-weight:600;margin-left:auto;white-space:nowrap;}
     .umap-lg{width:.72rem;height:.72rem;border-radius:50%;display:inline-block;border:1px solid #fff;box-shadow:0 0 0 1px var(--panel-border);}
     .umap-lg.uni{background:#3b6fe0;} .umap-lg.col{background:#e08a2b;margin-left:.55rem;}
@@ -3194,6 +3206,10 @@
             '<input type="file" id="ipg-file" accept=".xlsx,.xls,.csv" style="display:none">'+
             '<span id="ipg-status"></span>'+
           '</div>'+
+          '<div class="umap-search">'+
+            '<input type="search" id="univ-q" placeholder="🔎 대학명 검색 (예: 전북대, 군산대, 서울대)" autocomplete="off">'+
+            '<div class="umap-sresult" id="univ-res"></div>'+
+          '</div>'+
           '<div class="umap-stage">'+
             '<svg id="umap-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+KMAP.w+' '+KMAP.h+'" preserveAspectRatio="xMidYMid meet"></svg>'+
             '<div class="umap-tip" id="umap-tip"></div>'+
@@ -3206,6 +3222,20 @@
       document.getElementById('ipg-up').onclick=()=>fileEl.click();
       document.getElementById('ipg-tpl').onclick=downloadIpgTemplate;
       fileEl.onchange=e=>{ const f=e.target.files[0]; if(f)importIpg(f); e.target.value=''; };
+      const sq=document.getElementById('univ-q'), sres=document.getElementById('univ-res');
+      function runSearch(){
+        const v=sq.value.replace(/\s+/g,'').toLowerCase();
+        if(!v){ sres.innerHTML=''; sres.classList.remove('open'); return; }
+        const hits=[]; for(let i=0;i<UNIV.length && hits.length<16;i++){ if(UNIV[i].n.replace(/\s+/g,'').toLowerCase().indexOf(v)>=0) hits.push(i); }
+        if(!hits.length){ sres.innerHTML='<div class="umap-sempty">검색 결과가 없습니다.</div>'; sres.classList.add('open'); return; }
+        sres.innerHTML=hits.map(i=>{ const u=UNIV[i]; return '<button class="umap-srow '+(u.k?'col':'uni')+'" data-i="'+i+'">'+esc(u.n)+'<span class="umap-sreg">'+esc(SHORT[u.s]||'')+(u.k?' · 전문대':'')+'</span></button>'; }).join('');
+        sres.classList.add('open');
+        sres.querySelectorAll('.umap-srow').forEach(el=>{ el.onclick=()=>{ const i=+el.dataset.i; sq.value=''; sres.innerHTML=''; sres.classList.remove('open'); openUniv(i); }; });
+      }
+      sq.addEventListener('input',runSearch);
+      sq.addEventListener('focus',runSearch);
+      sq.addEventListener('keydown',e=>{ if(e.key==='Escape'){ sq.value=''; sres.innerHTML=''; sres.classList.remove('open'); } });
+      if(!searchBound){ searchBound=true; document.addEventListener('click',e=>{ const r=document.getElementById('univ-res'); if(r&&!e.target.closest('.umap-search'))r.classList.remove('open'); }); }
       showNation();
       loadIPG().then(()=>setIpgStatus(ipgSummary()),()=>setIpgStatus(ipgSummary()));
     }
@@ -3223,16 +3253,20 @@
       svg.querySelectorAll('.umap-prov').forEach(el=>{ el.onclick=()=>showProvince(el.dataset.code); });
       hideTip();
     }
-    let MUNI=null, MBYP={}, muniP=null, curProv=null, curMuni=null;
+    let MUNI=null, MBYP={}, U2M={}, muniP=null, curProv=null, curMuni=null, searchBound=false;
     function loadMuni(){
       if(MUNI)return Promise.resolve(MUNI);
       if(muniP)return muniP;
       muniP=fetch('/kmap_muni_2018.json',{cache:'default'}).then(r=>r.ok?r.json():null).then(j=>{
-        MUNI=(j&&j.municipalities)||[]; MBYP={};
-        MUNI.forEach(m=>{ (MBYP[m.prov]=MBYP[m.prov]||[]).push(m); });
+        MUNI=(j&&j.municipalities)||[]; MBYP={}; U2M={};
+        MUNI.forEach(m=>{ (MBYP[m.prov]=MBYP[m.prov]||[]).push(m); (m.u||[]).forEach(i=>{ U2M[i]=m; }); });
         return MUNI;
       }).catch(()=>{ MUNI=[]; return MUNI; });
       return muniP;
+    }
+    function openUniv(idx){
+      const u=UNIV[idx]; if(!u)return;
+      loadMuni().then(()=>{ const m=U2M[idx]; if(m){ curProv=m.prov; curMuni=null; drawProvince(m.prov); selectMuni(m.prov,m.code); } openModal(u); }, ()=>openModal(u));
     }
     function showProvince(code){ curProv=code; curMuni=null; loadMuni().then(()=>drawProvince(code)); }
     function drawProvince(code){
