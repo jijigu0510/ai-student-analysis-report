@@ -692,6 +692,26 @@
     html.dark .umap-dot{stroke:#171b28;}
     .umap-dot.uni{fill:#3b6fe0;} .umap-dot.uni:hover{fill:#2554c4;}
     .umap-dot.col{fill:#e08a2b;} .umap-dot.col:hover{fill:#c06c10;}
+    .umap-muni{stroke:#fff;stroke-width:.5;cursor:pointer;transition:fill .12s;}
+    html.dark .umap-muni{stroke:#171b28;}
+    .umap-muni.none{fill:#eef1f8;}
+    html.dark .umap-muni.none{fill:#1c2236;}
+    .umap-muni.has{fill:rgba(94,106,210,.30);}
+    .umap-muni.has:hover{fill:rgba(94,106,210,.52);}
+    .umap-muni.none:hover{fill:#dfe4f2;}
+    html.dark .umap-muni.none:hover{fill:#263052;}
+    .umap-muni.sel{fill:var(--accent-primary)!important;}
+    .umap-mlabel{fill:#20253a;font-weight:600;text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-family:var(--font-sans);paint-order:stroke;stroke:#fff;stroke-linejoin:round;}
+    html.dark .umap-mlabel{fill:#eef2fb;stroke:#10131d;}
+    .umap-list{margin-top:.75rem;}
+    .umap-list-empty{color:var(--text-muted);font-size:.88rem;margin:.3rem 0;}
+    .umap-list-head{font-weight:700;font-size:.98rem;color:var(--text-primary);margin:.2rem 0 .55rem;}
+    .umap-list-cnt{color:var(--accent-primary);font-size:.85rem;margin-left:.3rem;}
+    .umap-sch-wrap{display:flex;flex-wrap:wrap;gap:.45rem;}
+    .umap-sch{display:inline-flex;align-items:center;gap:.45rem;padding:.42rem .8rem;border:1px solid var(--panel-border);border-radius:999px;background:var(--panel-bg);color:var(--text-primary);font-size:.87rem;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s,transform .12s;}
+    .umap-sch::before{content:'';width:.6rem;height:.6rem;border-radius:50%;flex:none;}
+    .umap-sch.uni::before{background:#3b6fe0;} .umap-sch.col::before{background:#e08a2b;}
+    .umap-sch:hover{background:var(--card-hover);border-color:var(--accent-primary);transform:translateY(-1px);}
     .umap-legend{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);font-weight:600;margin-left:auto;white-space:nowrap;}
     .umap-lg{width:.72rem;height:.72rem;border-radius:50%;display:inline-block;border:1px solid #fff;box-shadow:0 0 0 1px var(--panel-border);}
     .umap-lg.uni{background:#3b6fe0;} .umap-lg.col{background:#e08a2b;margin-left:.55rem;}
@@ -702,17 +722,18 @@
     .umap-tools .btn{font-size:.82rem;padding:.32rem .66rem;}
     #ipg-status{font-size:.8rem;color:var(--text-secondary);}
     .umap-modal{max-height:86vh;overflow:auto;}
-    .umap-modal.wide{width:min(96vw,640px);}
+    .umap-modal.wide{width:min(98vw,1060px);}
     .ipg-head{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.85rem 0 .45rem;font-weight:700;font-size:.92rem;color:var(--text-primary);}
     .ipg-year{font:inherit;font-size:.82rem;font-weight:600;padding:.12rem .4rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
     .ipg-y1{font-size:.82rem;font-weight:600;color:var(--text-secondary);}
     .ipg-src{font-size:.74rem;color:var(--text-muted);margin:.45rem 0 0;line-height:1.4;}
     .ipg-cnt{font-weight:600;color:var(--accent-primary);font-size:.8rem;margin-left:.25rem;}
     .ipg-empty{font-size:.85rem;line-height:1.5;}
-    .ipg-wrap{overflow:auto;border:1px solid var(--panel-border);border-radius:8px;max-height:46vh;}
-    .ipg-tbl{border-collapse:collapse;width:100%;font-size:.82rem;}
-    .ipg-tbl th,.ipg-tbl td{border-bottom:1px solid var(--panel-border);padding:.34rem .55rem;text-align:center;white-space:nowrap;}
-    .ipg-tbl th{background:var(--soft-surface);color:var(--text-secondary);font-weight:700;position:sticky;top:0;}
+    .ipg-wrap{overflow:auto;border:1px solid var(--panel-border);border-radius:8px;max-height:62vh;}
+    .ipg-tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:.82rem;}
+    .ipg-tbl th,.ipg-tbl td{padding:.36rem .6rem;text-align:center;white-space:nowrap;border-bottom:1px solid var(--panel-border);}
+    .ipg-tbl th{position:sticky;top:0;z-index:3;background:linear-gradient(var(--soft-surface),var(--soft-surface)),var(--panel-bg);color:var(--text-secondary);font-weight:700;box-shadow:inset 0 -1px var(--panel-border);}
+    .ipg-tbl tbody tr:last-child td{border-bottom:none;}
     .ipg-tbl td{color:var(--text-primary);}
     .umap-tip{position:absolute;display:none;pointer-events:none;background:#1e2430;color:#fff;font-size:.78rem;font-weight:700;padding:.25rem .5rem;border-radius:6px;white-space:nowrap;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.28);}
     .umap-modal-back{position:fixed;inset:0;background:rgba(10,14,25,.45);display:flex;align-items:center;justify-content:center;z-index:1200;padding:1rem;}
@@ -1039,7 +1060,7 @@
     { key:'grade3',   group:'3학년부', icon:'🎓', items:[
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
-      { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 확대되어 대학 위치가 점으로 표시됩니다. 점에 커서를 올리면 대학명, 누르면 상세 정보가 나옵니다.' },
+      { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -3177,7 +3198,8 @@
             '<svg id="umap-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+KMAP.w+' '+KMAP.h+'" preserveAspectRatio="xMidYMid meet"></svg>'+
             '<div class="umap-tip" id="umap-tip"></div>'+
           '</div>'+
-          '<p class="umap-hint" style="margin-top:.6rem">※ 대학알리미(교육부) 「전국대학교개황(위치정보포함)」 기준 전국 '+UNIV.length+'곳(4년제 '+UNIV.filter(u=>!u.k).length+'·전문대 '+UNIV.filter(u=>u.k).length+'). 본교·분교·제2캠퍼스는 각각 표시됩니다. 좌표·정보가 다르면 알려주세요.</p>'+
+          '<div class="umap-list" id="umap-list"></div>'+
+          '<p class="umap-hint" style="margin-top:.6rem">※ 대학알리미(교육부) 「전국대학교개황」 기준 전국 '+UNIV.length+'곳(4년제 '+UNIV.filter(u=>!u.k).length+'·전문대 '+UNIV.filter(u=>u.k).length+'). 시·도를 누르면 시·군·구로 나뉘고, 시·군·구를 누르면 그 지역 대학 목록이 나옵니다. 정보가 다르면 알려주세요.</p>'+
         '</div>';
       document.getElementById('umap-back').onclick=showNation;
       const fileEl=document.getElementById('ipg-file');
@@ -3190,7 +3212,8 @@
     function svgEl(){ return document.getElementById('umap-svg'); }
     function showNation(){
       const back=document.getElementById('umap-back'); if(back)back.style.display='none';
-      const hint=document.getElementById('umap-hint'); if(hint)hint.textContent='시·도를 누르면 확대되어 대학 위치가 점으로 표시됩니다.';
+      const hint=document.getElementById('umap-hint'); if(hint)hint.textContent='시·도를 누르면 시·군·구로 나뉩니다.';
+      const lst=document.getElementById('umap-list'); if(lst)lst.innerHTML='';
       const svg=svgEl(); if(!svg)return;
       svg.setAttribute('viewBox','0 0 '+KMAP.w+' '+KMAP.h);
       let h='';
@@ -3200,29 +3223,57 @@
       svg.querySelectorAll('.umap-prov').forEach(el=>{ el.onclick=()=>showProvince(el.dataset.code); });
       hideTip();
     }
-    function showProvince(code){
+    let MUNI=null, MBYP={}, muniP=null, curProv=null, curMuni=null;
+    function loadMuni(){
+      if(MUNI)return Promise.resolve(MUNI);
+      if(muniP)return muniP;
+      muniP=fetch('/kmap_muni_2018.json',{cache:'default'}).then(r=>r.ok?r.json():null).then(j=>{
+        MUNI=(j&&j.municipalities)||[]; MBYP={};
+        MUNI.forEach(m=>{ (MBYP[m.prov]=MBYP[m.prov]||[]).push(m); });
+        return MUNI;
+      }).catch(()=>{ MUNI=[]; return MUNI; });
+      return muniP;
+    }
+    function showProvince(code){ curProv=code; curMuni=null; loadMuni().then(()=>drawProvince(code)); }
+    function drawProvince(code){
       const p=PROV[code]; if(!p)return;
       const back=document.getElementById('umap-back'); if(back)back.style.display='';
-      const list=byProv[code]||[];
+      const ms=MBYP[code]||[];
       const hint=document.getElementById('umap-hint');
-      if(hint)hint.textContent=p.name+(list.length?' — 점에 커서를 올리면 대학명, 누르면 상세 정보가 나옵니다.':' — 등록된 대학 데이터가 아직 없습니다.');
+      if(hint)hint.textContent=p.name+(ms.length?' — 시·군·구를 누르면 그 지역 대학 목록이 아래에 나옵니다.':' — 시·군·구 데이터를 불러오지 못했습니다.');
       const b=p.bbox, padX=(b[2]-b[0])*0.14+8, padY=(b[3]-b[1])*0.14+8;
       const vbw=(b[2]-b[0])+padX*2, vbh=(b[3]-b[1])+padY*2;
       const svg=svgEl(); if(!svg)return;
       svg.setAttribute('viewBox',(b[0]-padX)+' '+(b[1]-padY)+' '+vbw+' '+vbh);
-      const r=Math.max(1.6, Math.min(vbw,vbh)/70), fs=Math.max(7, Math.min(vbw,vbh)/40);
+      const fs=Math.max(5, Math.min(vbw,vbh)/55);
       let h='';
-      KMAP.provinces.forEach(q=>{ h+='<path class="umap-prov '+(q.code===code?'sel':'dim')+'" data-code="'+q.code+'" d="'+q.d+'"></path>'; });
-      list.forEach((u,i)=>{ h+='<circle class="umap-dot '+(u.k?'col':'uni')+'" data-i="'+i+'" cx="'+u.x.toFixed(1)+'" cy="'+u.y.toFixed(1)+'" r="'+r.toFixed(1)+'"></circle>'; });
+      KMAP.provinces.forEach(q=>{ if(q.code!==code) h+='<path class="umap-prov dim" data-code="'+q.code+'" d="'+q.d+'"></path>'; });
+      ms.forEach(m=>{ const n=(m.u||[]).length; h+='<path class="umap-muni '+(n?'has':'none')+'" data-code="'+m.code+'" d="'+m.d+'"></path>'; });
+      ms.forEach(m=>{ h+='<text class="umap-mlabel" x="'+m.cx+'" y="'+m.cy+'" style="font-size:'+fs.toFixed(1)+'px;stroke-width:'+(fs*0.17).toFixed(2)+'px">'+esc(m.name)+'</text>'; });
       svg.innerHTML=h;
       svg.querySelectorAll('.umap-prov.dim').forEach(el=>{ el.onclick=()=>showProvince(el.dataset.code); });
-      svg.querySelectorAll('.umap-dot').forEach(el=>{ const u=list[+el.dataset.i];
-        el.addEventListener('mouseenter',ev=>showTip(u.n+(u.k?' · 전문대':''),ev));
+      svg.querySelectorAll('.umap-muni').forEach(el=>{ const m=ms.find(x=>x.code===el.dataset.code); if(!m)return;
+        el.addEventListener('mouseenter',ev=>showTip(m.name+' · '+((m.u||[]).length)+'개교',ev));
         el.addEventListener('mousemove',moveTip);
         el.addEventListener('mouseleave',hideTip);
-        el.addEventListener('click',()=>openModal(u));
+        el.addEventListener('click',()=>selectMuni(code,m.code));
       });
-      hideTip();
+      hideTip(); renderMuniList(null);
+    }
+    function selectMuni(prov,mcode){
+      curMuni=mcode;
+      const svg=svgEl(); if(svg)svg.querySelectorAll('.umap-muni').forEach(el=>el.classList.toggle('sel', el.dataset.code===mcode));
+      const m=(MBYP[prov]||[]).find(x=>x.code===mcode); renderMuniList(m);
+    }
+    function renderMuniList(m){
+      const box=document.getElementById('umap-list'); if(!box)return;
+      if(!m){ box.innerHTML='<p class="umap-list-empty">시·군·구를 누르면 그 지역 대학이 여기에 표시됩니다.</p>'; return; }
+      const us=(m.u||[]).map(i=>UNIV[i]).filter(Boolean).sort((a,b)=>(a.k-b.k)||a.n.localeCompare(b.n,'ko'));
+      if(!us.length){ box.innerHTML='<div class="umap-list-head">'+esc(m.name)+'</div><p class="umap-list-empty">이 지역에는 등록된 대학이 없습니다.</p>'; return; }
+      let h='<div class="umap-list-head">'+esc(m.name)+' <span class="umap-list-cnt">'+us.length+'개교</span></div><div class="umap-sch-wrap">';
+      us.forEach((u,i)=>{ h+='<button class="umap-sch '+(u.k?'col':'uni')+'" data-k="'+i+'">'+esc(u.n)+'</button>'; });
+      box.innerHTML=h+'</div>';
+      box.querySelectorAll('.umap-sch').forEach(el=>{ el.onclick=()=>openModal(us[+el.dataset.k]); });
     }
     function stageRect(){ const s=document.querySelector('.umap-stage'); return s?s.getBoundingClientRect():{left:0,top:0}; }
     function showTip(text,ev){ const t=document.getElementById('umap-tip'); if(!t)return; t.textContent=text; t.style.display='block'; moveTip(ev); }
