@@ -660,6 +660,19 @@
     .as-modal input:focus{outline:none;border-color:var(--accent-primary);}
     .as-modal-btns{display:flex;gap:.5rem;align-items:center;margin-top:1.15rem;}
     .as-modal-btns .spacer{flex:1;}
+    /* 교과(강좌)별 출석부 목록 */
+    .as-course{border:1px solid var(--panel-border);border-radius:10px;margin-bottom:.7rem;overflow:hidden;background:var(--panel-bg);}
+    .as-course-hd{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;padding:.55rem .8rem;background:var(--accent-soft);}
+    .as-course-nm{font-weight:800;color:var(--accent-primary);font-size:.95rem;}
+    .as-course-tc{font-size:.8rem;color:var(--text-secondary);}
+    .as-course-sessions{display:flex;flex-direction:column;}
+    .as-session{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;border:none;border-top:1px solid var(--panel-border);background:transparent;cursor:pointer;padding:.55rem .8rem;font-family:inherit;color:var(--text-primary);font-size:.86rem;}
+    .as-session:first-child{border-top:none;}
+    .as-session:hover{background:var(--card-hover);}
+    .as-session .ss-when{font-weight:700;min-width:8em;}
+    .as-session .ss-room{color:var(--text-secondary);font-size:.8rem;}
+    .as-session .ss-cnt{color:var(--text-muted);font-size:.8rem;margin-left:auto;}
+    .as-session .ss-go{color:var(--accent-primary);font-weight:700;font-size:.82rem;white-space:nowrap;}
     /* 인쇄 범위 컨트롤 */
     .att-prange{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);font-weight:700;flex-wrap:wrap;}
     .att-prange input[type=date],.att-prange select{font-family:var(--font-sans);font-size:.78rem;padding:.26rem .35rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
@@ -987,6 +1000,7 @@
     { key:'dorm',      group:'기숙사',   icon:'🛏️', items:[] },
     { key:'afterschool',group:'방과후',  icon:'🌙', items:[
       { id:'as-timetable', name:'방과후 시간표 확인하기', desc:'학년별 방과후 시간표를 봅니다. 1·2학년은 월~금 8~11교시, 3학년은 토요일(1~6교시)까지. 엑셀·구글시트를 올려 강좌를 채우고, 강좌 칸을 누르면 수강생 출석부가 열립니다.' },
+      { id:'as-attend', name:'출석부 확인하기', desc:'학년별·교과(강좌)별로 방과후 출석부를 모아 봅니다. 강좌를 누르면 그 강좌의 출석부가 바로 열립니다.' },
     ]},
     { key:'media',     group:'정보방송', icon:'📡', items:[] },
     { key:'character', group:'인성인권', icon:'🤝', items:[] },
@@ -1108,7 +1122,8 @@
     if(item.id==='regulations'){ Regulations.render(group,item); return; }
     if(item.id==='forms'){ Forms.render(group,item); return; }
     if(item.id==='timetable'){ SchoolTimetable.render(group,item); return; }
-    if(item.id==='as-timetable'){ AfterSchool.render(group,item); return; }
+    if(item.id==='as-timetable'){ AfterSchool.render(group,item,'grid'); return; }
+    if(item.id==='as-attend'){ AfterSchool.render(group,item,'list'); return; }
     content.innerHTML=`
       <div class="crumb">업무 · ${group.group}</div>
       <h1 class="page-title">${item.name}</h1>
@@ -2652,6 +2667,7 @@
     const cache={};                       // 학년 → data
     let data=null, loaded=false, offline=false, saveT=null, saving=false;
     let view={mode:'grid', slot:null};    // 'grid' | 'att'
+    let entry='grid';                     // 진입 화면: 'grid'(시간표) | 'list'(교과별 출석부)
 
     const slotId=(day,p)=>day+'|'+p;
     function gradeSlots(g){ const m={}; WD.forEach(d=>WD_PERIODS.forEach(pp=>m[slotId(d,pp.p)]=1)); if(g==='3') SAT_PERIODS.forEach(pp=>m[slotId('토',pp.p)]=1); return m; }
@@ -2678,33 +2694,35 @@
       el.className='att-save ok'; el.textContent='✓ 저장됨 (모두 공유)';
     }
 
-    function render(group,item){
+    function render(group,item,mode){
       content.classList.remove('frame-mode');
       content.innerHTML=
         '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
         '<h1 class="page-title">'+esc(item.name)+'</h1>'+
         '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
         '<div class="as-wrap"><div id="as-top"></div><div id="as-body"></div></div>';
+      entry=(mode==='list')?'list':'grid';
       view={mode:'grid',slot:null};
       load();
     }
+    function drawEntry(){ if(entry==='list')drawList(); else drawGrid(); }
 
     function markSeg(){ [...document.querySelectorAll('#as-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
     function switchGrade(g){ if(g===grade)return; grade=g; store.set('bago_as_grade',g); view={mode:'grid',slot:null}; load(); }
 
     function load(){
       loaded=false;
-      if(cache[grade]){ data=cache[grade]; offline=!!data.__offline; loaded=true; drawGrid(); paint(offline?undefined:'ok'); return; }
+      if(cache[grade]){ data=cache[grade]; offline=!!data.__offline; loaded=true; drawEntry(); paint(offline?undefined:'ok'); return; }
       const body=document.getElementById('as-body'); if(body)body.innerHTML='<div class="att-loading">불러오는 중…</div>';
       const g=grade;
       api({action:'kv_get',key:GKEY(g)}).then(r=>{
         if(g!==grade)return;
         let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ v=null; }
         data=norm((v&&v.classes)?v:blank()); cache[grade]=data;
-        offline=false; loaded=true; drawGrid(); paint('ok');
+        offline=false; loaded=true; drawEntry(); paint('ok');
       }).catch(()=>{
         if(g!==grade)return;
-        data=norm(blank()); data.__offline=true; cache[grade]=data; offline=true; loaded=true; drawGrid(); paint();
+        data=norm(blank()); data.__offline=true; cache[grade]=data; offline=true; loaded=true; drawEntry(); paint();
       });
     }
 
@@ -2755,6 +2773,36 @@
       paint(offline?undefined:'ok');
     }
 
+    /* ---- 교과(강좌)별 출석부 목록 ---- */
+    function drawList(){
+      view={mode:'grid',slot:null};
+      const top=document.getElementById('as-top'); if(!top)return;
+      top.innerHTML=
+        '<div class="att-seg" id="as-seg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+        '<div class="as-bar"><div class="as-bar-l"></div><div class="as-bar-r"><span class="att-save ok" id="as-save">불러오는 중…</span></div></div>'+
+        '<p class="as-hint">현재 학년의 방과후 <b>교과(강좌)별 출석부</b>입니다. 강좌를 누르면 그 강좌의 출석부가 열립니다. 강좌 추가·시간표 편집은 ‘방과후 시간표 확인하기’에서 합니다.</p>';
+      markSeg();
+      [...document.querySelectorAll('#as-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
+      const body=document.getElementById('as-body'); if(!body)return;
+      const sids=Object.keys(data.classes);
+      if(!sids.length){ body.innerHTML='<p class="att-empty">등록된 방과후 강좌가 없습니다. ‘방과후 시간표 확인하기’에서 강좌를 추가하거나 엑셀을 올려 주세요.</p>'; paint(offline?undefined:'ok'); return; }
+      const dord=d=>'월화수목금토일'.indexOf(d);
+      const groups={}; sids.forEach(sid=>{ const nm=data.classes[sid].name||'(이름없음)'; (groups[nm]=groups[nm]||[]).push(sid); });
+      const names=Object.keys(groups).sort((a,b)=>a.localeCompare(b,'ko'));
+      let h='';
+      names.forEach(nm=>{
+        const list=groups[nm].sort((a,b)=>{ const A=a.split('|'),B=b.split('|'); return (dord(A[0])-dord(B[0]))||(+A[1]-+B[1]); });
+        const teachers=[...new Set(list.map(sid=>data.classes[sid].teacher).filter(Boolean))].join(', ');
+        h+='<div class="as-course"><div class="as-course-hd"><span class="as-course-nm">'+esc(nm)+'</span>'+(teachers?'<span class="as-course-tc">'+esc(teachers)+'</span>':'')+'</div><div class="as-course-sessions">';
+        list.forEach(sid=>{ const c=data.classes[sid], pr=sid.split('|'); const cnt=c.students.filter(s=>(cellv(s.hak)||cellv(s.name))).length;
+          h+='<button class="as-session" data-sid="'+escA(sid)+'"><span class="ss-when">'+pr[0]+'요일 '+pr[1]+'교시</span>'+(c.room?'<span class="ss-room">'+esc(c.room)+'</span>':'')+'<span class="ss-cnt">수강 '+cnt+'명</span><span class="ss-go">출석부 ›</span></button>'; });
+        h+='</div></div>';
+      });
+      body.innerHTML=h;
+      body.querySelectorAll('.as-session').forEach(btn=>{ btn.onclick=()=>openClass(btn.dataset.sid); });
+      paint(offline?undefined:'ok');
+    }
+
     /* ---- 강좌 추가·수정 모달 ---- */
     function openModal(opts){
       const back=document.createElement('div'); back.className='as-modal-back';
@@ -2788,7 +2836,7 @@
       openModal({ title:'강좌 정보 수정', sub:pr[0]+'요일 '+pr[1]+'교시',
         fields:[{key:'name',label:'강좌명',val:c.name,required:true},{key:'teacher',label:'담당교사',val:c.teacher},{key:'room',label:'강의실',val:c.room}],
         onSave:v=>{ c.name=v.name; c.teacher=v.teacher; c.room=v.room; scheduleSave(); drawAtt(); },
-        onDelete:()=>{ if(!confirm('‘'+(c.name||'이 강좌')+'’ 강좌와 수강생·출석 기록을 모두 삭제할까요?'))return; delete data.classes[sid]; scheduleSave(); drawGrid(); } });
+        onDelete:()=>{ if(!confirm('‘'+(c.name||'이 강좌')+'’ 강좌와 수강생·출석 기록을 모두 삭제할까요?'))return; delete data.classes[sid]; scheduleSave(); drawEntry(); } });
     }
 
     /* ---- 강좌별 출석부 ---- */
@@ -2812,7 +2860,7 @@
           '<span class="att-weeknav"><input type="date" id="as-date-in" title="수업 날짜"><button class="btn" id="as-add-date">＋ 날짜 추가</button></span>'+
         '</div></div>'+
         '<p class="as-hint">출석 칸을 누르면 '+STATUS.filter(s=>s.k).map(s=>'<b class="att-lg '+s.cls+'">'+s.lbl+'</b> '+s.name).join(' · ')+' 순으로 바뀝니다. ‘＋ 날짜 추가’로 수업 날짜를 추가하면 출석 칸이 생깁니다.</p>';
-      document.getElementById('as-back').onclick=drawGrid;
+      document.getElementById('as-back').onclick=drawEntry;
       document.getElementById('as-edit').onclick=()=>editClass(sid);
       document.getElementById('as-add-stu').onclick=addStudent;
       document.getElementById('as-roster-btn').onclick=()=>document.getElementById('as-roster').click();
