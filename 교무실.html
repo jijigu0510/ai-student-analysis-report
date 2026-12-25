@@ -618,6 +618,48 @@
     .att-weekly thead .c-suphd .att-sup-in{font-size:.8rem;padding:.25rem .15rem;}
     .att-weekly thead .c-signhd .att-sign-in{font-size:.8rem;padding:.3rem .15rem;}
     .att-weekly .c-date{min-width:3.6em;}
+    /* ===== 방과후 시간표 ===== */
+    .as-wrap{max-width:100%;}
+    .as-bar{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:space-between;align-items:center;margin:.2rem 0 .5rem;}
+    .as-bar-l,.as-bar-r{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;}
+    .as-wrap .btn{padding:.4rem .7rem;font-size:.82rem;}
+    .as-hint{font-size:.8rem;color:var(--text-secondary);line-height:1.6;margin:.3rem 0 .8rem;}
+    .as-sub{font-weight:800;color:var(--text-primary);margin:1rem 0 .45rem;font-size:.95rem;}
+    .as-sub:first-child{margin-top:.2rem;}
+    .as-tt-scroll{overflow-x:auto;border:1px solid var(--panel-border);border-radius:10px;margin-bottom:.4rem;}
+    table.as-grid{border-collapse:separate;border-spacing:0;width:100%;min-width:560px;font-size:.84rem;}
+    table.as-grid th,table.as-grid td{border-right:1px solid var(--panel-border);border-bottom:1px solid var(--panel-border);background:var(--panel-bg);}
+    table.as-grid thead th{background:var(--accent-soft);font-weight:700;padding:.45rem .3rem;color:var(--text-primary);text-align:center;}
+    table.as-grid th:last-child,table.as-grid td:last-child{border-right:none;}
+    table.as-grid tbody tr:last-child td{border-bottom:none;}
+    .as-per{width:6.4em;min-width:6.4em;text-align:center;font-weight:700;color:var(--text-primary);padding:.45rem .2rem;background:var(--soft-surface)!important;}
+    .as-per small{display:block;font-weight:500;color:var(--text-secondary);font-size:.68rem;margin-top:.12rem;}
+    .as-cell{padding:.25rem!important;vertical-align:middle;}
+    .as-slot{display:block;width:100%;min-height:3.1em;border:1px dashed transparent;border-radius:7px;cursor:pointer;padding:.35rem .4rem;text-align:center;background:transparent;font-family:inherit;color:inherit;}
+    .as-slot:hover{background:var(--card-hover);}
+    .as-slot.filled{border-style:solid;border-color:rgba(94,106,210,.35);background:var(--accent-soft);}
+    .as-slot.filled:hover{border-color:var(--accent-primary);}
+    .as-slot .nm{display:block;font-weight:700;color:var(--accent-primary);font-size:.86rem;line-height:1.25;}
+    .as-slot .mt{display:block;font-size:.72rem;color:var(--text-secondary);margin-top:.15rem;}
+    .as-slot .cnt{display:block;font-size:.7rem;color:var(--text-muted);margin-top:.12rem;}
+    .as-slot .add{color:var(--text-muted);font-size:1.15rem;font-weight:700;line-height:1;}
+    .as-slot.empty:hover .add{color:var(--accent-primary);}
+    .as-att-head{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;margin:.2rem 0 .5rem;}
+    .as-back{cursor:pointer;}
+    .as-att-title{font-weight:800;color:var(--text-primary);font-size:1.02rem;}
+    .as-att-meta{font-size:.82rem;color:var(--text-secondary);}
+    .as-del-link{color:#d9534f;border-color:transparent!important;}
+    .as-del-link:hover{color:#fff!important;background:#d9534f;border-color:#d9534f!important;}
+    /* 강좌 추가·수정 모달 */
+    .as-modal-back{position:fixed;inset:0;background:rgba(10,14,25,.45);display:flex;align-items:center;justify-content:center;z-index:1200;padding:1rem;}
+    .as-modal{background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:14px;padding:1.2rem 1.3rem 1.3rem;width:min(94vw,380px);box-shadow:0 24px 70px rgba(0,0,0,.35);}
+    .as-modal h3{margin:0 0 .2rem;font-size:1.08rem;color:var(--text-primary);}
+    .as-modal .sub{font-size:.8rem;color:var(--text-secondary);margin:0 0 .5rem;}
+    .as-modal label{display:block;font-size:.76rem;font-weight:700;color:var(--text-secondary);margin:.7rem 0 .25rem;}
+    .as-modal input{width:100%;box-sizing:border-box;border:1px solid var(--panel-border);border-radius:8px;padding:.5rem .6rem;font-family:var(--font-sans);font-size:.92rem;background:var(--bg-color);color:var(--text-primary);}
+    .as-modal input:focus{outline:none;border-color:var(--accent-primary);}
+    .as-modal-btns{display:flex;gap:.5rem;align-items:center;margin-top:1.15rem;}
+    .as-modal-btns .spacer{flex:1;}
     /* 인쇄 범위 컨트롤 */
     .att-prange{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);font-weight:700;flex-wrap:wrap;}
     .att-prange input[type=date],.att-prange select{font-family:var(--font-sans);font-size:.78rem;padding:.26rem .35rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
@@ -943,7 +985,9 @@
       { id:'curr-student', name:'학생별 교육과정 확인하기', desc:'세트·분반 엑셀을 올려 학생별 선택과목과 시간표를 확인합니다.' },
     ]},
     { key:'dorm',      group:'기숙사',   icon:'🛏️', items:[] },
-    { key:'afterschool',group:'방과후',  icon:'🌙', items:[] },
+    { key:'afterschool',group:'방과후',  icon:'🌙', items:[
+      { id:'as-timetable', name:'방과후 시간표 확인하기', desc:'학년별 방과후 시간표를 봅니다. 1·2학년은 월~금 8~11교시, 3학년은 토요일(1~6교시)까지. 엑셀·구글시트를 올려 강좌를 채우고, 강좌 칸을 누르면 수강생 출석부가 열립니다.' },
+    ]},
     { key:'media',     group:'정보방송', icon:'📡', items:[] },
     { key:'character', group:'인성인권', icon:'🤝', items:[] },
     { key:'regulations', group:'각종 규정 확인하기', icon:'📋',
@@ -1064,6 +1108,7 @@
     if(item.id==='regulations'){ Regulations.render(group,item); return; }
     if(item.id==='forms'){ Forms.render(group,item); return; }
     if(item.id==='timetable'){ SchoolTimetable.render(group,item); return; }
+    if(item.id==='as-timetable'){ AfterSchool.render(group,item); return; }
     content.innerHTML=`
       <div class="crumb">업무 · ${group.group}</div>
       <h1 class="page-title">${item.name}</h1>
@@ -2565,6 +2610,348 @@
       imported.forEach(st=>data.students.push({id:nextSeq(),hak:st.hak,name:st.name}));
       scheduleSave(); draw();
       alert(imported.length+'명을 '+(replace?'불러왔습니다.':'명단에 추가했습니다.')+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
+    }
+
+    return { render };
+  })();
+
+  /* ========================================================================
+     방과후 · 방과후 시간표 확인하기 (afterschool > as-timetable)
+     — 학년별 시간표 그리드 + 강좌별 수강생 출석부. 서버(kv) 공유.
+     ======================================================================== */
+  const AfterSchool = (function(){
+    const API='/api/calendar';
+    const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const escA=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    const cellv=v=>String(v==null?'':v).trim();
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body
+        ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}
+        : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
+        const t=await r.text(); let j;
+        try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
+      });
+    }
+    // 교시 정의: 평일(월~금) 8~11교시 + (3학년) 토요일 1~6교시
+    const WD=['월','화','수','목','금'];
+    const WD_PERIODS=[ {p:8,s:'16:40',e:'17:30'},{p:9,s:'17:40',e:'18:30'},{p:10,s:'19:10',e:'20:00'},{p:11,s:'20:10',e:'21:00'} ];
+    const SAT_PERIODS=[1,2,3,4,5,6].map(p=>({p,s:'',e:''}));   // 토요일 시간은 추후 지정
+    const STATUS=[
+      {k:'',  lbl:'·', name:'미입력', cls:''},
+      {k:'O', lbl:'○', name:'출석',   cls:'ok'},
+      {k:'X', lbl:'✕', name:'결석',   cls:'ab'},
+    ];
+    const SMAP={}; STATUS.forEach((s,i)=>{ SMAP[s.k]=i; });
+
+    const GKEY=g=>'as_tt_'+g;
+    let grade=(store.get('bago_as_grade'))||'1';
+    const cache={};                       // 학년 → data
+    let data=null, loaded=false, offline=false, saveT=null, saving=false;
+    let view={mode:'grid', slot:null};    // 'grid' | 'att'
+
+    const slotId=(day,p)=>day+'|'+p;
+    function gradeSlots(g){ const m={}; WD.forEach(d=>WD_PERIODS.forEach(pp=>m[slotId(d,pp.p)]=1)); if(g==='3') SAT_PERIODS.forEach(pp=>m[slotId('토',pp.p)]=1); return m; }
+    function blank(){ return {v:1, classes:{}}; }
+    function normClass(c){ if(!c.students)c.students=[]; if(!c.att)c.att={}; if(!c.dates)c.dates=[]; if(c.seq==null||c.seq<=0)c.seq=(c.students.reduce((m,s)=>Math.max(m,+s.id||0),0)||0)+1; return c; }
+    function norm(d){ if(!d.classes)d.classes={}; Object.keys(d.classes).forEach(k=>normClass(d.classes[k])); return d; }
+    function nextSeq(c){ if(!c.seq||c.seq<=0)c.seq=(c.students.reduce((m,s)=>Math.max(m,+s.id||0),0)||0)+1; return c.seq++; }
+    function ymdLocal(dt){ return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
+    function fmtDate(ds){ const [y,m,d]=ds.split('-').map(Number); const dow='일월화수목금토'[new Date(y,m-1,d).getDay()]; return {md:m+'/'+d,dow}; }
+
+    /* ---- 저장/불러오기 ---- */
+    function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); clearTimeout(saveT); saveT=setTimeout(saveNow,800); }
+    function saveNow(){
+      const g=grade, clean=Object.assign({},data); delete clean.__offline;
+      api({},{action:'kv_set',key:GKEY(g),value:JSON.stringify(clean)})
+        .then(()=>{ saving=false; if(g===grade)paint('ok'); })
+        .catch(()=>{ saving=false; if(g===grade)paint('err'); });
+    }
+    function paint(state){
+      const el=document.getElementById('as-save'); if(!el)return;
+      if(offline){ el.className='att-save err'; el.textContent='⚠ 공유 서버 미연결(로컬)'; return; }
+      if(saving){ el.className='att-save saving'; el.textContent='저장 중…'; return; }
+      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=saveNow; return; }
+      el.className='att-save ok'; el.textContent='✓ 저장됨 (모두 공유)';
+    }
+
+    function render(group,item){
+      content.classList.remove('frame-mode');
+      content.innerHTML=
+        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
+        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="as-wrap"><div id="as-top"></div><div id="as-body"></div></div>';
+      view={mode:'grid',slot:null};
+      load();
+    }
+
+    function markSeg(){ [...document.querySelectorAll('#as-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
+    function switchGrade(g){ if(g===grade)return; grade=g; store.set('bago_as_grade',g); view={mode:'grid',slot:null}; load(); }
+
+    function load(){
+      loaded=false;
+      if(cache[grade]){ data=cache[grade]; offline=!!data.__offline; loaded=true; drawGrid(); paint(offline?undefined:'ok'); return; }
+      const body=document.getElementById('as-body'); if(body)body.innerHTML='<div class="att-loading">불러오는 중…</div>';
+      const g=grade;
+      api({action:'kv_get',key:GKEY(g)}).then(r=>{
+        if(g!==grade)return;
+        let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ v=null; }
+        data=norm((v&&v.classes)?v:blank()); cache[grade]=data;
+        offline=false; loaded=true; drawGrid(); paint('ok');
+      }).catch(()=>{
+        if(g!==grade)return;
+        data=norm(blank()); data.__offline=true; cache[grade]=data; offline=true; loaded=true; drawGrid(); paint();
+      });
+    }
+
+    /* ---- 시간표 그리드 ---- */
+    function ttTable(title, days, periods){
+      let h='<div class="as-sub">'+title+'</div><div class="as-tt-scroll"><table class="as-grid"><thead><tr><th class="as-per">교시</th>';
+      days.forEach(d=>{ h+='<th>'+d+(days.length>1?'':'요일')+'</th>'; });
+      h+='</tr></thead><tbody>';
+      periods.forEach(pp=>{
+        h+='<tr><td class="as-per">'+pp.p+'교시'+(pp.s?'<small>'+pp.s+'~'+pp.e+'</small>':'')+'</td>';
+        days.forEach(d=>{
+          const sid=slotId(d,pp.p), c=data.classes[sid];
+          if(c){ const cnt=c.students.filter(s=>(cellv(s.hak)||cellv(s.name))).length;
+            h+='<td class="as-cell"><button class="as-slot filled" data-sid="'+escA(sid)+'">'+
+                 '<span class="nm">'+esc(c.name||'(이름없음)')+'</span>'+
+                 ((c.teacher||c.room)?'<span class="mt">'+esc([c.teacher,c.room].filter(Boolean).join(' · '))+'</span>':'')+
+                 '<span class="cnt">수강 '+cnt+'명</span></button></td>';
+          } else {
+            h+='<td class="as-cell"><button class="as-slot empty" data-sid="'+escA(sid)+'"><span class="add">＋</span></button></td>';
+          }
+        });
+        h+='</tr>';
+      });
+      h+='</tbody></table></div>';
+      return h;
+    }
+    function drawGrid(){
+      view={mode:'grid',slot:null};
+      const top=document.getElementById('as-top'); if(!top)return;
+      top.innerHTML=
+        '<div class="att-seg" id="as-seg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+        '<div class="as-bar"><div class="as-bar-l">'+
+          '<button class="btn" id="as-import-btn">📥 시간표 올리기(엑셀·CSV)</button>'+
+          '<input type="file" id="as-import" accept=".xlsx,.xls,.csv" hidden>'+
+        '</div><div class="as-bar-r"><span class="att-save ok" id="as-save">불러오는 중…</span></div></div>'+
+        '<p class="as-hint">빈 칸을 누르면 방과후 강좌를 만들고, 강좌 칸을 누르면 그 강좌의 <b>수강생 출석부</b>가 열립니다. '+
+        '1·2학년은 <b>월~금 8~11교시</b>, 3학년은 여기에 <b>토요일(1~6교시)</b>가 더해집니다. '+
+        '엑셀·구글시트(구글시트는 <b>파일 → 다운로드 → .xlsx/.csv</b>)에 <b>요일·교시·강좌명</b> 열(선택: 담당교사·강의실·학번·이름)을 넣어 올리면 현재 학년 시간표가 한 번에 채워집니다. 모든 변경은 자동 저장·공유됩니다.</p>';
+      markSeg();
+      [...document.querySelectorAll('#as-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
+      document.getElementById('as-import-btn').onclick=()=>document.getElementById('as-import').click();
+      document.getElementById('as-import').onchange=onImportGrid;
+      const body=document.getElementById('as-body'); if(!body)return;
+      let h=ttTable('평일 (월~금)', WD, WD_PERIODS);
+      if(grade==='3') h+=ttTable('토요일', ['토'], SAT_PERIODS);
+      body.innerHTML=h;
+      body.querySelectorAll('.as-slot').forEach(btn=>{ btn.onclick=()=>{ const sid=btn.dataset.sid; if(data.classes[sid])openClass(sid); else addClass(sid); }; });
+      paint(offline?undefined:'ok');
+    }
+
+    /* ---- 강좌 추가·수정 모달 ---- */
+    function openModal(opts){
+      const back=document.createElement('div'); back.className='as-modal-back';
+      const box=document.createElement('div'); box.className='as-modal';
+      const h=document.createElement('h3'); h.textContent=opts.title; box.appendChild(h);
+      if(opts.sub){ const s=document.createElement('p'); s.className='sub'; s.textContent=opts.sub; box.appendChild(s); }
+      const inputs={};
+      opts.fields.forEach(f=>{ const lb=document.createElement('label'); lb.textContent=f.label+(f.required?' *':''); box.appendChild(lb);
+        const inp=document.createElement('input'); inp.value=f.val||''; if(f.ph)inp.placeholder=f.ph; box.appendChild(inp); inputs[f.key]=inp; });
+      const btns=document.createElement('div'); btns.className='as-modal-btns';
+      if(opts.onDelete){ const del=document.createElement('button'); del.className='btn as-del-link'; del.textContent='강좌 삭제'; del.onclick=()=>{ opts.onDelete(); close(); }; btns.appendChild(del); }
+      const sp=document.createElement('span'); sp.className='spacer'; btns.appendChild(sp);
+      const cancel=document.createElement('button'); cancel.className='btn'; cancel.textContent='취소'; cancel.onclick=close; btns.appendChild(cancel);
+      const ok=document.createElement('button'); ok.className='btn btn-accent'; ok.textContent='저장'; ok.onclick=submit; btns.appendChild(ok);
+      box.appendChild(btns); back.appendChild(box); document.body.appendChild(back);
+      const first=opts.fields[0]&&inputs[opts.fields[0].key]; if(first)setTimeout(()=>{ first.focus(); first.select(); },30);
+      back.onclick=e=>{ if(e.target===back)close(); };
+      document.addEventListener('keydown',onKey);
+      function onKey(e){ if(e.key==='Escape'){ e.preventDefault(); close(); } else if(e.key==='Enter'&&e.target.tagName==='INPUT'){ e.preventDefault(); submit(); } }
+      function close(){ back.remove(); document.removeEventListener('keydown',onKey); }
+      function submit(){ const vals={}; for(const k in inputs)vals[k]=inputs[k].value.trim();
+        const req=opts.fields.find(f=>f.required&&!vals[f.key]); if(req){ alert(req.label+'을(를) 입력하세요.'); inputs[req.key].focus(); return; }
+        close(); opts.onSave(vals); }
+    }
+    function addClass(sid){ const pr=sid.split('|');
+      openModal({ title:'방과후 강좌 추가', sub:pr[0]+'요일 '+pr[1]+'교시',
+        fields:[{key:'name',label:'강좌명',ph:'예) 수학 심화',required:true},{key:'teacher',label:'담당교사',ph:'예) 홍길동'},{key:'room',label:'강의실',ph:'예) 3-1 교실'}],
+        onSave:v=>{ data.classes[sid]=normClass({name:v.name,teacher:v.teacher,room:v.room}); scheduleSave(); openClass(sid); } });
+    }
+    function editClass(sid){ const c=data.classes[sid]; if(!c)return; const pr=sid.split('|');
+      openModal({ title:'강좌 정보 수정', sub:pr[0]+'요일 '+pr[1]+'교시',
+        fields:[{key:'name',label:'강좌명',val:c.name,required:true},{key:'teacher',label:'담당교사',val:c.teacher},{key:'room',label:'강의실',val:c.room}],
+        onSave:v=>{ c.name=v.name; c.teacher=v.teacher; c.room=v.room; scheduleSave(); drawAtt(); },
+        onDelete:()=>{ if(!confirm('‘'+(c.name||'이 강좌')+'’ 강좌와 수강생·출석 기록을 모두 삭제할까요?'))return; delete data.classes[sid]; scheduleSave(); drawGrid(); } });
+    }
+
+    /* ---- 강좌별 출석부 ---- */
+    function openClass(sid){ view={mode:'att',slot:sid}; drawAtt(); }
+    function drawAtt(){
+      const sid=view.slot, c=data.classes[sid]; if(!c){ drawGrid(); return; }
+      const pr=sid.split('|');
+      const top=document.getElementById('as-top'); if(!top)return;
+      top.innerHTML=
+        '<div class="as-att-head">'+
+          '<button class="btn as-back" id="as-back">← 시간표로</button>'+
+          '<span class="as-att-title">'+esc(c.name||'(이름없음)')+'</span>'+
+          '<span class="as-att-meta">'+pr[0]+'요일 '+pr[1]+'교시'+((c.teacher||c.room)?' · '+esc([c.teacher,c.room].filter(Boolean).join(' · ')):'')+'</span>'+
+          '<button class="btn" id="as-edit">강좌 정보 수정</button>'+
+          '<span class="att-save ok" id="as-save"></span>'+
+        '</div>'+
+        '<div class="as-bar"><div class="as-bar-l">'+
+          '<button class="btn" id="as-add-stu">＋ 학생 추가</button>'+
+          '<button class="btn" id="as-roster-btn">📥 수강생 명단 가져오기</button>'+
+          '<input type="file" id="as-roster" accept=".xlsx,.xls,.csv" hidden>'+
+          '<span class="att-weeknav"><input type="date" id="as-date-in" title="수업 날짜"><button class="btn" id="as-add-date">＋ 날짜 추가</button></span>'+
+        '</div></div>'+
+        '<p class="as-hint">출석 칸을 누르면 '+STATUS.filter(s=>s.k).map(s=>'<b class="att-lg '+s.cls+'">'+s.lbl+'</b> '+s.name).join(' · ')+' 순으로 바뀝니다. ‘＋ 날짜 추가’로 수업 날짜를 추가하면 출석 칸이 생깁니다.</p>';
+      document.getElementById('as-back').onclick=drawGrid;
+      document.getElementById('as-edit').onclick=()=>editClass(sid);
+      document.getElementById('as-add-stu').onclick=addStudent;
+      document.getElementById('as-roster-btn').onclick=()=>document.getElementById('as-roster').click();
+      document.getElementById('as-roster').onchange=onImportRoster;
+      document.getElementById('as-add-date').onclick=addDate;
+      document.getElementById('as-date-in').value=ymdLocal(new Date());
+      drawAttTable();
+      paint(offline?undefined:'ok');
+    }
+    function drawAttTable(){
+      const c=data.classes[view.slot]; const body=document.getElementById('as-body'); if(!c||!body)return;
+      const dates=(c.dates||[]).slice().sort();
+      let h='<div class="att-scroll"><table class="att-tbl"><thead><tr>'+
+        '<th class="c-seq">순</th><th class="c-hak">학번</th><th class="c-name">이름</th>';
+      dates.forEach(ds=>{ const f=fmtDate(ds); h+='<th class="c-date"><button class="att-del-date" data-ds="'+ds+'" title="날짜 삭제">✕</button><span class="dd">'+f.md+'</span><span class="dw">('+f.dow+')</span></th>'; });
+      h+='<th class="c-act"></th></tr></thead><tbody>';
+      c.students.forEach((st,ri)=>{
+        h+='<tr><td class="c-seq">'+(ri+1)+'</td>'+
+          '<td class="c-hak"><input class="att-in" data-ri="'+ri+'" data-f="hak" value="'+escA(st.hak)+'" placeholder="학번"></td>'+
+          '<td class="c-name"><input class="att-in" data-ri="'+ri+'" data-f="name" value="'+escA(st.name)+'" placeholder="이름"></td>';
+        dates.forEach(ds=>{ const k=(c.att[ds]&&c.att[ds][st.id])||''; const s=STATUS[SMAP[k]||0]; h+='<td class="c-cell"><button class="att-cell '+s.cls+'" data-ds="'+ds+'" data-id="'+st.id+'" title="'+s.name+'">'+s.lbl+'</button></td>'; });
+        h+='<td class="c-act"><button class="att-del-stu" data-ri="'+ri+'" title="행 삭제">✕</button></td></tr>';
+      });
+      h+='</tbody></table></div>';
+      if(!c.students.length) h='<p class="att-empty">수강생이 없습니다. ‘＋ 학생 추가’ 또는 ‘📥 수강생 명단 가져오기’로 추가하세요.</p>'+h;
+      body.innerHTML=h;
+      body.querySelectorAll('.att-in').forEach(inp=>{ inp.oninput=()=>{ c.students[+inp.dataset.ri][inp.dataset.f]=inp.value; scheduleSave(); }; });
+      body.querySelectorAll('.att-cell').forEach(btn=>{ btn.onclick=()=>cycle(btn.dataset.ds,+btn.dataset.id,btn); });
+      body.querySelectorAll('.att-del-date').forEach(btn=>{ btn.onclick=()=>delDate(btn.dataset.ds); });
+      body.querySelectorAll('.att-del-stu').forEach(btn=>{ btn.onclick=()=>{ const ri=+btn.dataset.ri, st=c.students[ri]; if(!confirm((st.name||('순 '+(ri+1)))+' 학생을 삭제할까요?'))return; c.students.splice(ri,1); scheduleSave(); drawAttTable(); }; });
+    }
+    function cycle(ds,id,btn){
+      if(!loaded)return; const c=data.classes[view.slot]; if(!c)return;
+      if(!c.att[ds])c.att[ds]={};
+      const ni=((SMAP[c.att[ds][id]||'']||0)+1)%STATUS.length, s=STATUS[ni];
+      if(s.k)c.att[ds][id]=s.k; else delete c.att[ds][id];
+      btn.className='att-cell '+s.cls; btn.textContent=s.lbl; btn.title=s.name; scheduleSave();
+    }
+    function addStudent(){ if(!loaded)return; const c=data.classes[view.slot]; if(!c)return; c.students.push({id:nextSeq(c),hak:'',name:''}); scheduleSave(); drawAttTable(); }
+    function addDate(){ const c=data.classes[view.slot]; if(!c)return; const v=document.getElementById('as-date-in').value;
+      if(!v){ alert('추가할 수업 날짜를 선택하세요.'); return; }
+      if(c.dates.indexOf(v)>=0){ alert('이미 추가된 날짜입니다.'); return; }
+      c.dates.push(v); scheduleSave(); drawAttTable(); }
+    function delDate(ds){ const c=data.classes[view.slot]; if(!c)return;
+      if(!confirm(ds+' 날짜(출석 기록 포함)를 삭제할까요?'))return;
+      c.dates=c.dates.filter(x=>x!==ds); delete c.att[ds]; scheduleSave(); drawAttTable(); }
+
+    /* ---- 파일 읽기(공통) ---- */
+    function readSheet(buf){
+      if(!window.XLSX) throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
+      const b=new Uint8Array(buf);
+      const isZip=b.length>3&&b[0]===0x50&&b[1]===0x4B&&b[2]===0x03&&b[3]===0x04;   // .xlsx
+      const isOle=b.length>1&&b[0]===0xD0&&b[1]===0xCF;                              // .xls
+      let wb;
+      if(isZip||isOle){ wb=XLSX.read(buf,{type:'array'}); }
+      else{ let txt=new TextDecoder('utf-8').decode(b); if(txt.charCodeAt(0)===0xFEFF)txt=txt.slice(1); wb=XLSX.read(txt,{type:'string'}); }
+      const ws=wb.Sheets[wb.SheetNames[0]]; if(!ws) throw new Error('시트를 찾지 못했습니다.');
+      return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+    }
+    function normDay(v){ v=cellv(v); if(!v)return''; const ch=v.replace(/요일/g,'').trim().charAt(0);
+      if('월화수목금토일'.indexOf(ch)>=0)return ch;
+      const en={mon:'월',tue:'화',wed:'수',thu:'목',fri:'금',sat:'토',sun:'일'}; return en[v.toLowerCase().slice(0,3)]||''; }
+    function normPeriod(v){ v=cellv(v); const m=v.match(/\d+/); return m?+m[0]:0; }
+
+    /* ---- 시간표 엑셀 업로드 ---- */
+    function onImportGrid(e){ const f=e.target.files&&e.target.files[0]; if(!f)return;
+      const rd=new FileReader();
+      rd.onload=()=>{ try{ importGrid(rd.result); }catch(err){ alert('시간표를 읽지 못했습니다.\n'+((err&&err.message)||err)); } e.target.value=''; };
+      rd.onerror=()=>{ alert('파일을 읽지 못했습니다.'); e.target.value=''; };
+      rd.readAsArrayBuffer(f);
+    }
+    function importGrid(buf){
+      if(!loaded){ alert('시간표를 먼저 불러온 뒤에 올릴 수 있습니다.'); return; }
+      const rows=readSheet(buf);
+      const findCol=(r,re)=>r.findIndex(c=>re.test(c));
+      let hi=-1, col=null;
+      for(let i=0;i<Math.min(rows.length,20);i++){
+        const r=(rows[i]||[]).map(cellv);
+        const dC=findCol(r,/요일/), pC=findCol(r,/교\s*시|^시간$/), nC=findCol(r,/강좌|과목|방과후|프로그램|강의명|수업명/);
+        if(dC>=0&&pC>=0&&nC>=0){ hi=i; col={day:dC,per:pC,name:nC,teacher:findCol(r,/담당|강사|교사/),room:findCol(r,/강의실|교실|장소|강의장/),hak:findCol(r,/학\s*번|^번호$/),sname:findCol(r,/이\s*름|성\s*명/)}; break; }
+      }
+      if(hi<0) throw new Error('머리글(요일·교시·강좌명)을 찾지 못했습니다.\n엑셀 첫 행에 요일, 교시, 강좌명 열을 넣어 주세요.');
+      const allowed=gradeSlots(grade), before=new Set(Object.keys(data.classes));
+      let made=0,upd=0,stu=0,skip=0; const touched={};
+      for(let i=hi+1;i<rows.length;i++){
+        const r=(rows[i]||[]).map(cellv);
+        const day=normDay(r[col.day]), p=normPeriod(r[col.per]);
+        if(!day||!p){ if(r.join('').trim())skip++; continue; }
+        const sid=slotId(day,p);
+        if(!allowed[sid]){ skip++; continue; }
+        const nm=col.name>=0?cellv(r[col.name]):'';
+        let c=data.classes[sid];
+        if(!c){ c=normClass({name:nm||(day+' '+p+'교시'),teacher:'',room:''}); data.classes[sid]=c; made++; }
+        else { if(!touched[sid]&&before.has(sid))upd++; if(nm)c.name=nm; }
+        touched[sid]=1;
+        if(col.teacher>=0&&cellv(r[col.teacher]))c.teacher=cellv(r[col.teacher]);
+        if(col.room>=0&&cellv(r[col.room]))c.room=cellv(r[col.room]);
+        const hak=col.hak>=0?cellv(r[col.hak]):'', sn=col.sname>=0?cellv(r[col.sname]):'';
+        if(hak||sn){ if(!c.students.some(s=>cellv(s.hak)===hak&&cellv(s.name)===sn)){ c.students.push({id:nextSeq(c),hak,name:sn}); stu++; } }
+      }
+      scheduleSave(); drawGrid();
+      alert('시간표를 반영했습니다.\n· 새 강좌 '+made+'개, 기존 강좌 갱신 '+upd+'개\n· 수강생 '+stu+'명 추가'+
+        (skip?('\n· 처리 못한 행 '+skip+'개 (요일/교시 형식 또는 학년 범위를 확인하세요)'):'')+
+        (offline?'\n\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
+    }
+
+    /* ---- 수강생 명단 엑셀 업로드(현재 강좌) ---- */
+    function onImportRoster(e){ const f=e.target.files&&e.target.files[0]; if(!f)return;
+      const rd=new FileReader();
+      rd.onload=()=>{ try{ importRoster(rd.result); }catch(err){ alert('명단을 읽지 못했습니다.\n'+((err&&err.message)||err)); } e.target.value=''; };
+      rd.onerror=()=>{ alert('파일을 읽지 못했습니다.'); e.target.value=''; };
+      rd.readAsArrayBuffer(f);
+    }
+    function importRoster(buf){
+      const c=data.classes[view.slot]; if(!c){ return; }
+      const rows=readSheet(buf);
+      let hi=-1,hakC=-1,nameC=-1;
+      for(let i=0;i<Math.min(rows.length,20);i++){
+        const r=(rows[i]||[]).map(cellv);
+        const h=r.findIndex(x=>/학\s*번|^번호$/.test(x)), n=r.findIndex(x=>/이\s*름|성\s*명/.test(x));
+        if(h>=0&&n>=0){ hi=i; hakC=h; nameC=n; break; }
+      }
+      const imported=[];
+      if(hi>=0){ for(let i=hi+1;i<rows.length;i++){ const hak=cellv((rows[i]||[])[hakC]), nm=cellv((rows[i]||[])[nameC]); if(!hak&&!nm)continue; imported.push({hak,name:nm}); } }
+      else{
+        const maxC=rows.reduce((m,r)=>Math.max(m,(r||[]).length),0); let bH=-1,bHs=0,bN=-1,bNs=0;
+        for(let cc=0;cc<maxC;cc++){ let dig=0,kor=0,tot=0;
+          for(let i=0;i<rows.length;i++){ const v=cellv((rows[i]||[])[cc]); if(!v)continue; tot++; if(/^\d{3,7}$/.test(v))dig++; if(/^[가-힣]{2,5}$/.test(v))kor++; }
+          if(tot>=3){ if(dig/tot>bHs){bHs=dig/tot;bH=cc;} if(kor/tot>bNs){bNs=kor/tot;bN=cc;} } }
+        if(bH>=0&&bN>=0&&bHs>=0.5&&bNs>=0.5){ for(let i=0;i<rows.length;i++){ const hak=cellv((rows[i]||[])[bH]), nm=cellv((rows[i]||[])[bN]); if(!/^\d{3,7}$/.test(hak)&&!/^[가-힣]{2,5}$/.test(nm))continue; imported.push({hak,name:nm}); } }
+      }
+      if(!imported.length) throw new Error('학번·이름을 찾지 못했습니다.\n표에 ‘학번’, ‘이름(또는 성명)’ 머리글이 있는지 확인해 주세요.');
+      const hasData=c.students.some(s=>cellv(s.hak)||cellv(s.name));
+      let replace=true;
+      if(hasData) replace=confirm(imported.length+'명을 불러왔습니다.\n\n[확인] 기존 수강생을 교체\n[취소] 기존 수강생 뒤에 추가');
+      if(replace){ c.students=[]; c.att={}; c.seq=1; }
+      imported.forEach(st=>c.students.push({id:nextSeq(c),hak:st.hak,name:st.name}));
+      scheduleSave(); drawAttTable();
+      alert(imported.length+'명을 '+(replace?'불러왔습니다.':'명단에 추가했습니다.')+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용)':''));
     }
 
     return { render };
