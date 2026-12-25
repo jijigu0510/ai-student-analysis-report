@@ -703,7 +703,10 @@
     #ipg-status{font-size:.8rem;color:var(--text-secondary);}
     .umap-modal{max-height:86vh;overflow:auto;}
     .umap-modal.wide{width:min(96vw,640px);}
-    .ipg-head{margin:.85rem 0 .45rem;font-weight:700;font-size:.92rem;color:var(--text-primary);}
+    .ipg-head{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.85rem 0 .45rem;font-weight:700;font-size:.92rem;color:var(--text-primary);}
+    .ipg-year{font:inherit;font-size:.82rem;font-weight:600;padding:.12rem .4rem;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);}
+    .ipg-y1{font-size:.82rem;font-weight:600;color:var(--text-secondary);}
+    .ipg-src{font-size:.74rem;color:var(--text-muted);margin:.45rem 0 0;line-height:1.4;}
     .ipg-cnt{font-weight:600;color:var(--accent-primary);font-size:.8rem;margin-left:.25rem;}
     .ipg-empty{font-size:.85rem;line-height:1.5;}
     .ipg-wrap{overflow:auto;border:1px solid var(--panel-border);border-radius:8px;max-height:46vh;}
@@ -3077,18 +3080,29 @@
     const UNIV=UDATA.map(a=>{ const [x,y]=proj(a[3],a[2]); return {n:a[0],s:a[1],la:a[2],lo:a[3],k:a[4],est:a[5],h:a[6]||'',addr:a[7]||'',x,y}; });
     const byProv={}; UNIV.forEach(u=>{ (byProv[u.s]=byProv[u.s]||[]).push(u); });
     UNIV.forEach(u=>{ u.key=ipgKey(u.n); });
-    const UKEYS=new Set(UNIV.map(u=>u.key));
-    const API='/api/calendar', IPGK='univ_ipgyeol';
+    const API='/api/calendar', IPGK='univ_ipgyeol', BUNDLE='/ipgyeol_2026.json';
     const ADIGA='https://www.adiga.kr/uct/acd/ade/criteriaAndResultView.do?menuId=PCUCTACD2000';
-    let IPG={}, IPGmeta={rows:0,unis:0,updated:''};
+    // 입결 통합 스키마: {y학년도, t전형, m모집단위, rc모집인원, cr경쟁률, chr충원율, fa최종평균, f50최종50%, f70최종70%, note}
+    let IPG={}, IPGsrc='', IPGmeta={rows:0,unis:0};
+    function ipgKey(name){ return String(name==null?'':name).replace(/\s+/g,'').replace(/\([^)]*\)\s*$/,'').replace(/[·.]/g,'').replace(/^(국립|공립|사립)/,'').trim(); }
+    function ipgRecount(){ let n=0; for(const k in IPG)n+=IPG[k].length; IPGmeta={rows:n, unis:Object.keys(IPG).length}; }
     function api(params, body){
       const qs=new URLSearchParams(params||{}).toString();
       const init=body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{method:'GET'};
       return fetch(API+(qs?('?'+qs):''),init).then(async r=>{ const t=await r.text(); let j; try{j=JSON.parse(t);}catch(_){throw new Error('서버 응답 해석 실패');} if(!r.ok||(j&&j.ok===false))throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
-    function ipgKey(name){ return String(name==null?'':name).replace(/\s+/g,'').replace(/\([^)]*\)\s*$/,'').replace(/[·.]/g,'').replace(/^(국립|공립|사립)/,'').trim(); }
-    function buildIPG(data){ IPG={}; const rows=(data&&data.rows)||[]; rows.forEach(r=>{ const k=ipgKey(r.u); if(!k)return; (IPG[k]=IPG[k]||[]).push(r); }); IPGmeta={rows:rows.length, unis:Object.keys(IPG).length, updated:(data&&data.updated)||''}; }
-    function loadIPG(){ return api({action:'kv_get',key:IPGK}).then(r=>{ let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ } buildIPG(v); }).catch(()=>{ buildIPG(null); }); }
+    function loadBundle(){   // 기본 제공 입결(정적 번들)
+      return fetch(BUNDLE,{cache:'default'}).then(r=>r.ok?r.json():null).then(j=>{
+        if(!j||!j.data)return; const cols=j.cols||[]; IPGsrc=j.src||'';
+        for(const k in j.data){ const arr=j.data[k].map(row=>{ const o={}; cols.forEach((c,i)=>o[c]=row[i]||''); return o; }); IPG[k]=(IPG[k]||[]).concat(arr); }
+      }).catch(()=>{});
+    }
+    function loadKv(){   // 교사 업로드분(있으면 합침)
+      return api({action:'kv_get',key:IPGK}).then(r=>{ let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ }
+        ((v&&v.rows)||[]).forEach(x=>{ const k=ipgKey(x.u); if(!k)return; (IPG[k]=IPG[k]||[]).push({y:x.y||'',m:x.m||'',t:x.t||'',rc:x.rc||'',cr:x.cr||x.r||'',chr:x.chr||'',fa:x.fa||'',f50:x.f50||x.c50||'',f70:x.f70||x.c70||'',note:x.note||''}); });
+      }).catch(()=>{});
+    }
+    function loadIPG(){ IPG={}; return Promise.all([loadBundle(), loadKv()]).then(ipgRecount); }
     function parseWB(buf){
       const b=new Uint8Array(buf); const isZip=b[0]===0x50&&b[1]===0x4B, isOle=b[0]===0xD0&&b[1]===0xCF; let wb;
       if(isZip||isOle){ wb=XLSX.read(buf,{type:'array'}); }
@@ -3099,7 +3113,9 @@
     function colMap(head){
       const H=(head||[]).map(h=>String(h||'').replace(/\s/g,''));
       const find=(...keys)=>{ for(let i=0;i<H.length;i++){ if(keys.some(k=>H[i].includes(k)))return i; } return -1; };
-      return { u:find('대학명','학교명','대학','학교'), y:find('학년도','연도','년도'), t:find('전형'), m:find('모집','학과','전공','단위'), c70:find('70'), c50:find('50'), r:find('경쟁'), note:find('비고','참고','메모') };
+      return { u:find('대학명','학교명','대학','학교'), y:find('학년도','연도','년도'), t:find('전형'),
+        m:find('모집단위','학과','전공'), rc:find('모집인원','선발인원','정원'), cr:find('경쟁'), chr:find('충원'),
+        fa:find('최종평균','등록평균','평균'), f50:find('50'), f70:find('70'), note:find('비고','참고','메모') };
     }
     function importIpg(file){
       const rd=new FileReader();
@@ -3107,36 +3123,32 @@
         try{
           const aoa=parseWB(rd.result).filter(row=>row.some(c=>String(c).trim()!==''));
           if(!aoa.length){ setIpgStatus('빈 파일입니다.'); return; }
-          const cm=colMap(aoa[0]); if(cm.u<0){ setIpgStatus('⚠ 「대학명」 열을 찾지 못했습니다. ‘양식 받기’로 받은 서식을 확인하세요.'); return; }
+          const cm=colMap(aoa[0]); if(cm.u<0){ setIpgStatus('⚠ 「대학명」 열을 찾지 못했습니다. ‘양식 받기’ 서식을 확인하세요.'); return; }
           const get=(row,i)=>i>=0?String(row[i]==null?'':row[i]).trim():'';
           const rows=[]; for(let i=1;i<aoa.length;i++){ const row=aoa[i]; const u=get(row,cm.u); if(!u)continue;
-            rows.push({u, y:get(row,cm.y), t:get(row,cm.t), m:get(row,cm.m), c70:get(row,cm.c70), c50:get(row,cm.c50), r:get(row,cm.r), note:get(row,cm.note)}); }
+            rows.push({u, y:get(row,cm.y), t:get(row,cm.t), m:get(row,cm.m), rc:get(row,cm.rc), cr:get(row,cm.cr), chr:get(row,cm.chr), fa:get(row,cm.fa), f50:get(row,cm.f50), f70:get(row,cm.f70), note:get(row,cm.note)}); }
           if(!rows.length){ setIpgStatus('데이터 행이 없습니다.'); return; }
-          const unmatched=[...new Set(rows.filter(r=>!UKEYS.has(ipgKey(r.u))).map(r=>r.u))];
           setIpgStatus('저장 중…');
-          const payload={v:1, updated:new Date().toISOString().slice(0,10), rows};
+          const payload={v:2, updated:new Date().toISOString().slice(0,10), rows};
           await api({},{action:'kv_set',key:IPGK,value:JSON.stringify(payload)});
-          buildIPG(payload);
-          let msg='✓ 입결 '+rows.length+'건·'+IPGmeta.unis+'개교 저장됨';
-          if(unmatched.length)msg+=' · 미매칭 '+unmatched.length+'곳('+unmatched.slice(0,5).join(', ')+(unmatched.length>5?' 외':'')+')';
-          setIpgStatus(msg);
+          await loadIPG();
+          setIpgStatus('✓ 업로드 입결 '+rows.length+'건 저장 — 기본 제공분과 합쳐 '+IPGmeta.unis+'개교·'+IPGmeta.rows.toLocaleString()+'건');
         }catch(e){ setIpgStatus('⚠ 업로드 실패: '+(e&&e.message||e)); }
       };
       rd.readAsArrayBuffer(file);
     }
     function downloadIpgTemplate(){
-      const rows=[['대학명','학년도','전형유형','모집단위','70%컷','50%컷','경쟁률','비고'],
-        ['서울대학교','2026','정시(수능)','경영대학','1.2','1.1','3.5','예시 — 실제 값으로 교체'],
-        ['전북대학교','2026','학생부종합','간호학과','2.3','2.1','8.2','']];
+      const rows=[['대학명','학년도','전형','모집단위','모집인원','경쟁률','충원율','최종평균','최종50%','최종70%','비고'],
+        ['서울대학교','2026','지역균형전형','경영대학','509','4.8','','1.3','1.2','1.4','예시 — 실제 값으로 교체']];
       const csv='\uFEFF'+rows.map(r=>r.map(c=>/[",\n]/.test(c)?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\r\n');
       const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const url=URL.createObjectURL(blob);
       const a=document.createElement('a'); a.href=url; a.download='입결_업로드_양식.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     function setIpgStatus(t){ const el=document.getElementById('ipg-status'); if(el)el.textContent=t; }
-    function ipgSummary(){ return IPGmeta.rows? ('입결 '+IPGmeta.unis+'개교·'+IPGmeta.rows+'건 등록됨'+(IPGmeta.updated?' ('+IPGmeta.updated+')':'')) : '입결 미등록 — 엑셀을 올리면 대학 모달에 표로 표시됩니다.'; }
+    function ipgSummary(){ return IPGmeta.rows? ('입결 '+IPGmeta.unis+'개교·'+IPGmeta.rows.toLocaleString()+'건 — 대학을 눌러 확인') : '입결 데이터를 불러오지 못했습니다(새로고침해 보세요).'; }
     function ipgTable(rows){
-      const cols=[['y','학년도'],['t','전형'],['m','모집단위'],['c70','70%컷'],['c50','50%컷'],['r','경쟁률'],['note','비고']];
-      const force={t:1,m:1,c70:1};
+      const cols=[['y','학년도'],['t','전형'],['m','모집단위'],['rc','모집'],['cr','경쟁률'],['chr','충원율'],['fa','최종평균'],['f50','최종50%'],['f70','최종70%'],['note','비고']];
+      const force={t:1,m:1};
       const use=cols.filter(c=>force[c[0]]||rows.some(r=>String(r[c[0]]||'').trim()!==''));
       let h='<div class="ipg-wrap"><table class="ipg-tbl"><thead><tr>'+use.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>';
       rows.forEach(r=>{ h+='<tr>'+use.map(c=>'<td>'+esc(r[c[0]]||'')+'</td>').join('')+'</tr>'; });
@@ -3219,9 +3231,18 @@
     function openModal(u){
       const back=document.createElement('div'); back.className='umap-modal-back';
       const ipRows=IPG[u.key]||[];
-      const ipgSection=ipRows.length
-        ? '<div class="ipg-head">전년도 입시결과 <span class="ipg-cnt">'+ipRows.length+'건</span></div>'+ipgTable(ipRows)
-        : '<p class="umap-desc ipg-empty">· 등록된 입결이 없습니다. 아래 ‘대학어디가’에서 확인하거나, 지도 화면의 ‘📥 입결 엑셀 올리기’로 올리면 여기에 표로 표시됩니다.</p>';
+      const ipYears=ipRows.length?[...new Set(ipRows.map(r=>r.y).filter(Boolean))].sort((a,b)=>b.localeCompare(a)):[];
+      let ipgSection;
+      if(ipRows.length){
+        const ysel = ipYears.length>1
+          ? '<select id="ipg-year" class="ipg-year">'+ipYears.map((y,i)=>'<option value="'+esc(y)+'"'+(i===0?' selected':'')+'>'+esc(y)+'학년도</option>').join('')+'</select>'
+          : (ipYears[0]?'<span class="ipg-y1">'+esc(ipYears[0])+'학년도</span>':'');
+        ipgSection='<div class="ipg-head">입시결과(수시) '+ysel+' <span class="ipg-cnt" id="ipg-cnt"></span></div>'+
+          '<div id="ipg-tblbox"></div>'+
+          (IPGsrc?'<p class="ipg-src">※ '+esc(IPGsrc)+'</p>':'');
+      } else {
+        ipgSection='<p class="umap-desc ipg-empty">· 이 대학은 입결 데이터가 없습니다(기본 제공 목록 미포함). 아래 ‘대학어디가’에서 확인하거나, 지도 화면의 ‘📥 입결 엑셀 올리기’로 추가할 수 있습니다.</p>';
+      }
       back.innerHTML='<div class="umap-modal'+(ipRows.length?' wide':'')+'"><button class="umap-close" title="닫기">✕</button>'+
         '<h3>'+esc(u.n)+'</h3>'+
         '<div class="umap-tags">'+
@@ -3234,6 +3255,11 @@
         (u.h?'<p class="umap-link"><a href="'+escA(u.h)+'" target="_blank" rel="noopener noreferrer">홈페이지 바로가기 ›</a></p>':'')+
         '</div>';
       document.body.appendChild(back);
+      if(ipRows.length){
+        const box=back.querySelector('#ipg-tblbox'), cntEl=back.querySelector('#ipg-cnt'), ys=back.querySelector('#ipg-year');
+        const paint=()=>{ const y=ys?ys.value:(ipYears[0]||''); const rr=ipRows.filter(r=>!y||r.y===y); box.innerHTML=ipgTable(rr); if(cntEl)cntEl.textContent=rr.length.toLocaleString()+'건'; };
+        paint(); if(ys)ys.onchange=paint;
+      }
       function close(){ back.remove(); document.removeEventListener('keydown',onK); }
       function onK(e){ if(e.key==='Escape')close(); }
       back.querySelector('.umap-close').onclick=close;
