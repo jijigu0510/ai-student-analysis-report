@@ -3188,6 +3188,26 @@
       return h+'</tbody></table></div>';
     }
 
+    // 검색 별명(약칭·영문·통칭) → 정식 명칭이 달라 검색이 안 잡히는 대학 보강
+    const UALIAS={
+      '한국과학기술원':'카이스트 kaist 과기원 대전과기원',
+      '광주과학기술원':'지스트 gist 과기원 광주과기원',
+      '대구경북과학기술원':'디지스트 dgist 과기원 대경과기원',
+      '울산과학기술원':'유니스트 unist 과기원 울산과기원',
+      '한국에너지공과대학교':'한전공대 켄텍 kentech 에너지공대',
+      '한국농수산대학교':'한농대 농수산대 농수산대학',
+      '한국예술종합학교':'한예종 예종 예술종합대 예술종합학교',
+      '한국전통문화대학교':'전통문화대',
+      '포항공과대학교':'포스텍 postech 포공',
+      '한국방송통신대학교':'방통대 방송대 knou',
+      '서울과학기술대학교':'서울과기대 과기대',
+      '한국외국어대학교':'한국외대 외대 hufs',
+      '한국체육대학교':'한체대',
+      '서울대학교':'서울대 snu',
+      '성균관대학교':'성대 skku',
+      '한국교원대학교':'교원대'
+    };
+
     function render(group,item){
       content.classList.remove('frame-mode');
       content.innerHTML=
@@ -3226,7 +3246,7 @@
       function runSearch(){
         const v=sq.value.replace(/\s+/g,'').toLowerCase();
         if(!v){ sres.innerHTML=''; sres.classList.remove('open'); return; }
-        const hits=[]; for(let i=0;i<UNIV.length && hits.length<16;i++){ if(UNIV[i].n.replace(/\s+/g,'').toLowerCase().indexOf(v)>=0) hits.push(i); }
+        const hits=[]; for(let i=0;i<UNIV.length && hits.length<16;i++){ const u=UNIV[i]; const blob=(u.n+' '+(UALIAS[u.n]||'')).replace(/\s+/g,'').toLowerCase(); if(blob.indexOf(v)>=0) hits.push(i); }
         if(!hits.length){ sres.innerHTML='<div class="umap-sempty">검색 결과가 없습니다.</div>'; sres.classList.add('open'); return; }
         sres.innerHTML=hits.map(i=>{ const u=UNIV[i]; return '<button class="umap-srow '+(u.k?'col':'uni')+'" data-i="'+i+'">'+esc(u.n)+'<span class="umap-sreg">'+esc(SHORT[u.s]||'')+(u.k?' · 전문대':'')+'</span></button>'; }).join('');
         sres.classList.add('open');
