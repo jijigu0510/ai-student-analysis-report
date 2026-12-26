@@ -4208,6 +4208,27 @@ html.dark .mx{
       return s;
     }
 
+    /* ---------- 명렬표에서 학생 불러오기 ---------- */
+    async function fromRoster(){
+      if(!cryptoKey){ alert('먼저 잠금을 해제하세요.'); return; }
+      rosterPick({ grade:'3', preselectAll:false, existing:(model.students||[]).map(s=>s.hakbun),
+        title:'명렬표에서 학생 불러오기 — 기초 조사서(3학년)',
+        onConfirm:async picked=>{
+          let n=0;
+          try{
+            await mutate(students=>{
+              const have=new Set(students.map(s=>String(s.hakbun||'').trim()).filter(Boolean));
+              picked.forEach(s=>{ const h=String(s.hak||'').trim(); if(h&&have.has(h))return;
+                students.push(Object.assign(newDraft(), {hakbun:s.hak, name:s.name, ban:s.ban, beonho:s.no, sex:s.sex, updated:todayStr()}));
+                if(h)have.add(h); n++; });
+            });
+          }catch(e){ alert('저장하지 못했습니다.\n'+((e&&e.message)||e)); return; }
+          renderApp();
+          alert(n? (n+'명을 명단에 추가했습니다. 각 학생을 눌러 상세 내용을 채워 주세요.'+(offline?'\n(오프라인 — 이 기기에 임시 저장됨)':''))
+                 : '추가할 새 학생이 없습니다. (이미 모두 포함되어 있습니다)');
+        }});
+    }
+
     /* ---------- 화면: 잠금 해제 상태 ---------- */
     function renderApp(){
       content.classList.remove('frame-mode');
@@ -4219,6 +4240,7 @@ html.dark .mx{
         ${offline?`<div class="gc-offline">⚠ 오프라인 상태입니다. 변경사항이 이 기기에만 임시 저장됩니다. 서버에 연결되면 다시 저장하세요.</div>`:''}
         <div class="gc-bar">
           <button class="gc-btn primary" id="gc-add">＋ 학생 추가</button>
+          <button class="gc-btn" id="gc-from-roster">👥 명렬표에서 불러오기</button>
           <input class="gc-search" id="gc-q" placeholder="이름·학번·반 검색">
           <span class="gc-count">${list.length}명</span>
           <button class="gc-btn ghost" id="gc-lock">🔒 잠그기</button>
@@ -4228,6 +4250,7 @@ html.dark .mx{
           <div class="gc-editor" id="gc-editor"></div>
         </div>`;
       document.getElementById('gc-add').onclick=()=>{ editing=newDraft(); sel=editing.id; renderList(); renderEditor(); };
+      document.getElementById('gc-from-roster').onclick=fromRoster;
       document.getElementById('gc-lock').onclick=lock;
       const q=document.getElementById('gc-q'); q.oninput=()=> renderList(q.value.trim());
       renderList(); renderEditor();
