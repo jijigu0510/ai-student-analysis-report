@@ -2711,6 +2711,7 @@ html.dark .mx{
                 '<button class="btn att-wk-today" id="att-wk-today">오늘</button>'+
               '</span>'+
               '<button class="btn" id="att-add-stu">＋ 학생 추가</button>'+
+              '<button class="btn" id="att-from-roster">👥 명렬표에서 불러오기</button>'+
               '<button class="btn" id="att-import-btn">📥 명단 가져오기(엑셀·CSV)</button>'+
               '<input type="file" id="att-import" accept=".xlsx,.xls,.csv" hidden>'+
             '</div>'+
@@ -2730,6 +2731,7 @@ html.dark .mx{
         ' 순으로 바뀝니다. <b>한 주(월~금)</b>씩 보여주며 ◀ ▶ 또는 날짜 선택으로 주를 이동합니다. 날짜 아래 <b>감독교사</b>는 야자 감독 배정에서 자동으로 채워지고(직접 수정 가능), 그 아래 <b>서명칸</b>에 날짜별로 서명합니다. 학번·이름은 칸에 바로 입력하거나 <b>엑셀·CSV</b>로 가져올 수 있고, 모든 변경은 자동 저장되어 함께 공유됩니다.';
       [...document.querySelectorAll('#att-seg button')].forEach(b=>{ b.onclick=()=>switchGrade(b.dataset.g); });
       document.getElementById('att-add-stu').onclick=addStudent;
+      document.getElementById('att-from-roster').onclick=fromRoster;
       document.getElementById('att-print').onclick=doPrint;
       document.getElementById('att-wk-prev').onclick=()=>shiftWeek(-1);
       document.getElementById('att-wk-next').onclick=()=>shiftWeek(1);
@@ -2818,6 +2820,18 @@ html.dark .mx{
       scheduleSave();
     }
     function addStudent(){ if(!loaded)return; data.students.push({id:nextSeq(),hak:'',name:''}); scheduleSave(); draw(); }
+    function fromRoster(){
+      if(!loaded){ alert('출석부를 먼저 불러온 뒤에 가져올 수 있습니다.'); return; }
+      rosterPick({ grade:grade, preselectAll:true, existing:data.students.map(s=>s.hak),
+        title:'명렬표에서 불러오기 — '+grade+'학년 야자 출석부',
+        onConfirm:picked=>{
+          data.students=data.students.filter(s=>String(s.hak||'').trim()||String(s.name||'').trim());  // 빈 행 정리
+          const have=new Set(data.students.map(s=>String(s.hak||'').trim()).filter(Boolean));
+          let n=0; picked.forEach(s=>{ const h=String(s.hak||'').trim(); if(h&&have.has(h))return; data.students.push({id:nextSeq(),hak:s.hak,name:s.name}); if(h)have.add(h); n++; });
+          scheduleSave(); draw();
+          alert(n+'명을 명단에 추가했습니다.'+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
+        }});
+    }
 
     // ----- 인쇄 (날짜 범위 · 학년별 한 장 · 출석+감독+서명) -----
     function ymdLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -3255,6 +3269,74 @@ html.dark .mx{
   })();
 
   /* ========================================================================
+     공용 피커 — 명렬표(Roster)에서 학생을 골라 다른 기능으로 넣기
+     opts: {grade, preselectAll, existing:[학번…], title, onConfirm(picked[])}
+     ======================================================================== */
+  function rosterPick(opts){
+    const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    const grade=String(opts.grade||'3');
+    const ex=new Set((opts.existing||[]).map(h=>String(h||'').trim()).filter(Boolean));
+    const hk=s=>String(s.hak||'').trim();
+    const keyOf=s=> hk(s) || ('·'+(s.ban||'')+'-'+(s.no||'')+'-'+(s.name||''));
+    let students=[], sel=new Set(), q='';
+    if(!document.getElementById('rp-style')){
+      const st=document.createElement('style'); st.id='rp-style'; st.textContent=`
+      .rp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:1rem}
+      .rp-modal{background:var(--panel-bg);color:var(--text-primary);border:1px solid var(--panel-border);border-radius:14px;width:min(94vw,520px);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+      .rp-head{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.1rem;border-bottom:1px solid var(--panel-border);font-family:var(--font-serif);font-size:1.02rem}
+      .rp-x{border:none;background:transparent;color:var(--text-muted);font-size:1.1rem;cursor:pointer;line-height:1}
+      .rp-sub{padding:.6rem 1.1rem 0;color:var(--text-secondary);font-size:.83rem}
+      .rp-bar{display:flex;gap:.6rem;align-items:center;padding:.7rem 1.1rem}
+      .rp-q{flex:1;padding:.45rem .7rem;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-color);color:var(--text-primary)}
+      .rp-all{display:flex;align-items:center;gap:.3rem;white-space:nowrap;color:var(--text-secondary);font-size:.85rem;cursor:pointer}
+      .rp-cnt{color:var(--text-secondary);font-size:.8rem;white-space:nowrap}
+      .rp-list{overflow:auto;padding:0 .6rem;flex:1;min-height:140px}
+      .rp-row{display:flex;align-items:center;gap:.6rem;padding:.42rem .5rem;border-radius:8px;cursor:pointer;margin:0}
+      .rp-row:hover{background:var(--card-hover)}
+      .rp-row.ex{opacity:.5;cursor:default}
+      .rp-row .nm{font-weight:600}
+      .rp-row .meta{color:var(--text-secondary);font-size:.82rem}
+      .rp-empty{padding:1.6rem;text-align:center;color:var(--text-secondary);line-height:1.6}
+      .rp-foot{display:flex;justify-content:flex-end;gap:.5rem;padding:.8rem 1.1rem;border-top:1px solid var(--panel-border)}
+      `; document.head.appendChild(st);
+    }
+    const ov=document.createElement('div'); ov.className='rp-overlay';
+    ov.innerHTML='<div class="rp-modal"><div class="rp-head"><span>'+esc(opts.title||'명렬표에서 불러오기')+'</span><button class="rp-x" title="닫기">✕</button></div>'+
+      '<div class="rp-sub">'+grade+'학년 공용 명렬표에서 골라 추가합니다. (이미 포함된 학생은 흐리게 표시)</div>'+
+      '<div class="rp-bar"><input class="rp-q" placeholder="이름·학번·반 검색"><label class="rp-all"><input type="checkbox" class="rp-allck"> 전체</label><span class="rp-cnt"></span></div>'+
+      '<div class="rp-list">불러오는 중…</div>'+
+      '<div class="rp-foot"><button class="btn rp-cancel">취소</button><button class="btn primary rp-ok">추가</button></div></div>';
+    document.body.appendChild(ov);
+    const $=s=>ov.querySelector(s);
+    function close(){ ov.remove(); document.removeEventListener('keydown',onKey); }
+    function onKey(e){ if(e.key==='Escape')close(); }
+    document.addEventListener('keydown',onKey);
+    ov.addEventListener('click',e=>{ if(e.target===ov)close(); });
+    $('.rp-x').onclick=close; $('.rp-cancel').onclick=close;
+    function filtered(){ const t=q.trim().toLowerCase(); let l=students.slice();
+      if(t) l=l.filter(s=>[s.name,s.hak,s.ban].some(v=>String(v||'').toLowerCase().includes(t)));
+      const nb=s=>+String(s.ban).replace(/\D/g,'')||0, nn=s=>+String(s.no).replace(/\D/g,'')||0;
+      return l.sort((a,b)=>nb(a)-nb(b)||nn(a)-nn(b)); }
+    function drawCnt(){ $('.rp-cnt').textContent='선택 '+sel.size+'명'; }
+    function updAll(){ const avail=filtered().filter(s=>!ex.has(hk(s))); const all=avail.length&&avail.every(s=>sel.has(keyOf(s))); const a=$('.rp-allck'); if(a)a.checked=all; }
+    function draw(){
+      const box=$('.rp-list');
+      if(!students.length){ box.innerHTML='<div class="rp-empty">'+grade+'학년 명렬표가 비어 있습니다.<br>먼저 [교무학사 → 명렬표]에서 '+grade+'학년 명단을 만들어 주세요.</div>'; return; }
+      const list=filtered();
+      if(!list.length){ box.innerHTML='<div class="rp-empty">검색 결과가 없습니다.</div>'; return; }
+      box.innerHTML=list.map(s=>{ const k=keyOf(s), already=ex.has(hk(s));
+        return '<label class="rp-row'+(already?' ex':'')+'"><input type="checkbox" data-k="'+esc(k)+'"'+(sel.has(k)?' checked':'')+(already?' disabled':'')+'>'+
+          '<span class="nm">'+esc(s.name||'(이름없음)')+'</span>'+
+          '<span class="meta">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.hak?('· '+s.hak):''))+(already?' · 이미 포함':'')+'</span></label>'; }).join('');
+      box.querySelectorAll('input[data-k]').forEach(ck=>{ ck.onchange=()=>{ const k=ck.getAttribute('data-k'); if(ck.checked)sel.add(k); else sel.delete(k); drawCnt(); updAll(); }; });
+    }
+    $('.rp-q').oninput=e=>{ q=e.target.value; draw(); updAll(); };
+    $('.rp-allck').onchange=e=>{ const on=e.target.checked; filtered().forEach(s=>{ if(ex.has(hk(s)))return; const k=keyOf(s); if(on)sel.add(k); else sel.delete(k); }); drawCnt(); draw(); };
+    $('.rp-ok').onclick=()=>{ const picked=students.filter(s=>sel.has(keyOf(s)) && !ex.has(hk(s))); close(); if(picked.length)opts.onConfirm(picked); };
+    Roster.getStudents(grade).then(list=>{ students=list||[]; if(opts.preselectAll) students.forEach(s=>{ if(!ex.has(hk(s))) sel.add(keyOf(s)); }); drawCnt(); draw(); updAll(); }).catch(()=>{ students=[]; draw(); });
+  }
+
+  /* ========================================================================
      방과후 · 방과후 시간표 확인하기 (afterschool > as-timetable)
      — 학년별 시간표 그리드 + 강좌별 수강생 출석부. 서버(kv) 공유.
      ======================================================================== */
@@ -3479,6 +3561,7 @@ html.dark .mx{
         '</div>'+
         '<div class="as-bar"><div class="as-bar-l">'+
           '<button class="btn" id="as-add-stu">＋ 학생 추가</button>'+
+          '<button class="btn" id="as-from-roster">👥 명렬표에서 추가</button>'+
           '<button class="btn" id="as-roster-btn">📥 수강생 명단 가져오기</button>'+
           '<input type="file" id="as-roster" accept=".xlsx,.xls,.csv" hidden>'+
           '<span class="att-weeknav"><input type="date" id="as-date-in" title="수업 날짜"><button class="btn" id="as-add-date">＋ 날짜 추가</button></span>'+
@@ -3489,6 +3572,7 @@ html.dark .mx{
       document.getElementById('as-add-stu').onclick=addStudent;
       document.getElementById('as-roster-btn').onclick=()=>document.getElementById('as-roster').click();
       document.getElementById('as-roster').onchange=onImportRoster;
+      document.getElementById('as-from-roster').onclick=fromRoster;
       document.getElementById('as-add-date').onclick=addDate;
       document.getElementById('as-date-in').value=ymdLocal(new Date());
       drawAttTable();
@@ -3524,6 +3608,18 @@ html.dark .mx{
       btn.className='att-cell '+s.cls; btn.textContent=s.lbl; btn.title=s.name; scheduleSave();
     }
     function addStudent(){ if(!loaded)return; const c=data.classes[view.slot]; if(!c)return; c.students.push({id:nextSeq(c),hak:'',name:''}); scheduleSave(); drawAttTable(); }
+    function fromRoster(){
+      if(!loaded)return; const c=data.classes[view.slot]; if(!c)return;
+      rosterPick({ grade:grade, preselectAll:false, existing:c.students.map(s=>s.hak),
+        title:'명렬표에서 수강생 추가 — '+(c.name||'강좌'),
+        onConfirm:picked=>{
+          c.students=c.students.filter(s=>String(s.hak||'').trim()||String(s.name||'').trim());  // 빈 행 정리
+          const have=new Set(c.students.map(s=>String(s.hak||'').trim()).filter(Boolean));
+          let n=0; picked.forEach(s=>{ const h=String(s.hak||'').trim(); if(h&&have.has(h))return; c.students.push({id:nextSeq(c),hak:s.hak,name:s.name}); if(h)have.add(h); n++; });
+          scheduleSave(); drawAttTable();
+          alert(n+'명을 수강생에 추가했습니다.'+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
+        }});
+    }
     function addDate(){ const c=data.classes[view.slot]; if(!c)return; const v=document.getElementById('as-date-in').value;
       if(!v){ alert('추가할 수업 날짜를 선택하세요.'); return; }
       if(c.dates.indexOf(v)>=0){ alert('이미 추가된 날짜입니다.'); return; }
