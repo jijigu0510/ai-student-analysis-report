@@ -4046,22 +4046,30 @@
 
   /* ========================================================
      3학년부 · 모의고사 분석하기
-     — 별도 배포된 Apps Script 웹앱(EBSi 정답 141회차 내장, 채점·분석·
-       성장추이)을 iframe으로 내장한다. 웹앱 doGet 이 XFrameOptionsMode.ALLOWALL
-       이라 외부 오리진에서 프레임 삽입이 허용되며, 내부 google.script.run
-       백엔드 통신도 그대로 동작한다(허브·프록시 수정 불필요).
+     — 별도 배포된 Apps Script 웹앱(EBSi 정답 내장, 채점·분석·성장추이)을
+       연다. iframe 내장은 불가: 웹앱 doGet 에 ALLOWALL 을 줘도 실제 화면은
+       Google 이 googleusercontent.com 내부 iframe 으로 한 번 더 감싸고,
+       그 내부 콘텐츠가 외부 오리진 프레이밍을 차단("이 콘텐츠는 차단되어
+       있습니다")한다. 따라서 새 탭으로 연다(직접 접속=최상위라 정상 동작).
      ======================================================== */
   const MockExam = (function(){
     const SRC='https://script.google.com/macros/s/AKfycbxvw_g26SqbWMmHoilpfYW07T2dZv80Dd9V7SogVXP1ns9SEYkQ4pOZyQ21p9z_X7vs7Q/exec';
     function render(group,item){
-      content.classList.add('frame-mode');
-      content.innerHTML='';
-      const fr=document.createElement('iframe');
-      fr.className='adm-frame';
-      fr.title='모의고사 성적 분석하기';
-      fr.src=SRC;
-      fr.setAttribute('allow','clipboard-write');
-      content.appendChild(fr);
+      content.classList.remove('frame-mode');
+      content.innerHTML=`
+        <div class="crumb">업무 · ${group.group}</div>
+        <h1 class="page-title">${item.name}</h1>
+        <p class="page-desc">${item.desc||''}</p>
+        <div class="placeholder">
+          <div class="ph-ico">📊</div>
+          <h3>모의고사 성적 분석 웹앱 열기</h3>
+          <p>학년·연도·월·과목을 고르면 EBSi 정답(2021~2026)으로 자동 채점하고,<br>
+             영역별 정답률·취약 영역 처방·회차별 성장 추이를 보여 줍니다.</p>
+          <p style="margin:.2rem 0 1.4rem;color:var(--text-muted);font-size:.82rem;line-height:1.6;">
+             ※ 구글(Apps Script) 보안 정책상 이 화면 안에 직접 끼워 넣을 수 없어<br>새 탭에서 열립니다.</p>
+          <a class="btn btn-accent" href="${SRC}" target="_blank" rel="noopener"
+             style="padding:.62rem 1.25rem;font-size:.95rem;">🚀 모의고사 분석하기 열기 (새 탭)</a>
+        </div>`;
     }
     return { render };
   })();
