@@ -7,6 +7,9 @@
     },
     "api/neis.mjs": {
       "maxDuration": 25
+    },
+    "api/mock.mjs": {
+      "maxDuration": 30
     }
   },
   "headers": [

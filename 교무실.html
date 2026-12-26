@@ -59,7 +59,7 @@
     }
     window.fetch = async function(input, init){
       var url = (typeof input === 'string') ? input : (input && input.url) || '';
-      if (url.indexOf('/api/calendar') !== 0) return raw(input, init);
+      if (url.indexOf('/api/calendar') !== 0 && url.indexOf('/api/mock') !== 0) return raw(input, init);
       if (await checkReq()){ if (!window.__getAppKey()) await ensureKey(); }
       var res = await raw(input, withKeyInit(init));
       if (res.status === 401){
@@ -1013,6 +1013,206 @@
       .segment button{padding:.38rem .72rem;font-size:.8rem;}
       .menu-toggle{width:34px;height:34px;font-size:1rem;}
     }
+
+  /* ===== 3학년부 · 모의고사 분석하기 — 네이티브 모듈 스타일 (허브 토큰 매핑) ===== */
+/* ===== 모의고사 분석 모듈 — 허브 디자인 토큰 매핑 ===== */
+.mx{
+  --bg:var(--bg-color); --surface:var(--panel-bg); --surface2:var(--card-hover);
+  --line:var(--panel-border); --line-strong:var(--panel-border);
+  --ink:var(--text-primary); --ink2:var(--text-secondary); --ink3:var(--text-muted);
+  --accent:var(--accent-primary); --accent-ink:var(--accent-primary);
+  --accent-line:var(--accent-soft); --on-accent:#fff;
+  --ok:#0F7A5F; --ok-soft:#DCF0E9; --no:#BE3A2B; --no-soft:#FBE4E0;
+  --warn:#9A5B00; --warn-soft:#FAEBD6;
+  --shadow:0 1px 2px rgba(21,26,33,.06), 0 8px 24px -12px rgba(21,26,33,.18);
+  --r:var(--radius);
+  color:var(--ink); font-family:var(--font-sans); font-size:15px; line-height:1.6;
+}
+html.dark .mx{
+  --ok:#45C79F; --ok-soft:#12302A; --no:#F2867A; --no-soft:#361D1A;
+  --warn:#E0A552; --warn-soft:#332711;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+}
+
+.mx *{box-sizing:border-box}
+.mx{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:var(--font-sans);
+  font-size:15px; line-height:1.6;
+}
+.mx h1,.mx h2,.mx h3{text-wrap:balance; margin:0}
+.mx button,.mx input,.mx select,.mx textarea{font:inherit; color:inherit}
+.mx :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+.mx .mono{font-family:"IBM Plex Mono", ui-monospace, monospace; font-variant-numeric:tabular-nums}
+.mx .shell{max-width:1080px; margin:0 auto; padding:0 20px 80px}
+.mx header.top{
+  position:sticky; top:0; z-index:40; background:var(--bg);
+  border-bottom:1px solid var(--line);
+}
+.mx .top-in{max-width:1080px; margin:0 auto; padding:14px 20px 0; display:flex; flex-direction:column; gap:12px}
+.mx .brand{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+.mx .brand h1{
+  font-family:var(--font-serif); font-weight:700; font-size:22px; letter-spacing:-.01em;
+}
+.mx .brand .tag{font-size:12px; color:var(--ink3); letter-spacing:.04em}
+.mx .who{margin-left:auto; display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.mx #stuNo{width:74px !important}
+.mx .who input{
+  width:104px; background:var(--surface); border:1px solid var(--line); border-radius:8px;
+  padding:5px 9px; font-size:13px;
+}
+.mx nav.tabs{display:flex; gap:2px; overflow-x:auto; scrollbar-width:none}
+.mx nav.tabs::-webkit-scrollbar{display:none}
+.mx nav.tabs button{
+  background:none; border:0; border-bottom:2px solid transparent; padding:9px 13px 11px;
+  color:var(--ink3); font-size:14px; font-weight:500; cursor:pointer; white-space:nowrap;
+}
+.mx nav.tabs button:hover{color:var(--ink)}
+.mx nav.tabs button[aria-current="true"]{color:var(--accent-ink); border-bottom-color:var(--accent); font-weight:600}
+.mx .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow)}
+.mx .pad{padding:18px}
+.mx section.block{margin-top:24px}
+.mx .sec-head{display:flex; align-items:baseline; gap:10px; margin-bottom:12px; flex-wrap:wrap}
+.mx .sec-head h2{font-family:var(--font-serif); font-size:18px; font-weight:700}
+.mx .sec-head p{margin:0; font-size:13px; color:var(--ink3)}
+.mx .eyebrow{font-size:11px; letter-spacing:.10em; text-transform:uppercase; color:var(--ink3); font-weight:600}
+.mx .muted{color:var(--ink3)}
+.mx .small{font-size:13px}
+.mx .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.mx .grow{flex:1 1 auto}
+.mx .btn{
+  background:var(--surface); border:1px solid var(--line-strong); border-radius:8px;
+  padding:8px 14px; font-size:14px; font-weight:500; cursor:pointer;
+}
+.mx .btn:hover{border-color:var(--accent); color:var(--accent-ink)}
+.mx .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600}
+.mx .btn.primary:hover{filter:brightness(1.08); color:var(--on-accent)}
+.mx .btn.ghost{border-color:transparent; background:transparent; color:var(--ink3)}
+.mx .btn.ghost:hover{background:var(--surface2); color:var(--ink)}
+.mx .btn:disabled{opacity:.4; cursor:not-allowed}
+.mx .btn.sm{padding:5px 10px; font-size:13px}
+.mx select,.mx input[type=text],.mx input[type=number],.mx textarea{
+  background:var(--surface); border:1px solid var(--line-strong); border-radius:8px; padding:8px 10px;
+}
+.mx textarea{width:100%; min-height:120px; font-family:"IBM Plex Mono",monospace; font-size:13px; line-height:1.7; resize:vertical}
+.mx .pill{display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid}
+.mx .pill.ok{background:var(--ok-soft); color:var(--ok); border-color:transparent}
+.mx .pill.no{background:var(--no-soft); color:var(--no); border-color:transparent}
+.mx .pill.warn{background:var(--warn-soft); color:var(--warn); border-color:transparent}
+.mx .pill.neutral{background:var(--surface2); color:var(--ink3); border-color:var(--line)}
+.mx .empty{padding:40px 20px; text-align:center; color:var(--ink3); font-size:14px}
+.mx .picker{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px}
+.mx .picker label{display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--ink3); font-weight:600}
+.mx .picker select{width:100%}
+.mx .omr{display:grid; grid-template-columns:repeat(auto-fill,minmax(258px,1fr)); gap:2px 18px}
+.mx .q{
+  display:flex; align-items:center; gap:8px; padding:5px 6px; border-radius:8px;
+  border:1px solid transparent;
+}
+.mx .q:hover{background:var(--surface2)}
+.mx .q.flag{background:var(--warn-soft)}
+.mx .q .n{
+  width:26px; text-align:right; font-size:13px; font-weight:600; color:var(--ink2);
+  font-family:"IBM Plex Mono",monospace; flex:none;
+}
+.mx .bubbles{display:flex; gap:3px}
+.mx .bub{
+  width:26px; height:26px; border-radius:50%; border:1.5px solid var(--line-strong);
+  background:var(--surface); cursor:pointer; font-size:12px; color:var(--ink3);
+  display:grid; place-items:center; padding:0; font-family:"IBM Plex Mono",monospace;
+  transition:background .12s, color .12s, border-color .12s;
+}
+.mx .bub:hover{border-color:var(--accent)}
+.mx .bub[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600}
+.mx .q input.sa{
+  width:74px; padding:4px 8px; text-align:center; font-family:"IBM Plex Mono",monospace;
+  border-radius:8px; border:1.5px solid var(--line-strong);
+}
+.mx .q .topic{font-size:11.5px; color:var(--ink3); flex:1 1 60px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mx .progressbar{height:6px; border-radius:999px; background:var(--surface2); overflow:hidden; border:1px solid var(--line)}
+.mx .progressbar>i{display:block; height:100%; background:var(--accent); border-radius:999px; transition:width .2s}
+.mx .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1px; background:var(--line); border-radius:var(--r); overflow:hidden; border:1px solid var(--line)}
+.mx .stat{background:var(--surface); padding:16px 18px}
+.mx .stat .k{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink3); font-weight:600}
+.mx .stat .v{font-family:"IBM Plex Mono",monospace; font-size:30px; font-weight:600; line-height:1.2; margin-top:4px; font-variant-numeric:tabular-nums}
+.mx .stat .v small{font-size:14px; color:var(--ink3); font-weight:400}
+.mx .stat .s{font-size:12px; color:var(--ink3); margin-top:2px}
+.mx .chips{display:flex; flex-wrap:wrap; gap:5px}
+.mx .chip{
+  min-width:40px; padding:5px 4px; border-radius:7px; text-align:center; font-size:12px;
+  font-family:"IBM Plex Mono",monospace; border:1px solid var(--line); background:var(--surface2);
+  color:var(--ink3); cursor:pointer; position:relative;
+}
+.mx .chip b{display:block; font-size:13px; font-weight:600}
+.mx .chip.ok{background:var(--ok-soft); color:var(--ok); border-color:transparent}
+.mx .chip.no{background:var(--no-soft); color:var(--no); border-color:transparent; font-weight:600}
+.mx .chip.blank{border-style:dashed}
+.mx table.tbl{width:100%; border-collapse:collapse; font-size:13.5px}
+.mx table.tbl th{
+  text-align:left; font-size:11px; letter-spacing:.07em; text-transform:uppercase;
+  color:var(--ink3); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--line);
+}
+.mx table.tbl td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+.mx table.tbl tr:last-child td{border-bottom:0}
+.mx table.tbl td.num{font-family:"IBM Plex Mono",monospace; text-align:right; font-variant-numeric:tabular-nums}
+.mx .scrollx{overflow-x:auto}
+.mx .diag{display:flex; gap:12px; padding:14px 16px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); margin-bottom:10px}
+.mx .diag .sev{width:4px; border-radius:999px; flex:none}
+.mx .diag.critical .sev{background:var(--no)}
+.mx .diag.watch .sev{background:var(--warn)}
+.mx .diag.good .sev{background:var(--ok)}
+.mx .diag h4{margin:0 0 2px; font-size:15px; font-weight:600; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.mx .diag p{margin:6px 0 0; font-size:13.5px; color:var(--ink2); line-height:1.65}
+.mx .diag ul{margin:8px 0 0; padding-left:18px; font-size:13.5px; color:var(--ink2)}
+.mx .diag li{margin:3px 0}
+.mx .chart-wrap{position:relative}
+.mx svg.chart{display:block; width:100%; height:auto; overflow:visible}
+.mx svg.chart .grid{stroke:var(--line); stroke-width:1}
+.mx svg.chart .axis{fill:var(--ink3); font-size:11px; font-family:"IBM Plex Mono",monospace}
+.mx svg.chart .lbl{fill:var(--ink2); font-size:12px}
+.mx .tip{
+  position:absolute; pointer-events:none; opacity:0; transition:opacity .1s;
+  background:var(--ink); color:var(--bg); padding:6px 9px; border-radius:7px; font-size:12px;
+  white-space:nowrap; z-index:5; box-shadow:var(--shadow);
+}
+.mx .tip.on{opacity:1}
+.mx .bars{display:flex; flex-direction:column; gap:9px}
+.mx .bar-row{display:grid; grid-template-columns:minmax(96px,190px) 1fr auto; gap:12px; align-items:center}
+.mx .bar-row .name{font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mx .bar-track{height:14px; background:var(--surface2); border-radius:4px; overflow:hidden; border:1px solid var(--line)}
+.mx .bar-fill{height:100%; border-radius:0 4px 4px 0; background:var(--accent)}
+.mx .bar-fill.low{background:var(--no)}
+.mx .bar-fill.mid{background:var(--warn)}
+.mx .bar-fill.high{background:var(--ok)}
+.mx .bar-row .val{font-family:"IBM Plex Mono",monospace; font-size:13px; min-width:66px; text-align:right; color:var(--ink2)}
+.mx .split{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media (max-width:760px){.mx .split{grid-template-columns:1fr}.mx .bar-row{grid-template-columns:minmax(80px,120px) 1fr auto}}
+.mx .notice{border-left:3px solid var(--accent); background:var(--accent-soft); padding:11px 14px; border-radius:0 8px 8px 0; font-size:13.5px; color:var(--ink2)}
+.mx .notice b{color:var(--ink)}
+.mx a{color:var(--accent-ink)}
+.mx details.help{border:1px solid var(--line); border-radius:8px; background:var(--surface2); padding:0}
+.mx details.help summary{cursor:pointer; padding:10px 14px; font-size:13.5px; font-weight:600; list-style:none}
+.mx details.help summary::-webkit-details-marker{display:none}
+.mx details.help summary::before{content:"▸ "; color:var(--ink3)}
+.mx details.help[open] summary::before{content:"▾ "}
+.mx details.help .body{padding:0 14px 14px; font-size:13px; color:var(--ink2)}
+.mx kbd{font-family:"IBM Plex Mono",monospace; background:var(--surface); border:1px solid var(--line-strong); border-bottom-width:2px; border-radius:4px; padding:1px 5px; font-size:12px}
+.mx svg.chart .xlab{fill:var(--ink3); font-size:11px}
+.mx .inline-sel{display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--ink3)}
+.mx .inline-sel select{min-width:180px}
+.mx footer.sign{
+  max-width:1080px; margin:0 auto; padding:10px 20px 56px;
+  display:flex; align-items:center; gap:16px;
+}
+.mx footer.sign .rule{flex:1; height:1px; background:linear-gradient(90deg,transparent,var(--line-strong),transparent)}
+.mx footer.sign .by{
+  font-family:var(--font-serif); font-size:13px; color:var(--ink3);
+  letter-spacing:.22em; white-space:nowrap; display:inline-flex; align-items:center; gap:9px;
+}
+.mx footer.sign .by .dot{color:var(--accent); font-size:9px; letter-spacing:0; transform:translateY(-1px)}
+.mx footer.sign .by .nm{color:var(--ink2); font-weight:700; letter-spacing:.26em}
+@media (prefers-reduced-motion: reduce){.mx *{transition:none !important; animation:none !important}}
+
   </style>
 </head>
 <body>
@@ -4045,25 +4245,1510 @@
   })();
 
   /* ========================================================
-     3학년부 · 모의고사 분석하기
-     — 별도 배포된 Apps Script 웹앱(EBSi 정답 141회차 내장, 채점·분석·
-       성장추이)을 iframe으로 내장한다. 웹앱 doGet 이 XFrameOptionsMode.ALLOWALL
-       이라 외부 오리진에서 프레임 삽입이 허용되며, 내부 google.script.run
-       백엔드 통신도 그대로 동작한다(허브·프록시 수정 불필요).
+     3학년부 · 모의고사 분석하기 (네이티브 이식)
+     원본: 배포된 Apps Script 웹앱의 Index.html을 허브 모듈로 이식.
+     - CSS는 .mx 로 스코프, 허브 디자인 토큰(라이트/다크)에 매핑.
+     - 백엔드는 google.script.run → fetch('/api/mock') (Vercel 프록시).
      ======================================================== */
   const MockExam = (function(){
-    const SRC='https://script.google.com/macros/s/AKfycbxvw_g26SqbWMmHoilpfYW07T2dZv80Dd9V7SogVXP1ns9SEYkQ4pOZyQ21p9z_X7vs7Q/exec';
-    function render(group,item){
-      content.classList.add('frame-mode');
-      content.innerHTML='';
-      const fr=document.createElement('iframe');
-      fr.className='adm-frame';
-      fr.title='모의고사 성적 분석하기';
-      fr.src=SRC;
-      fr.setAttribute('allow','clipboard-write');
-      content.appendChild(fr);
+
+
+"use strict";
+
+/* ============================================================
+   1. 문항 청사진 — 문항 번호별 영역·유형 매핑
+   [시작, 끝, 영역, 세부 유형, 형식(생략 시 객관식)]
+   ============================================================ */
+const SEG = {
+
+"영어": [
+  [1,1,"듣기·말하기","담화의 목적"],[2,2,"듣기·말하기","의견 파악"],[3,3,"듣기·말하기","관계 추론"],
+  [4,4,"듣기·말하기","그림 불일치"],[5,5,"듣기·말하기","할 일·부탁한 일"],[6,6,"듣기·말하기","금액 계산"],
+  [7,7,"듣기·말하기","이유 파악"],[8,8,"듣기·말하기","언급되지 않은 것"],[9,9,"듣기·말하기","담화 내용 일치"],
+  [10,10,"듣기·말하기","도표 보고 답하기"],[11,12,"듣기·말하기","짧은 대화 응답"],[13,14,"듣기·말하기","긴 대화 응답"],
+  [15,15,"듣기·말하기","상황에 적절한 말"],[16,17,"듣기·말하기","1지문 2문항 세트"],
+  [18,18,"대의 파악","글의 목적"],[19,19,"대의 파악","심경·분위기"],[20,20,"대의 파악","필자의 주장"],
+  [21,21,"대의 파악","밑줄 함축 의미"],[22,22,"대의 파악","요지"],[23,23,"대의 파악","주제"],[24,24,"대의 파악","제목"],
+  [25,25,"세부 정보","도표 불일치"],[26,26,"세부 정보","내용 일치(설명문)"],[27,28,"세부 정보","실용문(안내문)"],
+  [29,29,"어법·어휘","어법 정확성"],[30,30,"어법·어휘","문맥 속 어휘"],
+  [31,34,"빈칸 추론","빈칸 추론"],
+  [35,35,"간접 쓰기","무관한 문장"],[36,37,"간접 쓰기","글의 순서"],[38,39,"간접 쓰기","문장 삽입"],[40,40,"간접 쓰기","문단 요약"],
+  [41,42,"장문 독해","1지문 2문항(장문)"],[43,45,"장문 독해","1지문 3문항(복합)"]
+],
+
+"국어-통합": [
+  [1,3,"화법","발표·연설 분석"],[4,7,"화법과 작문","대화·면담과 작문의 연계"],[8,10,"작문","글쓰기 계획·자료 활용·고쳐쓰기"],
+  [11,15,"언어(문법)","음운·단어·문장·담화·국어사"],
+  [16,20,"독서","인문·예술 지문"],[21,25,"독서","사회·문화 지문"],[26,30,"독서","과학·기술 지문"],
+  [31,34,"문학","현대시"],[35,38,"문학","현대소설"],[39,42,"문학","고전시가·고전소설"],[43,45,"문학","갈래 복합"]
+],
+
+"국어-선택": [
+  [1,3,"독서","독서 이론"],[4,9,"독서","인문·사회 지문"],[10,13,"독서","과학·기술 지문"],[14,17,"독서","주제 통합·예술 지문"],
+  [18,21,"문학","고전 시가·수필"],[22,27,"문학","고전 소설·현대 소설"],[28,34,"문학","현대시·갈래 복합"],
+  [35,45,"선택과목","화법과 작문 / 언어와 매체"]
+],
+
+"수학-공통": [
+  [1,4,"다항식","다항식의 연산·나머지정리·인수분해"],
+  [5,8,"방정식과 부등식","복소수·이차방정식·여러 가지 부등식"],
+  [9,11,"경우의 수와 행렬","순열과 조합·행렬의 연산"],
+  [12,15,"도형의 방정식","평면좌표·직선·원·도형의 이동"],
+  [16,18,"집합과 명제","집합의 연산·명제와 증명"],
+  [19,21,"함수와 그래프","함수·유리함수·무리함수"],
+  [22,24,"다항식·방정식","단답형 계산","단답형"],
+  [25,27,"도형의 방정식","단답형 도형","단답형"],
+  [28,30,"함수와 그래프","단답형 고난도","단답형"]
+],
+
+"수학-선택": [
+  [1,4,"수학Ⅰ · 지수와 로그","지수법칙·로그의 성질과 활용"],
+  [5,7,"수학Ⅰ · 삼각함수","삼각함수의 그래프·사인·코사인법칙"],
+  [8,11,"수학Ⅰ · 수열","등차·등비수열·수열의 합·수학적 귀납법"],
+  [12,15,"수학Ⅱ · 미분","극한과 연속·도함수의 활용"],
+  [16,19,"수학Ⅰ 단답","수열·삼각함수 단답형","단답형"],
+  [20,22,"수학Ⅱ 단답","미분·적분 고난도 단답형","단답형"],
+  [23,28,"선택과목","확률과 통계 / 미적분 / 기하"],
+  [29,30,"선택과목 단답","선택과목 고난도 단답형","단답형"]
+],
+
+"한국사": [
+  [1,2,"선사·고대","선사 문화와 국가의 형성"],
+  [3,5,"선사·고대","삼국의 발전과 남북국 시대"],
+  [6,8,"고려","고려의 정치·사회·문화"],
+  [9,10,"조선 전기","조선의 건국과 통치 체제·문화"],
+  [11,13,"조선 후기","붕당과 탕평·수취 체제·실학과 서민 문화"],
+  [14,16,"근대","흥선대원군·개항과 개화·구국 운동"],
+  [17,18,"일제 강점기","식민 통치와 경제 수탈·민족 운동"],
+  [19,20,"현대","정부 수립과 6·25·민주화와 경제 성장"]
+],
+
+"통합사회": [
+  [1,2,"통합적 관점","시간적·공간적·사회적·윤리적 관점"],
+  [3,4,"인간·사회·환경과 행복","행복의 조건과 삶의 질"],
+  [5,7,"자연환경과 인간","기후·지형과 생활, 자연관, 환경 문제"],
+  [8,10,"문화와 다양성","문화권·문화 변동·다문화 사회"],
+  [11,12,"생활공간과 사회","산업화·도시화·교통과 정보화"],
+  [13,15,"인권 보장과 헌법","인권의 확장·헌법과 기본권·시민 참여"],
+  [16,17,"사회정의와 불평등","정의관·공간 불평등·사회 복지"],
+  [18,20,"시장경제와 지속가능발전","시장과 정부·국제 무역·자산 관리"],
+  [21,23,"세계화와 평화","세계화·국제 분쟁·평화와 통일"],
+  [24,25,"미래와 지속가능한 삶","인구·자원·미래 사회"]
+],
+
+"통합과학": [
+  [1,2,"과학의 기초","시간과 공간, 측정과 표준, 기본량"],
+  [3,6,"물질과 규칙성","우주 초기 원소·원소의 주기성·화학 결합"],
+  [7,9,"물질과 규칙성","지각과 생명체 구성 물질·신소재"],
+  [10,13,"시스템과 상호작용","지구 시스템·역학 시스템·생명 시스템"],
+  [14,17,"변화와 다양성","화학 변화·산화 환원·산과 염기와 중화"],
+  [18,19,"변화와 다양성","지질 시대와 생물 다양성·진화와 자연 선택"],
+  [20,23,"환경과 에너지","생태계와 환경·에너지 전환과 효율·발전과 신재생 에너지"],
+  [24,25,"과학과 미래 사회","감염병·과학 기술의 활용과 쟁점"]
+],
+"생활과 윤리": [
+  [1,3,"현대의 삶과 실천 윤리","윤리학의 구분·접근 방법·탐구 방법"],
+  [4,6,"생명과 윤리","삶과 죽음·생명 윤리·사랑과 성"],
+  [7,10,"사회와 윤리","직업과 청렴·사회 정의·국가와 시민"],
+  [11,13,"과학과 윤리","과학 기술·정보 사회·환경"],
+  [14,16,"문화와 윤리","예술과 대중문화·의식주·다문화"],
+  [17,20,"평화와 공존의 윤리","갈등 해결과 소통·통일·지구촌 평화"]
+],
+"윤리와 사상": [
+  [1,2,"인간과 윤리 사상","윤리 사상과 사회 사상의 필요성"],
+  [3,8,"동양과 한국 윤리 사상","유교·불교·도가와 한국 사상"],
+  [9,15,"서양 윤리 사상","고대·의무론·공리주의·실존·실용주의"],
+  [16,20,"사회사상","국가·시민·민주주의·자본주의·평화"]
+],
+"한국지리": [
+  [1,2,"국토 인식과 지리 정보","국토관·지도와 지리 정보"],
+  [3,6,"지형 환경과 인간 생활","산지·하천·해안·화산과 카르스트"],
+  [7,9,"기후 환경과 인간 생활","기후 요소·계절·기후와 생활·자연재해"],
+  [10,12,"거주 공간의 변화와 지역 개발","촌락·도시 구조·지역 개발"],
+  [13,16,"생산과 소비의 공간","농업·공업·서비스업·교통"],
+  [17,18,"인구 변화와 다문화 공간","인구 구조·인구 문제·다문화"],
+  [19,20,"우리나라의 지역 이해","지역 구분과 지역별 특성"]
+],
+"세계지리": [
+  [1,2,"세계화와 지역 이해","지리 정보·세계의 지역 구분"],
+  [3,6,"세계의 자연환경과 인간 생활","기후·지형·자연재해"],
+  [7,9,"세계의 인문 환경과 인문 경관","인구·도시·식량·에너지"],
+  [10,12,"몬순 아시아와 오세아니아","자연환경과 주민 생활·산업"],
+  [13,14,"건조 아시아와 북부 아프리카","사막 환경·자원과 종교"],
+  [15,17,"유럽과 북부 아메리카","도시·산업·지역 통합"],
+  [18,19,"사하라 이남 아프리카와 중·남부 아메리카","자원·다문화·도시화"],
+  [20,20,"공존과 평화의 세계","지역 분쟁과 국제 협력"]
+],
+"동아시아사": [
+  [1,2,"동아시아 역사의 시작","선사 문화와 국가의 성립"],
+  [3,6,"동아시아 세계의 성립과 변화","인구 이동·율령과 유교·불교"],
+  [7,10,"동아시아의 사회 변동과 문화 교류","17세기 전후 전쟁·교역·사회 변동"],
+  [11,15,"근대화 운동과 반제국주의 민족 운동","개항·근대화·제국주의와 민족 운동"],
+  [16,20,"오늘날의 동아시아","전후 처리·경제 성장·갈등과 화해"]
+],
+"세계사": [
+  [1,2,"인류의 출현과 문명의 발생","선사 문화와 고대 문명"],
+  [3,6,"동아시아 지역의 역사","중국 왕조의 흥망과 문화"],
+  [7,9,"서아시아·인도지역의 역사","이슬람 세계와 인도 왕조"],
+  [10,15,"유럽·아메리카 지역의 역사","그리스·로마·중세·근대 시민 혁명"],
+  [16,18,"제국주의와 두 차례 세계 대전","제국주의·1·2차 세계 대전"],
+  [19,20,"현대 세계의 변화","냉전과 탈냉전·현대 사회"]
+],
+"정치와 법": [
+  [1,3,"민주주의와 헌법","정치와 법·헌법의 원리·기본권"],
+  [4,6,"민주 국가와 정부","정부 형태·국회·행정부·법원"],
+  [7,9,"정치과정과 참여","선거·정당·이익집단·지방자치"],
+  [10,13,"개인 생활과 법","민법·가족 관계와 재산 관계"],
+  [14,17,"사회생활과 법","형법·근로자의 권리·소비자 보호"],
+  [18,20,"국제 관계와 한반도","국제 사회·국제법·평화와 통일"]
+],
+"경제": [
+  [1,3,"경제생활과 경제 문제","희소성·경제 체제·합리적 선택"],
+  [4,9,"시장과 경제 활동","수요와 공급·탄력성·시장 실패"],
+  [10,14,"국가와 경제 활동","경제 지표·실업과 물가·재정과 통화"],
+  [15,17,"세계 시장과 교역","비교 우위·무역 정책·환율"],
+  [18,20,"경제생활과 금융","금융 상품·자산 관리·생애 주기"]
+],
+"사회·문화": [
+  [1,4,"사회·문화 현상의 탐구","연구 방법·자료 수집·연구 윤리"],
+  [5,8,"개인과 사회 구조","사회화·지위와 역할·일탈 이론"],
+  [9,11,"문화와 일상생활","문화의 속성·문화 이해 태도·대중문화"],
+  [12,16,"사회 계층과 불평등","계층 이론·사회 이동·사회 복지"],
+  [17,20,"현대의 사회 변동","사회 변동 이론·세계화·저출산 고령화"]
+],
+"물리학Ⅰ": [
+  [1,4,"역학과 에너지","힘과 운동·운동량과 충격량"],
+  [5,8,"역학과 에너지","역학적 에너지·열역학·특수 상대성 이론"],
+  [9,11,"물질과 전자기장","원자와 스펙트럼·에너지띠와 반도체"],
+  [12,14,"물질과 전자기장","전류의 자기 작용·물질의 자성·전자기 유도"],
+  [15,17,"파동과 정보통신","파동의 진행·굴절·전반사와 광통신"],
+  [18,20,"파동과 정보통신","전자기파·파동의 간섭·빛과 물질의 이중성"]
+],
+"화학Ⅰ": [
+  [1,3,"화학의 첫걸음","화학의 유용성·몰과 화학식량·용액의 농도"],
+  [4,9,"원자의 세계","원자의 구조·전자 배치·주기율표"],
+  [10,15,"화학 결합과 분자의 세계","이온 결합·공유 결합·분자의 구조와 성질"],
+  [16,20,"역동적인 화학 반응","동적 평형·중화 반응·산화 환원·반응열"]
+],
+"생명과학Ⅰ": [
+  [1,2,"생명 과학의 이해","생물의 특성·생명 과학의 탐구"],
+  [3,5,"사람의 물질대사","세포 호흡과 에너지·기관계의 통합 작용"],
+  [6,11,"항상성과 몸의 조절","자극의 전달·신경계·항상성·방어 작용"],
+  [12,17,"유전","세포 분열·사람의 유전·염색체 이상과 유전병"],
+  [18,20,"생태계와 상호 작용","개체군과 군집·에너지 흐름·생물 다양성"]
+],
+"지구과학Ⅰ": [
+  [1,3,"고체 지구","판 구조론·대륙 분포의 변화·맨틀 대류"],
+  [4,6,"고체 지구","광물과 암석·지질 구조·지질 시대와 화석"],
+  [7,10,"대기와 해양","기압과 날씨·태풍과 악기상·해수의 성질"],
+  [11,13,"대기와 해양","해수의 순환·대기 대순환·엘니뇨와 기후 변화"],
+  [14,17,"우주","별의 물리량·H-R도·별의 진화와 에너지원"],
+  [18,20,"우주","외계 행성계·외부 은하·빅뱅 우주론과 암흑 물질"]
+],
+
+"물리학Ⅱ": [
+  [1,3,"역학적 상호 작용","힘의 평형·물체의 운동과 운동 법칙"],
+  [4,6,"역학적 상호 작용","일과 에너지·역학적 에너지 보존"],
+  [7,8,"역학적 상호 작용","열역학 법칙·특수 상대성 이론"],
+  [9,12,"전자기장","전기장과 전위·축전기와 유전체"],
+  [13,15,"전자기장","자기장과 전자기 유도"],
+  [16,18,"파동과 물질의 성질","전자기파·파동의 간섭과 회절"],
+  [19,20,"파동과 물질의 성질","빛과 물질의 이중성·불확정성 원리"]
+],
+
+"화학Ⅱ": [
+  [1,3,"물질의 세 가지 상태와 용액","기체의 압력·부피·온도 관계"],
+  [4,6,"물질의 세 가지 상태와 용액","분자 간 상호작용·용액의 농도와 총괄성"],
+  [7,10,"반응엔탈피와 화학 평형","반응엔탈피와 헤스 법칙·화학 평형 상수"],
+  [11,13,"반응엔탈피와 화학 평형","산 염기 평형·완충 용액과 용해 평형"],
+  [14,17,"반응속도와 촉매","반응 속도식·활성화 에너지와 촉매"],
+  [18,20,"전기 화학과 이용","산화·환원 반응·화학 전지와 전기 분해"]
+],
+
+"생명과학Ⅱ": [
+  [1,2,"생명 과학의 역사","생명 과학의 발달 과정과 연구 방법"],
+  [3,6,"세포의 특성","세포 소기관·물질 수송·효소의 작용"],
+  [7,10,"세포 호흡과 광합성","세포 호흡의 단계·광합성의 명반응과 탄소 고정"],
+  [11,14,"유전자의 발현과 조절","DNA 복제·전사와 번역·유전자 발현 조절"],
+  [15,18,"생물의 진화와 다양성","유전적 변이·자연 선택과 종분화·생물의 분류"],
+  [19,20,"생명 공학 기술과 인간 생활","유전자 재조합·생명 공학의 활용과 쟁점"]
+],
+
+"지구과학Ⅱ": [
+  [1,3,"지구의 형성과 역장","지구의 형성 과정·중력과 지자기·지진파"],
+  [4,6,"지구 구성 물질과 자원","광물과 암석·지구의 자원과 변성 작용"],
+  [7,8,"한반도의 지질","지질 구조와 지사 해석·한반도의 지질 계통"],
+  [9,11,"해수의 운동과 순환","해파와 조석·표층 순환과 심층 순환"],
+  [12,14,"대기의 운동과 순환","대기의 안정도·바람과 대기 대순환"],
+  [15,17,"행성의 운동","천구 좌표계와 시간·행성의 겉보기 운동과 케플러 법칙"],
+  [18,20,"우리 은하와 우주의 구조","우리 은하의 구조·외부 은하와 우주론"]
+]
+};
+
+/* ============================================================
+   2. 과목 정의
+   ============================================================ */
+const ABS_ENG = [[90,1],[80,2],[70,3],[60,4],[50,5],[40,6],[30,7],[20,8]];
+const ABS_HIST = [[40,1],[35,2],[30,3],[25,4],[20,5],[15,6],[10,7],[5,8]];
+
+/* 고2는 2026학년도부터 2022 개정(통합사회·통합과학) 체제로 바뀐다.
+   2025년까지의 고2는 선택과목 체제여서 통합사회·통합과학 회차가 존재하지 않는다. */
+function subjectsFor(grade, year){
+  const senior = grade === "고3";
+  const list = [
+    {name:"국어",  count:45, total:100, seg: senior ? "국어-선택" : "국어-통합",
+     options: senior ? ["화법과 작문","언어와 매체"] : null, abs:null, confident:!senior},
+    {name:"수학",  count:30, total:100, seg: senior ? "수학-선택" : "수학-공통",
+     options: senior ? ["확률과 통계","미적분","기하"] : null, abs:null, confident:false},
+    {name:"영어",  count:45, total:100, seg:"영어", options:null, abs:ABS_ENG, confident:true},
+    {name:"한국사",count:20, total:50,  seg:"한국사", options:null, abs:ABS_HIST, confident:true}
+  ];
+  const y = Number(year) || thisYear;
+  const hasIntegrated = grade === "고1" || (grade === "고2" && y >= 2026);
+  if(hasIntegrated){
+    list.push({name:"통합사회",count:25,total:50,seg:"통합사회",options:null,abs:null,confident:true});
+    list.push({name:"통합과학",count:25,total:50,seg:"통합과학",options:null,abs:null,confident:true});
+  }
+  /* 사회탐구·과학탐구 선택과목 — 고2·고3의 2015 개정 체제에서 시행 */
+  const hasElective = (grade === "고3") || (grade === "고2" && y <= 2025);
+  if(hasElective){
+    ["생활과 윤리","윤리와 사상","한국지리","세계지리","동아시아사","세계사","정치와 법","경제","사회·문화",
+     "물리학Ⅰ","화학Ⅰ","생명과학Ⅰ","지구과학Ⅰ"].forEach(function(n){
+      list.push({name:n, count:20, total:50, seg:n, options:null, abs:null, confident:true});
+    });
+  }
+  /* 과학탐구Ⅱ — 고3 수능·모의평가에서만 시행 */
+  if(senior){
+    ["물리학Ⅱ","화학Ⅱ","생명과학Ⅱ","지구과학Ⅱ"].forEach(function(n){
+      list.push({name:n, count:20, total:50, seg:n, options:null, abs:null, confident:true});
+    });
+  }
+  return list;
+}
+const GRADES = ["고1","고2","고3"];
+const MONTHS = [3,4,5,6,7,9,10,11];
+const EBSI = {"고1":"D100","고2":"D200","고3":"D300"};
+const SVG_NS = "http:" + "/" + "/www.w3.org/2000/svg";
+const EBSI_BASE = "https:" + "/" + "/www.ebsi.co.kr/ebs/xip/xipc/previousPaperList.ebs?targetCd=";
+function ebsiLink(grade){ return EBSI_BASE + (EBSI[grade] || "D300"); }
+const thisYear = new Date().getFullYear();
+const YEARS = []; for(let y=thisYear; y>=2019; y--) YEARS.push(y);
+
+function subjectDef(grade,name,year){ return subjectsFor(grade,year).find(s=>s.name===name); }
+
+/* 청사진을 문항 배열로 펼친다.
+   회차에 따라 문항 수가 달라지면(예: 2025년 3월 통합사회 20문항) 구간을 비례 배분한다. */
+function expandBlueprint(grade, subject, count, option, year){
+  const def = subjectDef(grade, subject, year); if(!def) return null;
+  const rows = SEG[def.seg];
+  const n = Number(count) || def.count;
+  const r = n / def.count;
+  const items = new Array(n).fill(null);
+  rows.forEach(([a,b,area,topic,form])=>{
+    const from = Math.max(1, Math.round((a-1)*r)+1);
+    const to   = Math.min(n, Math.round(b*r));
+    for(let k=from;k<=to;k++) if(!items[k-1]) items[k-1] = {area, topic, form: form||"객관식"};
+  });
+  let last=null;
+  for(let i=0;i<n;i++){
+    if(items[i]) last = items[i];
+    else items[i] = last ? {...last} : {area:"기타", topic:"", form:"객관식"};
+  }
+  /* 고3은 선택과목을 고른 뒤이므로 '선택과목'이라고만 두지 않고 실제 과목명으로 바꾼다 */
+  if(option) items.forEach(it=>{ if(/^선택과목/.test(it.area)) it.area = it.area.replace("선택과목", option); });
+  return items;
+}
+
+/* ============================================================
+   3. 영역별 학습 처방
+   ============================================================ */
+const COACH = {
+"듣기·말하기":["대본을 눈으로 읽으면 100% 이해되는데 귀로는 놓친다면, 문제는 어휘가 아니라 소리입니다.","틀린 문항의 대본에서 못 들은 구간만 표시하고, 그 구간만 5회 따라 읽기(섀도잉)하세요.","선택지를 먼저 읽고 들을 키워드를 정해두는 습관을 들이세요. 특히 금액·이유·언급되지 않은 것은 메모 없이는 흔들립니다."],
+"대의 파악":["글 전체의 방향을 잡는 문항입니다. 첫 두 문장과 마지막 두 문장에 필자의 태도가 몰려 있습니다.","오답을 고른 이유가 '지문에 나온 단어가 선택지에 있어서'였다면, 그건 함정 선택지입니다. 어휘 일치가 아니라 논지 일치로 골라야 합니다.","요지·주제·제목은 답이 같은 방향이어야 합니다. 세 유형을 묶어서 풀며 답의 결이 같은지 확인하세요."],
+"세부 정보":["도표·안내문은 실수로 잃는 점수입니다. 숫자 비교(배수·증감·최대최소)와 부정어(not, except)에 반드시 표시하세요.","선택지 다섯 개를 모두 지문과 대조하는 데 걸리는 시간을 재보고, 개당 20초 안에 끊는 연습을 하세요."],
+"어법·어휘":["29번은 출제 포인트가 정해져 있습니다. 준동사, 관계사, 수일치, 병렬, 태 — 이 다섯 개로 대부분 설명됩니다.","틀린 문항의 밑줄만 모아 '무엇을 묻는 포인트였나'를 한 줄로 적어 누적하세요. 20문항만 쌓여도 패턴이 보입니다.","30번 어휘는 문맥의 방향(긍정/부정, 증가/감소)을 화살표로 표시하며 읽으면 정답률이 올라갑니다."],
+"빈칸 추론":["가장 배점이 크고 등급을 가르는 구간입니다. 여기가 약하면 다른 영역을 다 맞아도 등급이 올라가지 않습니다.","빈칸 문장 자체를 먼저 해석하고, 빈칸이 요구하는 것이 '원인'인지 '결과'인지 '재진술'인지 규정한 뒤 근거 문장을 찾으세요.","정답 근거 문장에 밑줄을 긋지 못한 채 감으로 골랐다면, 맞았어도 틀린 문항으로 취급하고 다시 푸세요.","하루 2문항씩, 시간 제한 없이 근거를 문장으로 적는 훈련이 가장 빠릅니다."],
+"간접 쓰기":["순서·삽입은 지시어(this, such, they)와 연결어가 유일한 단서입니다. 대명사가 가리키는 대상을 화살표로 이으며 푸세요.","주어진 문장을 먼저 정독하고 '앞에 무엇이 있어야 하는가'를 규정한 뒤 자리를 찾는 순서로 접근하세요.","무관한 문장은 소재가 아니라 논지가 어긋난 문장을 고르는 것입니다. 소재만 보면 함정에 걸립니다."],
+"장문 독해":["시간이 부족해 틀렸는지, 이해가 안 돼 틀렸는지부터 구분하세요. 처방이 완전히 다릅니다.","복합 문단(43~45)은 등장인물 관계도를 여백에 그리면 지칭 문항이 거의 자동으로 풀립니다.","실전에서는 41~45번을 먼저 푸는 순서 조정도 고려해 보세요."],
+
+"화법":["발표·연설 문항은 말하기 전략의 이름(자료 활용, 청중 고려, 질문 던지기)을 정확히 알아야 선택지를 판별할 수 있습니다.","선택지에 쓰인 전략 용어를 지문에서 실제로 실행한 부분과 짝지어 표시하며 푸세요."],
+"화법과 작문":["대화와 작문이 이어지는 세트는 '대화에서 나온 내용이 글에 어떻게 반영되었나'가 핵심입니다.","반영되지 않은 것을 고르는 문항이 자주 나오므로, 대화 내용을 번호로 메모하고 글에서 지워가며 푸세요."],
+"작문":["글쓰기 계획·자료 활용·고쳐쓰기는 실수로 잃기 쉬운 구간입니다. 조건을 만족하지 '못한' 것을 찾는 문항인지 먼저 확인하세요.","고쳐쓰기는 문법이 아니라 글의 통일성·응집성을 묻습니다."],
+"언어(문법)":["문법은 개념이 비면 절대 감으로 안 풀립니다. 음운 변동, 형태소 분석, 문장 성분, 높임법, 중세 국어 — 이 다섯 개를 먼저 채우세요.","틀린 문항의 개념 하나를 골라 교과서에서 해당 단원을 다시 읽고, 예문 5개를 직접 분석해 보세요."],
+"독서":["지문이 어려워서가 아니라 정보를 정리하지 않고 읽어서 틀리는 경우가 대부분입니다.","문단마다 한 줄 요약을 여백에 적고, 대조·인과·과정 구조는 표나 화살표로 시각화하세요.","과학·기술 지문은 원리를 그림으로 그려보면 세부 문항이 훨씬 빨리 풀립니다."],
+"문학":["작품을 몰라서 틀렸다면 감상 훈련이, 선택지를 잘못 읽어서 틀렸다면 독해 훈련이 필요합니다. 오답 원인을 반드시 구분하세요.","<보기> 문항은 <보기>가 정답의 근거입니다. <보기>를 먼저 읽고 관점을 정한 뒤 작품을 읽으세요.","고전시가·고전소설은 어휘가 벽입니다. 자주 나오는 고어와 관습적 상징을 따로 정리하세요."],
+"선택과목":["선택과목 11문항은 상대적으로 짧은 시간에 확보할 수 있는 구간입니다. 여기서 시간을 벌어야 독서·문학에 쓸 시간이 생깁니다.","언어와 매체는 문법 개념, 화법과 작문은 전략 용어가 승부처입니다."],
+
+"다항식":["연산 실수인지 개념 공백인지 구분하세요. 나머지정리와 인수분해는 계산 속도가 곧 점수입니다.","인수분해 공식과 조립제법은 손이 기억할 때까지 반복하세요."],
+"방정식과 부등식":["이차방정식의 판별식·근과 계수의 관계, 이차부등식과 그래프의 연결이 핵심입니다.","부등식 문제에서 그래프를 그리지 않고 푸는 습관이 있다면 그것이 오답의 원인일 가능성이 높습니다."],
+"경우의 수와 행렬":["중복을 빼먹거나 두 번 세는 실수가 대부분입니다. 경우를 나눈 기준을 문제 옆에 적어두세요."],
+"도형의 방정식":["좌표를 잡는 방법에 따라 난이도가 완전히 달라집니다. 대칭성을 이용해 좌표를 잡는 연습을 하세요.","원과 직선의 위치 관계는 거리 공식과 판별식 두 방법 모두 손에 익혀야 합니다."],
+"집합과 명제":["명제 단원은 용어의 정의가 곧 문제입니다. 필요조건·충분조건, 대우, 귀류법을 말로 설명할 수 있어야 합니다."],
+"함수와 그래프":["합성함수와 역함수는 정의역·치역을 놓치면 틀립니다. 그래프를 반드시 그리고 푸세요."],
+"수학Ⅰ · 지수와 로그":["로그의 성질을 외우기만 하고 변형에 약한 경우가 많습니다. 밑변환을 자유롭게 할 수 있어야 합니다."],
+"수학Ⅰ · 삼각함수":["그래프의 주기·진폭·평행이동을 좌표로 정확히 옮기는 훈련이 먼저입니다."],
+"수학Ⅰ · 수열":["수열은 규칙을 찾는 것이 아니라 정의대로 나열해보는 데서 시작합니다. 처음 5항을 직접 써보세요.","등차·등비의 합 공식보다 시그마의 성질 활용이 실전에서 더 많이 쓰입니다."],
+"수학Ⅱ · 미분":["도함수의 부호와 그래프 개형을 연결하는 것이 핵심입니다. 증감표를 생략하지 마세요."],
+"수학Ⅰ 단답":["단답형은 계산 실수 하나로 통째로 날아갑니다. 답을 낸 뒤 조건을 다시 대입해 검산하는 30초를 확보하세요."],
+"수학Ⅱ 단답":["고난도 단답은 시간 배분 문제인 경우가 많습니다. 실제로 손도 못 댔는지, 풀다 막혔는지 기록해두세요."],
+"다항식·방정식":["단답형 계산 구간입니다. 검산 습관이 정답률을 가장 크게 올립니다."],
+
+"선사·고대":["고대사는 왕별 업적 정리가 전부입니다. 삼국의 전성기 왕을 순서대로 말할 수 있어야 합니다.","유물·유적 사진 자료가 자주 나오므로 교과서 사진을 눈에 익혀두세요."],
+"고려":["고려는 정치 기구와 토지 제도가 자주 출제됩니다. 전시과와 과전법의 차이를 설명할 수 있어야 합니다."],
+"조선 전기":["통치 체제(6조·3사)와 사림의 등장 과정을 연결해 정리하세요."],
+"조선 후기":["붕당 정치의 전개와 탕평책, 수취 체제 개편(영정법·대동법·균역법)이 단골입니다.","실학과 서민 문화는 인물과 저서를 짝지어 외우는 것이 가장 빠릅니다."],
+"근대":["개항 이후는 사건의 순서가 곧 문제입니다. 연표를 직접 손으로 그려 보세요.","조약(강화도·조미·을사·한일신협약)의 내용과 결과를 구분해 정리하세요."],
+"일제 강점기":["1910년대·1920년대·1930년대 이후로 통치 방식과 민족 운동을 시기별 표로 정리하면 대부분 해결됩니다."],
+"현대":["정부 수립부터 민주화 운동까지 연도별 사건 순서를 확실히 잡으세요. 4·19, 5·18, 6월 민주 항쟁은 매년 나옵니다."],
+
+"통합적 관점":["네 가지 관점(시간·공간·사회·윤리)을 하나의 사례에 모두 적용해보는 연습이 그대로 문항이 됩니다."],
+"인간·사회·환경과 행복":["행복의 조건을 질 높은 정주 환경, 경제적 안정, 민주주의, 도덕적 실천으로 나눠 사례와 짝지으세요."],
+"자연환경과 인간":["기후·지형과 생활 양식의 연결, 그리고 자연을 보는 관점(인간 중심·생태 중심)의 대비가 핵심입니다."],
+"문화와 다양성":["문화 상대주의와 보편 윤리의 긴장 관계가 자주 출제됩니다. 극단적 문화 상대주의의 문제점을 설명할 수 있어야 합니다."],
+"생활공간과 사회":["산업화·도시화가 만든 변화와 그 문제점을 사례 중심으로 정리하세요."],
+"인권 보장과 헌법":["인권의 확장 과정과 기본권의 종류·제한 요건을 헌법 조항과 함께 익히세요."],
+"사회정의와 불평등":["정의관(자유주의·공동체주의)의 대비와 롤스의 정의론이 반복 출제됩니다."],
+"시장경제와 지속가능발전":["시장 실패와 정부 개입, 비교 우위에 따른 무역, 자산 관리의 3원칙이 핵심입니다.","그래프 해석 문항이 많으므로 수요·공급 곡선의 이동 요인을 정확히 구분하세요."],
+"세계화와 평화":["세계화의 양면성, 국제 분쟁의 원인, 소극적·적극적 평화 개념을 구분하세요."],
+"미래와 지속가능한 삶":["인구 문제와 자원 문제를 통계 자료와 함께 해석하는 훈련이 필요합니다."],
+
+"과학의 기초":["기본량과 유도량, 단위와 측정 표준의 개념 문항입니다. 놓치면 아까운 구간이니 교과서 첫 단원을 다시 읽으세요."],
+"물질과 규칙성":["빅뱅 이후 원소 생성 순서, 주기율표의 규칙성, 이온 결합과 공유 결합의 구분이 핵심입니다.","스펙트럼·주기율표·결합 모형 그림 자료가 반복됩니다. 자료 해석 연습이 곧 점수입니다.","지각과 생명체 구성 물질은 규산염 사면체와 단백질·핵산의 단위체를 연결해 이해하세요."],
+"시스템과 상호작용":["지구 시스템의 상호 작용과 물질·에너지 순환, 자유 낙하와 운동량·충격량, 세포막과 유전자 발현이 세 축입니다.","역학 시스템은 그래프(속도-시간, 힘-시간) 해석에서 갈립니다. 그래프 아래 넓이의 의미를 반드시 확인하세요."],
+"변화와 다양성":["산화·환원은 산소·전자의 이동으로 동시에 설명할 수 있어야 합니다.","중화 반응은 이온 수 변화 그래프가 단골입니다. 그래프를 직접 그려보며 익히세요.","지질 시대와 대멸종, 자연 선택에 의한 진화는 자료 제시형으로 나오므로 사례를 많이 접해두세요."],
+"환경과 에너지":["에너지 전환과 효율은 계산 문항이 섞입니다. 공식보다 에너지 보존의 흐름을 그림으로 그리세요.","발전 방식별 에너지 전환 과정과 신재생 에너지의 장단점을 표로 정리하면 대부분 해결됩니다."],
+"과학과 미래 사회":["감염병과 과학 기술의 쟁점은 자료 해석과 논증 판단 문항입니다. 근거와 주장을 구분해 읽는 연습을 하세요."],
+
+/* 사회탐구·과학탐구 단원별 처방 및 고3 선택과목 처방 */
+"언어와 매체":["음운·단어·문장·담화의 문법 지식이 매체 자료 해석과 함께 묶여 나옵니다. 문법은 개념 암기가 아니라 예문에 직접 적용해 보는 방식으로 정리하세요.","매체 문항은 자료 안의 정보(댓글·하이퍼링크·편집 의도)를 근거로만 판단해야 합니다. 배경지식으로 추측하면 함정에 걸립니다."],
+"확률과 통계":["경우의 수는 '중복이 허용되는가, 순서가 의미 있는가' 두 질문으로 도구를 먼저 정하세요. 식부터 세우면 틀립니다.","이항분포·정규분포는 표준화 과정을 손으로 쓰는 습관을 들이고, 표준정규분포표 읽는 실수를 줄이세요."],
+"미적분":["수열의 극한·급수, 미분법·적분법이 한 문항에 겹쳐 나옵니다. 합성함수·역함수 미분은 공식보다 '어떤 변수로 미분하는지'를 표시하며 푸세요.","치환적분·부분적분은 유형별로 치환을 먼저 결정하는 연습(문제당 30초)만 반복해도 정답률이 크게 오릅니다."],
+"기하":["이차곡선은 정의(거리의 합·차·같음)로 되돌아가면 대부분 풀립니다. 초점·준선을 좌표로 직접 찍어 보세요.","공간도형·벡터는 그림을 좌표로 옮기는 순간 계산 문제가 됩니다. 정사영과 내적은 각도를 먼저 표시하세요."],
+"현대의 삶과 실천 윤리":["이론 윤리(의무론·공리주의·덕 윤리)를 실천 문제에 적용하는 것이 이 단원의 전부입니다. 사상가별 핵심 명제를 한 줄로 요약해 두세요.","'누가 어떤 근거로 그렇게 주장했는가'를 구분하지 못하면 선택지에서 사상가가 뒤바뀐 함정에 걸립니다."],
+"생명과 윤리":["인공임신중절·안락사·뇌사·생명 복제는 쟁점별 찬반 논거를 표로 만들어 두면 문항 대부분이 해결됩니다.","사랑과 성 윤리는 보수·중도·자유주의 입장의 차이를 한 문장씩으로 구분해 두세요."],
+"사회와 윤리":["분배 정의(롤스·노직·왈처)와 교정 정의(사형제 찬반)는 매년 나옵니다. 사상가별 원칙을 사례에 적용해 보세요.","직업 윤리는 개념보다 사례 판단형이 많습니다. 청렴·전문직 윤리의 근거를 문장으로 말해 보는 연습을 하세요."],
+"과학과 윤리":["과학기술의 가치 중립성 논쟁(하이데거·요나스)과 책임 윤리가 핵심 축입니다.","정보 윤리(잊힐 권리·표현의 자유)와 환경 윤리(싱어·레건·테일러·레오폴드)는 인간 중심/생명 중심/생태 중심의 범위 차이로 정리하세요."],
+"문화와 윤리":["예술과 윤리(도덕주의·심미주의), 대중문화의 상업화, 의식주 윤리가 사례형으로 출제됩니다.","다문화 이론은 동화(용광로)·다문화(샐러드볼)·문화 다원주의(국수대접)의 비유를 정확히 구분해 두세요."],
+"평화와 공존의 윤리":["소통 윤리(하버마스의 담론 윤리)와 통일 비용·편익, 해외 원조(싱어·롤스·노직)가 반복 출제됩니다.","'원조는 의무인가 자선인가'를 사상가별로 나눠 정리하면 고난도 문항이 쉬워집니다."],
+"인간과 윤리 사상":["윤리 사상과 사회사상의 역할 구분, 인간 본성에 대한 관점 비교가 출발점입니다. 개념 정의를 정확히 외우세요."],
+"동양과 한국 윤리 사상":["유교(공자·맹자·순자·성리학·양명학·실학), 불교(연기·중관·유식·교종/선종), 도가(노자·장자)를 계보도로 그려 두세요.","한국 사상(원효·의천·지눌·이황·이이·정약용)은 '무엇을 강조했는가' 한 문장씩이면 충분합니다."],
+"서양 윤리 사상":["소피스트·소크라테스부터 덕 윤리·의무론·공리주의·실존주의·실용주의까지, 사상가마다 핵심 개념어 하나씩을 붙여 외우세요.","칸트와 밀은 매년 비교 대상으로 나옵니다. 행위의 옳음을 판단하는 기준이 어디에 있는지로 구분하세요."],
+"사회사상":["국가관(유교·아리스토텔레스·사회계약론), 민주주의와 자본주의의 전개, 칸트의 영구 평화론이 자주 나옵니다."],
+"국토 인식과 지리 정보":["고문헌·고지도에 담긴 국토관과 지리 정보의 유형(공간·속성·관계) 구분이 핵심입니다. GIS 중첩 분석 문항은 조건을 표로 옮겨 푸세요."],
+"지형 환경과 인간 생활":["하천·해안·카르스트·화산 지형은 형성 과정과 지형도 판독을 함께 묻습니다. 지형 단면도를 직접 그려 보세요.","'퇴적인가 침식인가, 상류인가 하류인가'만 정확히 잡아도 오답이 크게 줄어듭니다."],
+"기후 환경과 인간 생활":["기온·강수 그래프에서 지역을 찾아내는 훈련이 이 단원의 핵심입니다. 기후 요인(위도·수륙 분포·지형·해류)을 근거로 말해 보세요.","자연재해는 발생 시기와 피해 지역을 함께 묶어 정리하세요."],
+"거주 공간의 변화와 지역 개발":["촌락·도시의 구조 변화와 도시 체계, 지역 개발 방식(성장 거점 vs 균형 개발)의 장단점이 반복 출제됩니다."],
+"생산과 소비의 공간":["농업·공업의 입지 요인과 변화, 서비스업의 분화가 통계 지도와 함께 나옵니다. 그래프의 축과 단위를 먼저 확인하세요."],
+"인구 변화와 다문화 공간":["인구 피라미드 판독, 인구 이동, 저출산·고령화 대책이 핵심입니다. 시기별 인구 정책의 방향 변화를 정리해 두세요."],
+"우리나라의 지역 이해":["권역별 특성과 대표 산업·특산물을 지도에 표시하며 외우세요. 지역 특성 매칭형이 대부분입니다."],
+"세계화와 지역 이해":["지역 구분의 기준과 세계 지도의 투영법, 지리 정보의 활용이 도입 단원으로 출제됩니다."],
+"세계의 자연환경과 인간 생활":["기후 구분(열대·건조·온대·냉대·한대)과 대지형·소지형의 분포를 지도 위에서 익히세요.","기후 그래프와 위치를 연결하는 문항이 절반 이상입니다. 대표 도시를 몇 개 정해 기준으로 삼으세요."],
+"세계의 인문 환경과 인문 경관":["주요 종교의 발상지와 전파 경로, 세계의 인구·도시·식량 자원 분포가 핵심입니다."],
+"몬순 아시아와 오세아니아":["계절풍과 벼농사, 자원 분포와 산업 구조를 국가별로 묶어 정리하세요."],
+"건조 아시아와 북부 아프리카":["건조 기후의 생활 양식과 석유 자원의 분포·이동, 사막화 문제가 반복됩니다."],
+"유럽과 북부 아메리카":["산업 지역의 이동과 통합(EU·USMCA), 도시 구조의 특징을 비교하며 정리하세요."],
+"사하라 이남 아프리카와 중·남부 아메리카":["식민 지배의 흔적(플랜테이션·국경선)과 자원 개발, 도시화 문제가 자주 나옵니다."],
+"공존과 평화의 세계":["지역 분쟁의 원인을 종교·민족·자원으로 분류하고, 지도에서 위치를 함께 익히세요."],
+"동아시아 역사의 시작":["농경과 이동, 국가의 성립, 인구 이동의 흐름을 지도와 함께 정리하세요."],
+"동아시아 세계의 성립과 변화":["율령과 유교·불교의 확산, 인구 이동과 교역망을 나라별 연표로 나란히 놓아 보세요."],
+"동아시아의 사회 변동과 문화 교류":["17~19세기 은 유통과 교역, 서학의 전래, 각국의 사회 변동을 비교하는 문항이 핵심입니다."],
+"근대화 운동과 반제국주의 민족 운동":["한·중·일의 개항과 근대화 운동을 같은 시기끼리 가로로 비교하는 표를 만들면 대부분 해결됩니다."],
+"오늘날의 동아시아":["전후 처리와 냉전, 경제 성장, 그리고 역사 갈등(교과서·영토·위안부) 쟁점을 자료 해석형으로 대비하세요."],
+"인류의 출현과 문명의 발생":["4대 문명의 자연환경과 특징을 지도에 표시하며 비교하세요."],
+"동아시아 지역의 역사":["중국 왕조의 순서와 각 왕조의 통치 제도·대외 관계를 연표로 잡으면 절반은 끝납니다."],
+"서아시아·인도지역의 역사":["이슬람 세계의 확장과 인도 왕조의 흐름, 종교의 성립·전파를 함께 묶어 정리하세요."],
+"유럽·아메리카 지역의 역사":["그리스·로마부터 중세 봉건제, 르네상스·종교 개혁, 시민 혁명까지 흐름을 인과로 연결하세요.","'무엇이 무엇의 원인이었는가'를 말로 설명할 수 있으면 사료 문항이 쉬워집니다."],
+"제국주의와 두 차례 세계 대전":["제국주의 열강의 식민지 분할과 두 대전의 원인·결과를 지도와 연표로 함께 익히세요."],
+"현대 세계의 변화":["냉전의 전개와 해체, 탈식민과 지역 통합, 현대의 갈등을 시기순으로 정리하세요."],
+"민주주의와 헌법":["법의 이념과 민주주의 발전 과정, 헌법의 기본 원리를 조문과 함께 확인하세요.","'어떤 원리가 어떤 제도로 구현되는가'를 짝지어 두면 사례 판단형이 쉬워집니다."],
+"민주 국가와 정부":["정부 형태(대통령제·의원 내각제)의 비교와 우리나라 국가 기관의 권한이 핵심입니다. 권한의 주체를 헷갈리지 않게 표로 정리하세요."],
+"정치과정과 참여":["선거 제도(다수대표제·비례대표제)의 장단점과 정당·이익집단·언론의 역할이 반복 출제됩니다."],
+"개인 생활과 법":["민법의 기본 원리, 가족 관계(혼인·상속), 계약과 불법행위를 사례에 적용하는 연습이 필요합니다."],
+"사회생활과 법":["형법의 죄형법정주의와 형사 절차, 근로자의 권리를 절차 순서대로 익히세요."],
+"국제 관계와 한반도":["국제 사회를 보는 관점(현실주의·자유주의)과 국제기구의 역할, 국제법의 법원(法源)을 구분하세요."],
+"경제생활과 경제 문제":["기회비용과 합리적 선택은 매년 계산형으로 나옵니다. 명시적 비용과 암묵적 비용을 반드시 나눠 쓰세요."],
+"시장과 경제 활동":["수요·공급 곡선의 이동 요인과 잉여 변화가 핵심입니다. 그래프에 화살표를 직접 그리며 푸세요.","'가격이 변해서 이동'인지 '다른 요인이 변해서 곡선이 이동'인지 구분하지 못하면 절반을 놓칩니다."],
+"국가와 경제 활동":["실업률·물가지수·GDP 계산과 재정·통화 정책의 방향을 표로 정리하세요. 지표 계산 실수가 실점의 대부분입니다."],
+"세계 시장과 교역":["비교우위 계산과 환율 변동의 영향이 고정 출제입니다. 환율은 '누가 이득인가'를 문장으로 써 보세요."],
+"경제생활과 금융":["단리·복리 계산과 금융 상품의 특징(수익성·안전성·유동성)을 비교하는 문항이 나옵니다."],
+"사회·문화 현상의 탐구":["양적 연구와 질적 연구의 절차·자료 수집 방법 구분이 매년 나옵니다. 연구 사례를 읽고 변수와 가설을 표시하는 연습을 하세요."],
+"개인과 사회 구조":["사회 실재론과 명목론, 지위·역할·역할 갈등, 일탈 이론(아노미·낙인·차별 교제)을 사례로 구분하세요."],
+"문화와 일상생활":["문화 이해 태도(자문화 중심·문화 사대·상대주의)와 문화 변동의 요인·양상을 사례에 적용해 보세요."],
+"사회 계층과 불평등":["계급론과 계층론의 차이, 사회 이동 표 분석이 핵심입니다. 표 문항은 비율의 분모가 무엇인지 먼저 확인하세요."],
+"현대의 사회 변동":["사회 변동 이론(진화론·순환론)과 저출산·고령화·다문화 등 현대 문제의 대책을 연결해 정리하세요."],
+"역학과 에너지":["운동 그래프 해석, 운동량 보존, 열역학 법칙이 축입니다. 힘의 방향을 화살표로 그리지 않고 식부터 세우면 부호에서 틀립니다.","특수 상대성 이론은 '누가 관찰자인가'를 먼저 정하고 동시성·길이 수축·시간 지연을 적용하세요."],
+"물질과 전자기장":["에너지띠와 반도체, 전류의 자기 작용, 전자기 유도가 핵심입니다. 오른손 법칙은 손으로 직접 돌려 확인하는 습관을 들이세요."],
+"파동과 정보통신":["굴절·전반사, 전자기파, 파동의 간섭이 반복 출제됩니다. 파장·진동수·속력의 관계식을 그림에 표시하며 푸세요."],
+"화학의 첫걸음":["화학식량과 몰, 농도 계산이 이후 모든 단원의 기초입니다. 단위를 끝까지 적으며 계산하는 습관을 들이세요."],
+"원자의 세계":["원자의 구성 입자와 전자 배치, 주기율표의 경향성이 핵심입니다. 이온화 에너지의 예외(2족·15족)를 반드시 확인하세요."],
+"화학 결합과 분자의 세계":["결합의 종류와 극성, 분자 구조와 결합각을 그림으로 그려 익히세요. 루이스 구조를 직접 그리지 않으면 틀립니다."],
+"역동적인 화학 반응":["산 염기 중화 반응의 양적 관계와 산화·환원 반응식 완성이 고난도 문항의 핵심입니다. 표를 만들어 몰수로 추적하세요."],
+"생명 과학의 이해":["생물의 특성과 탐구 방법(대조군·변인 통제)이 출제됩니다. 실험 문항은 조작 변인을 먼저 표시하세요."],
+"사람의 물질대사":["동화·이화 작용과 기관계의 통합적 작용, 대사성 질환이 자료 해석형으로 나옵니다."],
+"항상성과 몸의 조절":["뉴런의 흥분 전도, 신경계와 호르몬, 방어 작용이 핵심입니다. 그래프의 축이 막전위인지 자극인지 먼저 확인하세요.","항상성 문항은 '증가하면 무엇이 억제되는가'라는 음성 피드백 회로를 그려 두면 대부분 풀립니다."],
+"유전":["가계도와 감수 분열, 돌연변이가 최고난도 구간입니다. 문제의 조건을 유전자형으로 모두 옮겨 적고 시작하세요.","'우열은 확실한가, 성염색체인가'를 배제법으로 하나씩 지워 나가는 훈련이 가장 효과적입니다."],
+"생태계와 상호 작용":["개체군의 생장 곡선, 군집의 천이, 에너지 흐름과 물질 순환을 그림으로 정리하세요."],
+"고체 지구":["판 구조론과 지질 시대, 대륙 이동의 증거가 핵심입니다. 고지자기 자료 해석은 지도 위에서 직접 이동시켜 보세요."],
+"대기와 해양":["기단·전선과 일기도, 해수의 성질과 대기 대순환이 축입니다. 위성 영상과 일기도를 함께 읽는 연습을 하세요.","엘니뇨·라니냐는 무역풍의 세기부터 출발해 수온·기압·강수의 변화를 순서대로 따라가면 헷갈리지 않습니다."],
+"우주":["별의 물리량과 H-R도, 외계 행성 탐사, 우주의 팽창이 반복 출제됩니다. 광도·표면 온도·반지름의 관계식을 그래프에 표시하며 푸세요."],
+"수학Ⅱ · 함수의 극한과 연속":["극한값 계산보다 '어떤 조건에서 존재하는가'를 묻는 문항이 어렵습니다. 좌극한과 우극한을 따로 써 보세요.","연속을 묻는 문항은 함숫값·극한값·일치 세 조건을 하나씩 확인하며 상수를 결정하는 연습이 필요합니다."],
+"수학Ⅱ · 적분":["정적분 계산은 실수 줄이기가 관건입니다. 절댓값이나 구간이 나뉜 적분은 반드시 그래프를 먼저 그리세요.","적분으로 정의된 함수는 양변을 미분하고 특정 값을 대입하는 두 수순이 정해져 있습니다. 이 순서를 손에 익히세요."],
+"기하 · 이차곡선":["포물선·타원·쌍곡선은 모두 정의(거리의 합·차·같음)로 되돌아가면 풀립니다. 초점과 준선을 좌표에 직접 찍어 보세요.","문제의 길이 조건을 그림 위에 모두 적어 넣고 시작하면 식이 저절로 세워집니다."],
+"기하 · 평면벡터":["성분 계산과 내적의 기하적 의미를 함께 익히세요. 내적은 각도를 표시하는 순간 쉬워집니다.","자취를 묻는 문항은 벡터식을 좌표로 바꾸면 원 또는 직선의 방정식이 됩니다."],
+"기하 · 공간도형과 공간좌표":["삼수선 정리와 정사영은 '어느 평면에 수직인가'를 그림에 표시하는 순간 계산 문제가 됩니다.","공간좌표 문항은 좌표축을 스스로 잡아 보는 연습이 가장 효과적입니다."],
+"역학적 상호 작용":["물체에 작용하는 힘을 빠짐없이 그리는 것에서 모든 문제가 시작됩니다. 자유 물체 도형을 반드시 손으로 그리세요.","열역학과 상대성 이론은 '어느 계인가, 누가 관찰자인가'를 먼저 정하면 헷갈리지 않습니다."],
+"전자기장":["전기장·전위·축전기는 식보다 그림입니다. 전기력선과 등전위선을 그려 방향을 눈으로 확인하세요.","전자기 유도는 자기 선속의 변화량이 전부입니다. 코일을 지나는 자기 선속이 늘어나는지 줄어드는지부터 판단하세요."],
+"파동과 물질의 성질":["간섭과 회절은 경로차와 위상차를 식으로 쓰는 습관이 정답률을 좌우합니다.","빛과 물질의 이중성은 광전 효과와 물질파를 한 쌍으로 묶어 정리하세요."],
+"물질의 세 가지 상태와 용액":["기체 법칙은 단위를 끝까지 적으며 계산해야 실수가 줄어듭니다. 부분 압력은 몰 분율로 접근하세요.","총괄성(끓는점 오름·어는점 내림·삼투압)은 입자 수에 비례한다는 원리 하나로 통합됩니다."],
+"반응엔탈피와 화학 평형":["헤스 법칙 문항은 반응식을 뒤집고 배수하는 과정을 표로 정리하면 부호 실수가 사라집니다.","평형 상수와 산 염기 평형은 초기-변화-평형(ICE) 표를 반드시 그려서 푸세요."],
+"반응속도와 촉매":["속도식은 실험 자료에서 농도를 두 배로 했을 때 속도가 몇 배가 되는지로 결정합니다. 표 비교가 핵심입니다.","촉매는 활성화 에너지만 바꾸고 반응엔탈피는 바꾸지 않는다는 점이 매년 선택지로 나옵니다."],
+"전기 화학과 이용":["산화수 변화를 먼저 표시하면 산화·환원 반응식 완성은 기계적인 작업이 됩니다.","전지와 전기 분해는 산화 전극·환원 전극을 그림에 표시하고 전자의 이동 방향을 화살표로 그리세요."],
+"생명 과학의 역사":["실험과 그 결론을 인물별로 한 줄씩 연결해 두면 대부분 해결됩니다."],
+"세포의 특성":["세포 소기관은 구조와 기능을 짝지어 외우고, 물질 수송은 농도 기울기와 에너지 사용 여부로 구분하세요.","효소 문항은 그래프의 축(기질 농도·온도·pH)이 무엇인지 먼저 확인해야 합니다."],
+"세포 호흡과 광합성":["해당 과정·TCA 회로·전자 전달계에서 만들어지는 ATP와 NADH의 수를 표로 정리하세요.","광합성의 명반응과 탄소 고정은 물질의 이동 경로를 그림으로 그려 연결하면 실험 자료 문항이 쉬워집니다."],
+"유전자의 발현과 조절":["전사와 번역은 방향(5'→3')과 코돈 읽는 틀을 정확히 잡는 것이 관건입니다.","오페론 문항은 조절 부위와 구조 유전자를 표시하고 물질이 있을 때·없을 때를 나눠 따져 보세요."],
+"생물의 진화와 다양성":["하디·바인베르크 평형 계산과 계통수 해석이 고정 출제입니다. 대립유전자 빈도부터 구하세요.","생물의 분류는 특징의 유무를 표로 만들어 공통 조상과의 거리를 판단하세요."],
+"생명 공학 기술과 인간 생활":["유전자 재조합의 순서(제한 효소 → 연결 효소 → 운반체 → 형질 전환)를 그림으로 외우세요."],
+"지구의 형성과 역장":["중력과 지자기는 위도에 따른 변화를 그래프로 기억하고, 지진파 주시 곡선은 도착 시간 차이로 거리를 구하는 연습을 하세요."],
+"지구 구성 물질과 자원":["광물의 감정 기준과 변성 작용의 온도·압력 조건을 표로 정리하면 대부분 해결됩니다."],
+"한반도의 지질":["지사 해석의 5원칙을 적용해 지질 단면도의 사건 순서를 매기는 연습이 가장 효과적입니다."],
+"해수의 운동과 순환":["해파와 조석은 주기·파장의 관계식을, 순환은 수온·염분도(T-S도)를 읽는 훈련이 필요합니다."],
+"대기의 운동과 순환":["단열 변화와 대기 안정도는 기온 감률 그래프에서 두 선의 기울기 비교로 결정됩니다.","지균풍·경도풍은 작용하는 힘을 화살표로 그려야 방향을 틀리지 않습니다."],
+"행성의 운동":["천구 좌표계는 관측자의 위치와 시간을 함께 그려야 합니다. 적경·적위와 방위각·고도를 구분하세요.","케플러 법칙과 행성의 겉보기 운동은 공전 궤도를 위에서 내려다본 그림으로 정리하세요."],
+"우리 은하와 우주의 구조":["21 cm 수소선과 회전 속도 곡선으로 은하의 구조를 추론하는 문항이 반복됩니다.","허블 법칙과 우주 배경 복사는 우주의 팽창이라는 하나의 흐름으로 묶어 이해하세요."],
+"기타":["이 문항의 영역이 아직 지정되지 않았습니다. 문제은행에서 영역을 지정하면 더 정확한 진단을 받을 수 있습니다."]
+};
+function coachFor(area){
+  if(COACH[area]) return COACH[area];
+  const base = String(area||"").replace(/\s*단답$/,"");
+  if(base !== area && COACH[base]) return COACH[base].concat(["단답형(주관식) 문항입니다. 답을 구한 뒤 문제가 요구한 형태(자연수·최댓값·서로소인 두 수의 합 등)로 바꿔 썼는지 마지막에 한 번 더 확인하세요."]);
+  return COACH["기타"];
+}
+
+/* ============================================================
+   3.5 정답표 — 스프레드시트의 '정답표' 시트에서 불러온다
+   ============================================================ */
+let KEYS = {};
+
+function examFromKey(key, rec){
+  const parts = key.split("|");
+  const grade = parts[0], year = Number(parts[1]), month = Number(parts[2]);
+  const subject = parts[3], option = parts[4] || null;
+  const answers = rec.answers;
+  let items = expandBlueprint(grade, subject, answers.length, option, year);
+  if(!items) return null;
+  if(rec.areas)  items = items.map((it,i)=> rec.areas[i]  ? {...it, area:  rec.areas[i]}  : it);
+  if(rec.topics) items = items.map((it,i)=> rec.topics[i] ? {...it, topic: rec.topics[i]} : it);
+  if(rec.forms)  items = items.map((it,i)=> rec.forms[i]  ? {...it, form:  rec.forms[i]}  : it);
+  return {grade, year, month, subject, option,
+          count: answers.length, items, answers,
+          points: rec.points ? rec.points.map(x=> x===""||x==null ? null : Number(x)) : new Array(answers.length).fill(null),
+          pending:false, seeded:true};
+}
+function applyKeys(keys){
+  KEYS = keys || {};
+  for(const key in KEYS){
+    const e = examFromKey(key, KEYS[key]);
+    if(e) S.bank[key] = e;
+  }
+}
+
+/* ============================================================
+   4. 저장소
+   ============================================================ */
+const NS = "hakpyeong-odap-map:v1";
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(NS+":"+k); return v==null? d : JSON.parse(v);}catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(NS+":"+k, JSON.stringify(v)); }catch(e){} }
+};
+
+let S = {
+  view: "take",
+  stu: store.get("stu",{no:"",name:""}),
+  bank: store.get("bank",{}),        // examId -> {grade,year,month,subject,option,count,answers[],points[],items[]}
+  attempts: store.get("attempts",[]),// [{id,examId,at,responses[]}]
+  pick: store.get("pick",{grade:"고1", year:thisYear, month:3, subject:"통합과학", option:null}),
+  draft: store.get("draft",{}),      // examId -> responses[]
+  focusAttempt: null,
+  growthSubject: null
+};
+function save(){ store.set("stu",S.stu); store.set("bank",S.bank); store.set("attempts",S.attempts); store.set("pick",S.pick); store.set("draft",S.draft); }
+
+/* 불러온 데이터에 빠진 항목이 있어도 화면이 깨지지 않도록 보정 */
+function repairBank(){
+  for(const k in S.bank){
+    const e = S.bank[k];
+    if(!e || typeof e !== "object"){ delete S.bank[k]; continue; }
+    const def = subjectDef(e.grade, e.subject, e.year);
+    if(!def){ delete S.bank[k]; continue; }
+    e.count = Number(e.count) || def.count;
+    if(!Array.isArray(e.items) || e.items.length !== e.count) e.items = expandBlueprint(e.grade, e.subject, e.count, e.option, e.year);
+    e.items = e.items.map(it=> it && it.area ? {area:it.area, topic:it.topic||"", form:it.form||"객관식"} : {area:"기타",topic:"",form:"객관식"});
+    if(!Array.isArray(e.answers) || e.answers.length !== e.count) e.answers = new Array(e.count).fill(null);
+    if(!Array.isArray(e.points)  || e.points.length  !== e.count) e.points  = new Array(e.count).fill(null);
+  }
+  S.attempts = S.attempts.filter(a=> a && a.examId && S.bank[a.examId] && Array.isArray(a.responses));
+}
+
+/* 학년을 바꾸면 없는 과목·선택과목이 남을 수 있으므로 매 렌더 전에 정리한다 */
+function normalizePick(){
+  const p = S.pick;
+  if(!GRADES.includes(p.grade)) p.grade = "고1";
+  if(!YEARS.includes(Number(p.year))) p.year = thisYear;
+  if(!MONTHS.includes(Number(p.month))) p.month = 3;
+  p.year = Number(p.year); p.month = Number(p.month);
+  const subs = subjectsFor(p.grade, p.year);
+  if(!subs.some(s=>s.name===p.subject)) p.subject = subs[0].name;
+  const def = subjectDef(p.grade, p.subject, p.year);
+  if(def.options){ if(!def.options.includes(p.option)) p.option = def.options[0]; }
+  else p.option = null;
+}
+function examId(p){ return [p.grade,p.year,p.month,p.subject,p.option||""].join("|"); }
+function examLabel(p){ return `${p.year}년 ${p.month}월 · ${p.grade} ${p.subject}` + (p.option?` (${p.option})`:""); }
+
+/* ============================================================
+   5. 채점 · 분석
+   ============================================================ */
+function gradeAttempt(exam, responses){
+  const items = exam.items;
+  const rows = items.map((it,i)=>{
+    const given = responses[i];
+    const key = exam.answers[i];
+    const answered = given!=null && given!=="";
+    const correct = key==="*" ? true : (answered && key!=null && String(given).trim() === String(key).trim());
+    return {n:i+1, area:it.area, topic:it.topic, form:it.form, given, key, answered, correct,
+            point: exam.points && exam.points[i]!=null ? Number(exam.points[i]) : null};
+  });
+  const scored = rows.filter(r=>r.key!=null && r.key!=="");
+  const right = scored.filter(r=>r.correct).length;
+  const rate = scored.length ? right/scored.length : 0;
+  const hasPoints = exam.points && exam.points.some(p=>p!=null && p!=="");
+  let raw=null, totalPts=null;
+  if(hasPoints){
+    raw = rows.reduce((a,r)=> a + (r.correct && r.point ? r.point : 0), 0);
+    totalPts = rows.reduce((a,r)=> a + (r.point||0), 0);
+  }
+  // 영역별
+  const byArea = {};
+  rows.forEach(r=>{
+    if(r.key==null || r.key==="") return;
+    (byArea[r.area] = byArea[r.area] || {area:r.area, n:0, right:0, wrong:[]});
+    byArea[r.area].n++;
+    if(r.correct) byArea[r.area].right++; else byArea[r.area].wrong.push(r.n);
+  });
+  const areas = Object.values(byArea).map(a=>({...a, rate:a.n? a.right/a.n : 0}));
+  areas.sort((x,y)=> x.rate - y.rate || y.n - x.n);
+  return {rows, right, scoredCount:scored.length, rate, raw, totalPts, hasPoints, areas,
+          blanks: rows.filter(r=>!r.answered).length};
+}
+function absGrade(scale, raw){
+  if(!scale || raw==null) return null;
+  for(const [cut,g] of scale) if(raw>=cut) return g;
+  return 9;
+}
+function severity(rate){ return rate < 0.5 ? "critical" : rate < 0.75 ? "watch" : "good"; }
+function sevLabel(rate){ return rate < 0.5 ? "집중 보완" : rate < 0.75 ? "점검 필요" : "안정"; }
+function fillClass(rate){ return rate < 0.5 ? "low" : rate < 0.75 ? "mid" : "high"; }
+function pct(x){ return Math.round(x*100); }
+
+/* 같은 과목의 과거 응시에서 반복 취약 영역 찾기 */
+function chronicAreas(subject, grade, upTo){
+  const hist = S.attempts
+    .filter(a=>{ const e=S.bank[a.examId]; return e && e.subject===subject && e.grade===grade; })
+    .map(a=>({a, e:S.bank[a.examId]}))
+    .sort((p,q)=> (p.e.year-q.e.year)||(p.e.month-q.e.month));
+  const idx = upTo ? hist.findIndex(h=>h.a.id===upTo) : hist.length-1;
+  const window = hist.slice(Math.max(0, idx-2), idx+1);
+  if(window.length < 2) return [];
+  const tally = {};
+  window.forEach(h=>{
+    const g = gradeAttempt(h.e, h.a.responses);
+    g.areas.forEach(ar=>{
+      tally[ar.area] = tally[ar.area] || {area:ar.area, low:0, seen:0};
+      tally[ar.area].seen++;
+      if(ar.rate < 0.7) tally[ar.area].low++;
+    });
+  });
+  return Object.values(tally).filter(t=>t.seen>=2 && t.low===t.seen).map(t=>({area:t.area, times:t.seen}));
+}
+
+/* ============================================================
+   6. 정답 파싱
+   ============================================================ */
+const CIRCLE = {"①":"1","②":"2","③":"3","④":"4","⑤":"5","➀":"1","➁":"2","➂":"3","➃":"4","➄":"5"};
+function normalizeAnswerText(t){
+  return t.replace(/[①②③④⑤➀➁➂➃➄]/g, m=>CIRCLE[m]);
+}
+function parseKeys(text, count){
+  const t = normalizeAnswerText(text).replace(/[.,)\]|·:;]/g," ");
+  const nums = (t.match(/-?\d+/g)||[]).map(Number);
+  if(!nums.length) return {ok:false, msg:"숫자를 찾지 못했습니다."};
+
+  const seqAt = (step)=>{
+    if(nums.length !== count*step) return false;
+    for(let i=0;i<count;i++) if(nums[i*step] !== i+1) return false;
+    return true;
+  };
+  if(seqAt(3)){
+    const answers=[], points=[];
+    for(let i=0;i<count;i++){ answers.push(String(nums[i*3+1])); points.push(nums[i*3+2]); }
+    return {ok:true, answers, points, how:"번호 · 정답 · 배점"};
+  }
+  if(seqAt(2)){
+    const answers=[];
+    for(let i=0;i<count;i++) answers.push(String(nums[i*2+1]));
+    return {ok:true, answers, points:null, how:"번호 · 정답"};
+  }
+  if(nums.length === count){
+    return {ok:true, answers:nums.map(String), points:null, how:"정답만 순서대로"};
+  }
+  if(nums.length === count*2){
+    // 번호가 1..N이 아니어도 짝수개면 뒤 항목을 정답으로 시도
+    const answers=[]; for(let i=0;i<count;i++) answers.push(String(nums[i*2+1]));
+    return {ok:true, answers, points:null, how:"짝 단위로 해석(번호 · 정답)", warn:true};
+  }
+  return {ok:false, msg:`숫자 ${nums.length}개를 찾았습니다. ${count}문항 기준으로 ${count}개(정답만), ${count*2}개(번호+정답), ${count*3}개(번호+정답+배점) 중 하나여야 합니다.`};
+}
+function parsePoints(text, count){
+  const nums = (normalizeAnswerText(text).replace(/[.,)\]|·:;]/g," ").match(/\d+/g)||[]).map(Number);
+  if(nums.length === count) return {ok:true, points:nums};
+  if(nums.length === count*2){ const p=[]; for(let i=0;i<count;i++) p.push(nums[i*2+1]); return {ok:true, points:p}; }
+  return {ok:false, msg:`배점 ${count}개가 필요한데 숫자 ${nums.length}개를 찾았습니다.`};
+}
+
+/* ============================================================
+   7. 렌더 유틸
+   ============================================================ */
+const el = (tag, attrs, ...kids)=>{
+  const n = document.createElement(tag);
+  if(attrs) for(const k in attrs){
+    const v = attrs[k];
+    if(v==null||v===false) continue;
+    if(k==="class") n.className=v;
+    else if(k==="html") n.innerHTML=v;
+    else if(k.startsWith("on")) n.addEventListener(k.slice(2).toLowerCase(), v);
+    else n.setAttribute(k, v===true? "": v);
+  }
+  kids.flat().forEach(k=>{ if(k==null||k===false) return; n.appendChild(typeof k==="object"? k : document.createTextNode(String(k))); });
+  return n;
+};
+const $ = s=>document.querySelector(s);
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ============================================================
+   8. 화면 — 탭
+   ============================================================ */
+const VIEWS = [
+  {id:"take",   label:"답안 입력"},
+  {id:"result", label:"채점 결과"},
+  {id:"growth", label:"성장 추이"},
+  {id:"bank",   label:"문제은행"},
+  {id:"data",   label:"기록 관리"}
+];
+function renderTabs(){
+  const nav = $("#mx-tabs"); nav.textContent="";
+  VIEWS.forEach(v=>{
+    nav.appendChild(el("button",{
+      "aria-current": S.view===v.id ? "true" : "false",
+      onClick: ()=>{ S.view=v.id; render(); }
+    }, v.label));
+  });
+}
+
+/* ---------- 시험 선택기 ---------- */
+function pickerNode(onChange){
+  const p = S.pick;
+  const subs = subjectsFor(p.grade, p.year);
+  if(!subs.find(s=>s.name===p.subject)) p.subject = subs[0].name;
+  const def = subjectDef(p.grade, p.subject, p.year);
+  if(def.options && !def.options.includes(p.option)) p.option = def.options[0];
+  if(!def.options) p.option = null;
+
+  const mk = (label, value, list, key, fmt)=> el("label",{}, label,
+    el("select",{onChange:e=>{ S.pick[key] = isNaN(list[0]) ? e.target.value : Number(e.target.value); save(); onChange(); }},
+      ...list.map(v=>el("option",{value:v, selected: String(v)===String(value)}, fmt? fmt(v): v))));
+
+  const box = el("div",{class:"picker"},
+    mk("학년", p.grade, GRADES, "grade"),
+    mk("시행 연도", p.year, YEARS, "year", y=>y+"년"),
+    mk("시행 월", p.month, MONTHS, "month", m=>m+"월"),
+    mk("과목", p.subject, subs.map(s=>s.name), "subject"),
+    def.options ? mk("선택과목", p.option, def.options, "option") : null
+  );
+  return box;
+}
+
+/* ============================================================
+   9. 화면 — 답안 입력
+   ============================================================ */
+function viewTake(root){
+  const p = S.pick;
+  const def = subjectDef(p.grade, p.subject, p.year);
+  const id = examId(p);
+  let exam = S.bank[id];
+
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"어떤 시험을 봤나요?"),
+      el("p",{},"학년·연도·월·과목을 고르면 그 시험의 문항 구성이 불러와집니다.")),
+    el("div",{class:"card pad"}, pickerNode(()=>render()))
+  ));
+
+  if(!exam){
+    root.appendChild(el("section",{class:"block"},
+      el("div",{class:"card pad"},
+        el("div",{class:"notice"},
+          el("b",{}, examLabel(p)),
+          " 의 정답이 아직 등록되지 않았습니다. 답안은 지금 입력해 둘 수 있고, 정답이 등록되면 자동으로 채점됩니다."),
+        el("div",{class:"row", style:"margin-top:14px"},
+          el("button",{class:"btn primary", onClick:()=>{ S.view="bank"; render(); }},"정답 등록하러 가기"),
+          el("a",{class:"btn", href:ebsiLink(p.grade), target:"_blank", rel:"noopener"},"EBSi에서 문제지·정답 내려받기")
+        )
+      )
+    ));
+  }
+
+  const items = exam ? exam.items : expandBlueprint(p.grade, p.subject, def.count, p.option, p.year);
+  const count = exam ? exam.count : def.count;
+  const responses = (S.draft[id] || new Array(count).fill(null)).slice(0,count);
+  while(responses.length < count) responses.push(null);
+
+  const bar = el("i",{style:"width:0%"});
+  const counter = el("span",{class:"mono small muted"});
+  function refreshProgress(){
+    const done = responses.filter(v=>v!=null && v!=="").length;
+    bar.style.width = (count? done/count*100 : 0)+"%";
+    counter.textContent = `${done} / ${count}`;
+  }
+
+  const grid = el("div",{class:"omr"});
+  items.forEach((it,i)=>{
+    const n = i+1;
+    const row = el("div",{class:"q"}, el("span",{class:"n"}, n));
+    if(it.form === "단답형"){
+      const inp = el("input",{class:"sa mono", type:"text", inputmode:"numeric", value: responses[i]??"",
+        "aria-label":`${n}번 단답형 답`,
+        onInput:e=>{ responses[i] = e.target.value.trim()||null; S.draft[id]=responses; save(); refreshProgress(); }});
+      row.appendChild(inp);
+    } else {
+      const bubbles = el("div",{class:"bubbles"});
+      for(let c=1;c<=5;c++){
+        const b = el("button",{class:"bub", type:"button", "aria-pressed": String(responses[i])===String(c),
+          "aria-label":`${n}번 ${c}번 선택`,
+          onClick:()=>{
+            responses[i] = String(responses[i])===String(c) ? null : String(c);
+            [...bubbles.children].forEach((x,j)=>x.setAttribute("aria-pressed", String(responses[i])===String(j+1)));
+            S.draft[id]=responses; save(); refreshProgress();
+          }}, c);
+        bubbles.appendChild(b);
+      }
+      row.appendChild(bubbles);
     }
-    return { render };
+    row.appendChild(el("span",{class:"topic", title:`${it.area} · ${it.topic}`}, it.area));
+    grid.appendChild(row);
+  });
+  refreshProgress();
+
+  const marchCaveat = (p.month===3 && p.grade==="고1" && (p.subject==="통합과학"||p.subject==="통합사회"||p.subject==="수학"));
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"},
+      el("h2",{}, examLabel(p)),
+      el("p",{}, def.confident ? "문항별 영역이 청사진에 맞춰 표시됩니다." : "수학은 회차별 배치 차이가 큽니다. 문제은행에서 영역을 조정하면 진단이 정확해집니다.")),
+    marchCaveat ? el("div",{class:"notice", style:"margin-bottom:12px"},
+      el("b",{},"고1 3월 학력평가는 중학교 과정 범위입니다. "),
+      "표시된 영역은 고등학교 단원 기준이라 실제 시험지와 다를 수 있습니다. 문제은행에서 문항별 영역을 고쳐 저장하세요.") : null,
+    el("div",{class:"card pad"},
+      el("div",{class:"row", style:"margin-bottom:14px"},
+        exam && exam.answers.some(x=>x!=null&&x!=="")
+          ? el("span",{class:"pill ok"}, exam.seeded ? "EBSi 정답 내장" : "정답 등록됨") : null,
+        el("div",{class:"grow"}, el("div",{class:"progressbar"}, bar)),
+        counter,
+        el("button",{class:"btn sm ghost", onClick:()=>{ for(let i=0;i<count;i++) responses[i]=null; S.draft[id]=responses; save(); render(); }},"모두 지우기")
+      ),
+      grid,
+      el("div",{class:"row", style:"margin-top:18px; justify-content:flex-end"},
+        el("span",{class:"small muted grow"},
+          exam ? (S.stu.name ? "" : "학번과 이름을 넣으면 선생님께 자동 제출됩니다.")
+               : "정답 미등록 — 저장만 되고 채점은 보류됩니다."),
+        el("button",{class:"btn primary", onClick:()=>{
+          const a = {id:"a"+Date.now(), examId:id, at:new Date().toISOString(), responses:responses.slice()};
+          if(!S.bank[id]){
+            S.bank[id] = {grade:p.grade, year:p.year, month:p.month, subject:p.subject, option:p.option,
+                          count, items, answers:new Array(count).fill(null), points:new Array(count).fill(null), pending:true};
+          }
+          S.attempts.push(a); S.focusAttempt=a.id; delete S.draft[id]; save();
+          S.view = "result"; render(); content.scrollTo(0,0);
+          submitAttempt(a);
+        }}, "채점하기")
+      )
+    )
+  ));
+}
+
+/* ============================================================
+   10. 화면 — 채점 결과
+   ============================================================ */
+function viewResult(root){
+  if(!S.attempts.length){
+    root.appendChild(el("section",{class:"block"}, el("div",{class:"card empty"},
+      "아직 응시 기록이 없습니다. ",
+      el("button",{class:"btn sm", onClick:()=>{S.view="take";render();}},"답안 입력으로 가기"))));
+    return;
+  }
+  const sorted = S.attempts.slice().sort((a,b)=> b.at.localeCompare(a.at));
+  const cur = sorted.find(a=>a.id===S.focusAttempt) || sorted[0];
+  const exam = S.bank[cur.examId];
+
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"row"},
+      el("div",{class:"grow"},
+        el("div",{class:"eyebrow"},"채점 결과"),
+        el("h2",{style:"font-family:'Gowun Batang',serif;font-size:20px;margin-top:2px"}, examLabel(exam))),
+      el("select",{onChange:e=>{ S.focusAttempt=e.target.value; render(); }},
+        ...sorted.map(a=>el("option",{value:a.id, selected:a.id===cur.id},
+          `${examLabel(S.bank[a.examId])} — ${new Date(a.at).toLocaleDateString("ko-KR")}`)))
+    )
+  ));
+
+  if(!exam.answers.some(x=>x!=null && x!=="")){
+    root.appendChild(el("section",{class:"block"}, el("div",{class:"card pad"},
+      el("div",{class:"notice"},el("b",{},"정답이 아직 등록되지 않았습니다."),
+        " 문제은행에서 이 시험의 정답을 등록하면 이 답안이 곧바로 채점됩니다."),
+      el("div",{class:"row",style:"margin-top:12px"},
+        el("button",{class:"btn primary", onClick:()=>{S.view="bank"; S.pick={grade:exam.grade,year:exam.year,month:exam.month,subject:exam.subject,option:exam.option}; save(); render();}},"정답 등록하기")))));
+    return;
+  }
+
+  const g = gradeAttempt(exam, cur.responses);
+  const def = subjectDef(exam.grade, exam.subject, exam.year);
+  const grade = def && def.abs && g.hasPoints ? absGrade(def.abs, g.raw) : null;
+
+  /* --- 요약 --- */
+  const stats = el("div",{class:"stats"},
+    el("div",{class:"stat"}, el("div",{class:"k"},"정답률"),
+      el("div",{class:"v"}, pct(g.rate), el("small",{},"%")),
+      el("div",{class:"s"}, `${g.right} / ${g.scoredCount}문항`)),
+    g.hasPoints ? el("div",{class:"stat"}, el("div",{class:"k"},"원점수"),
+      el("div",{class:"v"}, g.raw, el("small",{}," / "+g.totalPts)),
+      el("div",{class:"s"}, "등록된 배점 기준")) : null,
+    grade ? el("div",{class:"stat"}, el("div",{class:"k"},"절대평가 등급"),
+      el("div",{class:"v"}, grade, el("small",{},"등급")),
+      el("div",{class:"s"}, exam.subject==="영어"?"영어 절대평가 기준":"한국사 절대평가 기준")) : null,
+    el("div",{class:"stat"}, el("div",{class:"k"},"가장 약한 영역"),
+      el("div",{class:"v", style:"font-size:19px; font-family:inherit; font-weight:600"}, g.areas[0] ? g.areas[0].area : "—"),
+      el("div",{class:"s"}, g.areas[0] ? `정답률 ${pct(g.areas[0].rate)}% · ${g.areas[0].n}문항` : "")),
+    g.blanks ? el("div",{class:"stat"}, el("div",{class:"k"},"미입력"),
+      el("div",{class:"v"}, g.blanks, el("small",{},"문항")),
+      el("div",{class:"s"},"오답으로 계산됨")) : null
+  );
+  root.appendChild(el("section",{class:"block"}, stats));
+
+  /* --- 문항 지도 --- */
+  const chips = el("div",{class:"chips"});
+  g.rows.forEach(r=>{
+    const cls = (r.key==null||r.key==="") ? "chip blank" : r.correct ? "chip ok" : "chip no";
+    chips.appendChild(el("div",{class:cls, title:`${r.n}번 · ${r.area} · ${r.topic}\n내 답 ${r.given??"—"} / 정답 ${r.key??"—"}`},
+      el("b",{},r.n), r.correct? "○" : (r.key==null||r.key===""? "·" : "✕")));
+  });
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"문항 지도"), el("p",{},"○ 정답 · ✕ 오답 — 칸에 마우스를 올리면 영역과 내 답이 보입니다.")),
+    el("div",{class:"card pad"}, chips)));
+
+  /* --- 영역별 정답률 --- */
+  const bars = el("div",{class:"bars"});
+  g.areas.slice().sort((a,b)=>b.rate-a.rate).forEach(a=>{
+    bars.appendChild(el("div",{class:"bar-row"},
+      el("span",{class:"name", title:a.area}, a.area),
+      el("div",{class:"bar-track"}, el("div",{class:"bar-fill "+fillClass(a.rate), style:`width:${Math.max(2,pct(a.rate))}%`})),
+      el("span",{class:"val"}, `${pct(a.rate)}% (${a.right}/${a.n})`)
+    ));
+  });
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"영역별 정답률"), el("p",{},"빨강 50% 미만 · 주황 75% 미만 · 초록 75% 이상")),
+    el("div",{class:"card pad"}, bars)));
+
+  /* --- 진단과 처방 --- */
+  const chronic = chronicAreas(exam.subject, exam.grade, cur.id);
+  const weak = g.areas.filter(a=>a.rate < 0.75).slice(0,4);
+  const diagBox = el("div",{});
+  if(!weak.length){
+    diagBox.appendChild(el("div",{class:"diag good"}, el("div",{class:"sev"}),
+      el("div",{}, el("h4",{},"모든 영역이 75% 이상입니다."),
+        el("p",{},"이번 회차에서 뚜렷한 취약 영역은 없습니다. 틀린 문항의 오답 원인을 '몰라서 / 실수로 / 시간이 없어서'로 나눠 기록해두면 다음 회차에서 무엇을 지켜야 할지가 분명해집니다."))));
+  }
+  weak.forEach(a=>{
+    const isChronic = chronic.find(c=>c.area===a.area);
+    const tips = coachFor(a.area);
+    diagBox.appendChild(el("div",{class:"diag "+severity(a.rate)},
+      el("div",{class:"sev"}),
+      el("div",{class:"grow"},
+        el("h4",{}, a.area,
+          el("span",{class:"pill "+(a.rate<0.5?"no":"warn")}, sevLabel(a.rate)),
+          el("span",{class:"pill neutral mono"}, `${a.right}/${a.n} · ${pct(a.rate)}%`),
+          isChronic ? el("span",{class:"pill no"}, `최근 ${isChronic.times}회 연속 취약`) : null),
+        a.wrong.length ? el("p",{}, el("span",{class:"muted"},"틀린 문항 "), el("span",{class:"mono"}, a.wrong.join(", ")+"번")) : null,
+        el("ul",{}, ...tips.map(t=>el("li",{},t)))
+      )));
+  });
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"무엇을 더 공부해야 하나"),
+      el("p",{},"정답률이 낮은 영역부터, 이 영역에서 실제로 무엇이 문제인지와 함께.")),
+    diagBox));
+
+  /* --- 오답 목록 --- */
+  const wrong = g.rows.filter(r=>!r.correct && r.key!=null && r.key!=="");
+  if(wrong.length){
+    const tb = el("table",{class:"tbl"},
+      el("thead",{}, el("tr",{}, el("th",{},"번호"), el("th",{},"영역"), el("th",{},"유형"), el("th",{},"내 답"), el("th",{},"정답"), el("th",{},"메모"))),
+      el("tbody",{}, ...wrong.map(r=>el("tr",{},
+        el("td",{class:"num mono"}, r.n),
+        el("td",{}, r.area),
+        el("td",{class:"muted small"}, r.topic),
+        el("td",{class:"num mono", style:"color:var(--no)"}, r.given ?? "미입력"),
+        el("td",{class:"num mono", style:"color:var(--ok)"}, r.key),
+        el("td",{}, el("input",{type:"text", style:"width:100%; font-size:13px", placeholder:"오답 원인 (몰라서 / 실수 / 시간 부족)",
+          value:(cur.notes&&cur.notes[r.n])||"",
+          onInput:e=>{ cur.notes = cur.notes||{}; cur.notes[r.n]=e.target.value; save(); }}))
+      ))));
+    root.appendChild(el("section",{class:"block"},
+      el("div",{class:"sec-head"}, el("h2",{},"오답 노트"), el("p",{},"원인을 적어두면 성장 추이에서 같은 실수가 반복되는지 보입니다.")),
+      el("div",{class:"card pad scrollx"}, tb),
+      el("div",{class:"row", style:"margin-top:12px"},
+        el("a",{class:"btn sm", href:ebsiLink(exam.grade), target:"_blank", rel:"noopener"},"EBSi에서 이 시험 해설 보기"))));
+  }
+}
+
+/* ============================================================
+   11. 화면 — 성장 추이
+   ============================================================ */
+function lineChart(series, opts){
+  // series: [{label, x, y(0~1), meta}]
+  const W=680, H=200, PL=42, PR=14, PT=16, PB=30;
+  const n = series.length;
+  const xs = i => n<=1 ? PL+(W-PL-PR)/2 : PL + (W-PL-PR)*i/(n-1);
+  const ys = v => PT + (H-PT-PB)*(1-v);
+  const wrap = el("div",{class:"chart-wrap"});
+  const tip = el("div",{class:"tip"});
+  const svg = document.createElementNS(SVG_NS,"svg");
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("class","chart");
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label", (opts&&opts.aria)||"회차별 정답률 추이");
+  const NS2=SVG_NS;
+  const mk=(t,at)=>{ const e=document.createElementNS(NS2,t); for(const k in at) e.setAttribute(k,at[k]); return e; };
+
+  [0,0.25,0.5,0.75,1].forEach(v=>{
+    svg.appendChild(mk("line",{x1:PL,x2:W-PR,y1:ys(v),y2:ys(v),class:"grid","stroke-dasharray": v===0?"":"3 4"}));
+    const t=mk("text",{x:PL-8,y:ys(v)+4,class:"axis","text-anchor":"end"}); t.textContent=Math.round(v*100); svg.appendChild(t);
+  });
+  if(n>1){
+    const d = series.map((p,i)=>`${i?"L":"M"}${xs(i)},${ys(p.y)}`).join(" ");
+    const area = d + ` L${xs(n-1)},${ys(0)} L${xs(0)},${ys(0)} Z`;
+    const grad = mk("linearGradient",{id:"g"+Math.random().toString(36).slice(2), x1:"0",y1:"0",x2:"0",y2:"1"});
+    grad.appendChild(mk("stop",{offset:"0%", "stop-color":"var(--accent)", "stop-opacity":".22"}));
+    grad.appendChild(mk("stop",{offset:"100%", "stop-color":"var(--accent)", "stop-opacity":"0"}));
+    const defs = mk("defs",{}); defs.appendChild(grad); svg.appendChild(defs);
+    svg.appendChild(mk("path",{d:area, fill:`url(#${grad.id})`}));
+    svg.appendChild(mk("path",{d, fill:"none", stroke:"var(--accent)", "stroke-width":"2", "stroke-linejoin":"round","stroke-linecap":"round"}));
+  }
+  const labelStep = Math.max(1, Math.ceil(n/9));
+  series.forEach((p,i)=>{
+    const last = i===n-1;
+    svg.appendChild(mk("circle",{cx:xs(i), cy:ys(p.y), r: last?5.5:4.5, fill: last?"var(--accent)":"var(--surface)",
+      stroke:"var(--accent)", "stroke-width":"2"}));
+    if(i % labelStep === 0 || last){
+      const t=mk("text",{x:xs(i), y:H-10, class:"xlab","text-anchor": i===0? "start" : (last? "end" : "middle")});
+      t.textContent=p.label; svg.appendChild(t);
+    }
+    const hit = mk("rect",{x:xs(i)-16, y:PT-8, width:32, height:H-PT-PB+16, fill:"transparent"});
+    hit.addEventListener("mouseenter",()=>{
+      tip.textContent = p.meta; tip.classList.add("on");
+      tip.style.left = (xs(i)/W*100)+"%"; tip.style.top = (ys(p.y)/H*100)+"%";
+      tip.style.transform = "translate(-50%,-135%)";
+    });
+    hit.addEventListener("mouseleave",()=>tip.classList.remove("on"));
+    svg.appendChild(hit);
+  });
+  if(n>1){
+    const lastP = series[n-1];
+    const t = mk("text",{x:xs(n-1), y:ys(lastP.y)-12, class:"lbl","text-anchor":"end","font-weight":"600"});
+    t.textContent = pct(lastP.y)+"%"; svg.appendChild(t);
+  }
+  wrap.appendChild(svg); wrap.appendChild(tip);
+  return wrap;
+}
+
+function viewGrowth(root){
+  const graded = S.attempts.filter(a=>{ const e=S.bank[a.examId]; return e && e.answers.some(x=>x!=null&&x!==""); });
+  if(!graded.length){
+    root.appendChild(el("section",{class:"block"}, el("div",{class:"card empty"},"채점된 기록이 2회 이상 쌓이면 과목별 성장 추이가 그려집니다.")));
+    return;
+  }
+  const bySub = {};
+  graded.forEach(a=>{
+    const e = S.bank[a.examId];
+    const key = e.grade+" "+e.subject;
+    (bySub[key] = bySub[key]||[]).push({a,e});
+  });
+  Object.values(bySub).forEach(arr=>arr.sort((p,q)=>(p.e.year-q.e.year)||(p.e.month-q.e.month)||p.a.at.localeCompare(q.a.at)));
+
+  const subKeys = Object.keys(bySub).sort();
+  if(S.growthSubject && !bySub[S.growthSubject]) S.growthSubject = null;
+
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"과목별 성장 추이"),
+      el("p",{},"세로축은 정답률(%)입니다. 배점이 달라도 회차 간 비교가 되도록 정답률로 그립니다."),
+      el("span",{class:"grow"}),
+      el("div",{class:"inline-sel"}, el("span",{},"과목"),
+        el("select",{"aria-label":"성장 추이를 볼 과목", onChange:e=>{ S.growthSubject = e.target.value || null; save(); render(); }},
+          el("option",{value:"", selected: !S.growthSubject}, "전체 (" + subKeys.length + "과목)"),
+          ...subKeys.map(k=>el("option",{value:k, selected: S.growthSubject===k}, k)))))));
+
+  const shownSubs = S.growthSubject ? [[S.growthSubject, bySub[S.growthSubject]]] : Object.entries(bySub);
+  shownSubs.forEach(([key, arr])=>{
+    const pts = arr.map(({a,e})=>{
+      const g = gradeAttempt(e, a.responses);
+      return {label:`${String(e.year).slice(2)}년 ${e.month}월`, y:g.rate,
+              meta:`${e.year}년 ${e.month}월 · 정답률 ${pct(g.rate)}% (${g.right}/${g.scoredCount})`, g, e};
+    });
+    const first = pts[0], last = pts[pts.length-1];
+    const delta = pts.length>1 ? last.y-first.y : null;
+
+    // 영역별 최근 vs 이전 비교
+    let areaTable = null;
+    if(pts.length>1){
+      const prev = pts[pts.length-2].g, now = last.g;
+      const names = [...new Set([...prev.areas, ...now.areas].map(a=>a.area))];
+      const rows = names.map(nm=>{
+        const p = prev.areas.find(a=>a.area===nm), c = now.areas.find(a=>a.area===nm);
+        return {nm, p: p? p.rate : null, c: c? c.rate : null, d: (p&&c)? c.rate-p.rate : null};
+      }).filter(r=>r.c!=null).sort((x,y)=> (x.d??0)-(y.d??0));
+      areaTable = el("table",{class:"tbl"},
+        el("thead",{},el("tr",{},el("th",{},"영역"),el("th",{},"직전 회차"),el("th",{},"최근 회차"),el("th",{},"변화"))),
+        el("tbody",{}, ...rows.map(r=>el("tr",{},
+          el("td",{}, r.nm),
+          el("td",{class:"num mono muted"}, r.p==null?"—":pct(r.p)+"%"),
+          el("td",{class:"num mono"}, pct(r.c)+"%"),
+          el("td",{class:"num mono", style: r.d==null?"":(r.d>0.001?"color:var(--ok)":r.d<-0.001?"color:var(--no)":"")},
+            r.d==null? "—" : (r.d>0?"▲ +":r.d<0?"▼ ":"– ")+Math.abs(pct(r.d))+"%p")
+        ))));
+    }
+
+    const chronic = chronicAreas(arr[0].e.subject, arr[0].e.grade, null);
+
+    root.appendChild(el("section",{class:"block"},
+      el("div",{class:"card pad"},
+        el("div",{class:"row", style:"margin-bottom:10px"},
+          el("h3",{style:"font-size:16px; font-weight:600"}, key),
+          el("span",{class:"pill neutral mono"}, `${pts.length}회 응시`),
+          delta!=null ? el("span",{class:"pill "+(delta>0.001?"ok":delta<-0.001?"no":"neutral")},
+            (delta>0?"▲ +":delta<0?"▼ ":"– ")+Math.abs(pct(delta))+"%p") : null,
+          el("span",{class:"grow"}),
+          el("span",{class:"small muted mono"}, `최근 ${pct(last.y)}%`)
+        ),
+        lineChart(pts, {aria:`${key} 회차별 정답률 추이`}),
+        chronic.length ? el("div",{class:"notice", style:"margin-top:14px"},
+          el("b",{},"반복 취약 영역 — "), chronic.map(c=>c.area).join(", "),
+          ". 최근 회차에서 계속 70% 미만입니다. 이번 주 학습의 우선순위로 잡으세요.") : null,
+        areaTable ? el("details",{class:"help", style:"margin-top:14px"},
+          el("summary",{},"영역별 변화 자세히 보기"),
+          el("div",{class:"body scrollx"}, areaTable)) : null
+      )));
+  });
+}
+
+/* ============================================================
+   12. 화면 — 문제은행 (정답 등록)
+   ============================================================ */
+function viewBank(root){
+  const p = S.pick;
+  const def = subjectDef(p.grade, p.subject, p.year);
+  const id = examId(p);
+  const existing = S.bank[id];
+  const items = existing ? existing.items : expandBlueprint(p.grade, p.subject, def.count, p.option, p.year);
+  const count = existing ? existing.count : def.count;
+
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"정답 등록"),
+      el("p",{},"정답은 스프레드시트의 ‘정답표’ 시트에서 불러옵니다. 새 회차는 EBSi 정답표를 붙여넣으면 시트에 함께 저장됩니다.")),
+    el("div",{class:"card pad"},
+      pickerNode(()=>render()),
+      el("div",{class:"row", style:"margin-top:12px"},
+        el("a",{class:"btn sm", href:ebsiLink(p.grade), target:"_blank", rel:"noopener"},
+          `EBSi ${p.grade} 기출문제 열기`),
+        existing && !existing.pending ? el("span",{class:"pill ok"},"정답 등록됨") : el("span",{class:"pill neutral"},"미등록")
+      ))
+  ));
+
+  const ta = el("textarea",{placeholder:
+`예시 — 아래 셋 중 어떤 형태든 됩니다 (${count}문항 기준)
+
+① 정답만 순서대로
+3 5 1 2 4 …
+
+② 번호와 정답
+1 ③  2 ⑤  3 ①  4 ②  …
+
+③ 번호·정답·배점
+1 ③ 2
+2 ⑤ 3
+3 ① 2  …`});
+  const preview = el("div",{});
+  const status = el("div",{class:"small muted"});
+
+  function doParse(saveIt){
+    const r = parseKeys(ta.value, count);
+    preview.textContent="";
+    if(!r.ok){ status.textContent = "⚠ "+r.msg; status.style.color="var(--no)"; return; }
+    status.textContent = `해석 방식: ${r.how}${r.warn?" (확인 필요)":""} — ${count}문항`;
+    status.style.color = r.warn ? "var(--warn)" : "var(--ok)";
+
+    const tb = el("table",{class:"tbl"},
+      el("thead",{},el("tr",{},el("th",{},"번호"),el("th",{},"정답"),el("th",{},"배점"),el("th",{},"영역"),el("th",{},"유형"))),
+      el("tbody",{}, ...items.map((it,i)=>el("tr",{},
+        el("td",{class:"num mono"}, i+1),
+        el("td",{class:"num mono", style:"font-weight:600"}, r.answers[i]),
+        el("td",{class:"num mono muted"}, r.points? r.points[i] : "—"),
+        el("td",{}, el("input",{type:"text", value:it.area, style:"width:100%;font-size:13px",
+          onInput:e=>{ it.area = e.target.value; }})),
+        el("td",{class:"muted small"}, it.topic + (it.form==="단답형"? " · 단답형":""))
+      ))));
+    preview.appendChild(el("details",{class:"help", open: !saveIt},
+      el("summary",{},`해석 결과 확인 — ${count}문항 (영역은 여기서 수정할 수 있습니다)`),
+      el("div",{class:"body scrollx"}, tb)));
+
+    if(saveIt){
+      const pts = r.points || (existing ? existing.points : new Array(count).fill(null));
+      S.bank[id] = {grade:p.grade, year:p.year, month:p.month, subject:p.subject, option:p.option,
+        count, items, answers:r.answers, points: pts, pending:false};
+      save();
+      status.textContent = "스프레드시트에 저장 중…"; status.style.color = "var(--ink3)";
+      callServer("saveKey", {key:id, answers:r.answers,
+                             points:(pts||[]).map(x=> x==null? "" : x),
+                             areas: items.map(it=>it.area),
+                             topics: items.map(it=>it.topic||""),
+                             forms: items.map(it=>it.form||"")})
+        .then(()=>{ setNet("정답표에 저장했습니다","ok"); })
+        .catch(()=>{ setNet("정답표 저장 실패 — 이 기기에만 저장됨","no"); });
+      render(); content.scrollTo(0,0);
+    }
+  }
+  if(existing && existing.answers.some(x=>x!=null&&x!=="")){
+    ta.value = existing.answers.map((a,i)=>`${i+1} ${a}${existing.points&&existing.points[i]!=null?" "+existing.points[i]:""}`).join("\n");
+  }
+
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"card pad"},
+      el("div",{class:"eyebrow", style:"margin-bottom:8px"}, examLabel(p)+` · ${count}문항`),
+      ta,
+      el("div",{class:"row", style:"margin-top:12px"},
+        el("button",{class:"btn", onClick:()=>doParse(false)},"미리 확인"),
+        el("button",{class:"btn primary", onClick:()=>doParse(true)},"정답 저장"),
+        existing ? el("button",{class:"btn ghost sm", onClick:()=>{
+          if(confirm("이 시험의 정답 등록을 지웁니다. 응시 기록은 남습니다.")){ delete S.bank[id].answers; S.bank[id].answers=new Array(count).fill(null); S.bank[id].pending=true; save(); render(); }
+        }},"정답 지우기") : null,
+        el("span",{class:"grow"}), status),
+      preview
+    )));
+
+  /* 배점만 따로 */
+  root.appendChild(el("section",{class:"block"},
+    el("details",{class:"help"},
+      el("summary",{},"배점을 따로 입력하기 (원점수·등급 계산용)"),
+      el("div",{class:"body"},
+        el("p",{},"배점을 넣지 않으면 정답률만 계산됩니다. 영어·한국사는 배점을 넣으면 절대평가 등급까지 나옵니다."),
+        (()=>{
+          const pta = el("textarea",{style:"min-height:80px", placeholder:`배점 ${count}개를 순서대로 (예: 2 2 3 2 3 …)`});
+          const pst = el("div",{class:"small muted", style:"margin-top:8px"});
+          if(existing && existing.points && existing.points.some(x=>x!=null)) pta.value = existing.points.join(" ");
+          return el("div",{}, pta, el("div",{class:"row", style:"margin-top:10px"},
+            el("button",{class:"btn sm primary", onClick:()=>{
+              const r = parsePoints(pta.value, count);
+              if(!r.ok){ pst.textContent="⚠ "+r.msg; pst.style.color="var(--no)"; return; }
+              if(!S.bank[id]){ pst.textContent="⚠ 정답을 먼저 등록하세요."; pst.style.color="var(--no)"; return; }
+              S.bank[id].points = r.points; save(); render();
+            }},"배점 저장"),
+            el("button",{class:"btn sm", onClick:()=>{
+              const per = def.total/count;
+              pta.value = new Array(count).fill(Math.round(per*10)/10).join(" ");
+              pst.textContent = `균등 배점 ${Math.round(per*10)/10}점으로 채웠습니다. 실제 배점과 다를 수 있습니다.`;
+              pst.style.color="var(--warn)";
+            }},"균등 배점 채우기"), pst));
+        })()
+      ))));
+
+  /* 등록 현황 */
+  const list = Object.entries(S.bank).sort((a,b)=> (b[1].year-a[1].year)||(b[1].month-a[1].month));
+  if(list.length){
+    root.appendChild(el("section",{class:"block"},
+      el("div",{class:"sec-head"}, el("h2",{},"등록 현황"), el("p",{},`시험 ${list.length}개`)),
+      el("div",{class:"card pad scrollx"},
+        el("table",{class:"tbl"},
+          el("thead",{},el("tr",{},el("th",{},"시험"),el("th",{},"문항"),el("th",{},"정답"),el("th",{},"배점"),el("th",{},"응시"),el("th",{},""))),
+          el("tbody",{}, ...list.map(([k,e])=>{
+            const n = S.attempts.filter(a=>a.examId===k).length;
+            const hasA = e.answers.some(x=>x!=null&&x!=="");
+            const hasP = e.points && e.points.some(x=>x!=null&&x!=="");
+            return el("tr",{},
+              el("td",{}, examLabel(e)),
+              el("td",{class:"num mono"}, e.count),
+              el("td",{}, hasA? el("span",{class:"pill ok"}, e.seeded? "EBSi 내장":"직접 등록") : el("span",{class:"pill neutral"},"미등록")),
+              el("td",{}, hasP? el("span",{class:"pill ok"},"있음") : el("span",{class:"pill neutral"},"없음")),
+              el("td",{class:"num mono"}, n||"—"),
+              el("td",{}, el("button",{class:"btn sm ghost", onClick:()=>{
+                S.pick={grade:e.grade,year:e.year,month:e.month,subject:e.subject,option:e.option}; save(); render(); content.scrollTo(0,0);
+              }},"열기")));
+          })))
+      )));
+  }
+}
+
+/* ============================================================
+   13. 화면 — 기록 관리
+   ============================================================ */
+function viewData(root){
+  const payload = ()=>JSON.stringify({v:2, stu:S.stu, bank:S.bank, attempts:S.attempts}, null, 1);
+  const ta = el("textarea",{style:"min-height:120px", placeholder:"백업해 둔 내용을 붙여넣고 [불러오기]를 누르세요."});
+  const st = el("div",{class:"small muted"});
+
+  const unsent = S.attempts.filter(a=>!a.submitted && S.bank[a.examId] &&
+                                      S.bank[a.examId].answers.some(x=>x!=null&&x!==""));
+
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"선생님 스프레드시트와 맞추기"),
+      el("p",{},"채점하면 자동으로 제출됩니다. 기기를 바꿨거나 제출이 실패했을 때 여기서 맞추세요.")),
+    el("div",{class:"card pad"},
+      el("div",{class:"row"},
+        el("button",{class:"btn primary", onClick:async()=>{
+          if(!S.stu.name){ st.textContent="⚠ 위쪽에 학번과 이름을 먼저 입력하세요."; st.style.color="var(--no)"; return; }
+          st.textContent="불러오는 중…"; st.style.color="var(--ink3)";
+          const n = await refreshHistory(true);
+          st.textContent = n===null ? "⚠ 서버에 연결하지 못했습니다." : `내 기록 ${n}건을 가져왔습니다.`;
+          st.style.color = n===null ? "var(--no)" : "var(--ok)";
+        }},"내 기록 불러오기"),
+        unsent.length ? el("button",{class:"btn", onClick:async()=>{
+          st.textContent="제출 중…"; st.style.color="var(--ink3)";
+          let ok=0; for(const a of unsent){ if(await submitAttempt(a, true)) ok++; }
+          st.textContent = `${ok} / ${unsent.length}건 제출했습니다.`;
+          st.style.color = ok===unsent.length ? "var(--ok)" : "var(--warn)";
+          render();
+        }}, `제출 안 된 ${unsent.length}건 다시 제출`) : null,
+        el("span",{class:"grow"}), st),
+      el("div",{class:"notice", style:"margin-top:14px"},
+        el("b",{},"기록은 선생님 스프레드시트에 쌓입니다. "),
+        "같은 학번과 이름으로 접속하면 다른 기기에서도 이어서 볼 수 있습니다. 같은 회차를 다시 제출하면 이전 기록을 덮어씁니다.")
+    )));
+
+  root.appendChild(el("section",{class:"block"},
+    el("details",{class:"help"},
+      el("summary",{},"이 기기에 저장된 내용 백업하기"),
+      el("div",{class:"body"},
+        el("div",{class:"row", style:"margin-bottom:10px"},
+          el("button",{class:"btn sm", onClick:async()=>{
+            const data = payload();
+            try{ await navigator.clipboard.writeText(data); st.textContent="클립보드에 복사했습니다."; st.style.color="var(--ok)"; }
+            catch(e){ ta.value = data; st.textContent="아래 칸의 내용을 복사해 보관하세요."; st.style.color="var(--warn)"; }
+          }},"백업 복사"),
+          el("button",{class:"btn sm", onClick:()=>{
+            let d; try{ d = JSON.parse(ta.value); }catch(e){ st.textContent="⚠ 형식을 읽을 수 없습니다."; st.style.color="var(--no)"; return; }
+            if(!d || !d.attempts){ st.textContent="⚠ 기록이 없습니다."; st.style.color="var(--no)"; return; }
+            const have = new Set(S.attempts.map(a=>a.id));
+            let n=0; d.attempts.forEach(a=>{ if(!have.has(a.id)){ S.attempts.push(a); n++; } });
+            if(d.stu && !S.stu.name) S.stu = d.stu;
+            repairBank(); save(); render();
+            st.textContent=`기록 ${n}건을 불러왔습니다.`; st.style.color="var(--ok)";
+          }},"불러오기")),
+        ta))));
+
+  /* 응시 기록 목록 */
+  const sorted = S.attempts.slice().sort((a,b)=>b.at.localeCompare(a.at));
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"응시 기록"), el("p",{},`${sorted.length}건`)),
+    el("div",{class:"card pad scrollx"},
+      sorted.length ? el("table",{class:"tbl"},
+        el("thead",{},el("tr",{},el("th",{},"응시일"),el("th",{},"시험"),el("th",{},"정답률"),el("th",{},"가장 약한 영역"),el("th",{},"제출"),el("th",{},""))),
+        el("tbody",{}, ...sorted.map(a=>{
+          const e = S.bank[a.examId];
+          if(!e) return el("tr",{},el("td",{colspan:6, class:"muted"},"삭제된 시험"));
+          const scored = e.answers.some(x=>x!=null&&x!=="");
+          const g = scored? gradeAttempt(e, a.responses) : null;
+          return el("tr",{},
+            el("td",{class:"mono small"}, new Date(a.at).toLocaleDateString("ko-KR")),
+            el("td",{}, examLabel(e)),
+            el("td",{class:"num mono"}, g? pct(g.rate)+"%" : "미채점"),
+            el("td",{class:"small"}, g&&g.areas[0]? `${g.areas[0].area} ${pct(g.areas[0].rate)}%` : "—"),
+            el("td",{}, a.submitted? el("span",{class:"pill ok"},"완료") : el("span",{class:"pill warn"},"대기")),
+            el("td",{}, el("div",{class:"row"},
+              el("button",{class:"btn sm ghost", onClick:()=>{ S.focusAttempt=a.id; S.view="result"; render(); content.scrollTo(0,0); }},"보기"),
+              el("button",{class:"btn sm ghost", onClick:()=>{
+                if(confirm("이 응시 기록을 지웁니다.")){ S.attempts = S.attempts.filter(x=>x.id!==a.id); save(); render(); }
+              }},"삭제"))));
+        }))) : el("div",{class:"empty"},"아직 응시 기록이 없습니다.")
+    )));
+
+  root.appendChild(el("section",{class:"block"},
+    el("details",{class:"help"},
+      el("summary",{},"이 앱은 어떻게 동작하나 — 정답·영역·저장 위치"),
+      el("div",{class:"body"},
+        el("p",{},"정답은 EBSi 기출문제 페이지가 제공하는 회차별 정답표에서 문항 번호와 정답만 옮긴 것입니다. 2025~2026학년도 고1·고2·고3 141회차가 들어 있습니다. 문제지와 해설은 저작권이 있는 자료여서 포함하지 않고, 각 화면의 링크로 EBSi 원본을 열도록 했습니다."),
+        el("p",{},"문항별 영역·유형은 전국연합학력평가의 고정된 출제 구조를 바탕으로 만든 청사진입니다. 영어(18~45번 유형 배치)와 한국사(시대순 배열)는 회차가 바뀌어도 거의 그대로 유지되므로 신뢰도가 높습니다. 국어·통합사회·통합과학은 영역 단위로는 안정적이지만 세부 배치가 조금씩 달라질 수 있고, 수학은 회차별 차이가 가장 큽니다."),
+        el("p",{},"정답 등록 화면의 표에서 문항별 영역을 직접 고쳐 저장할 수 있습니다. 실제 시험지와 맞춰두면 취약점 진단이 훨씬 정확해집니다. 선생님이 직접 등록한 정답은 내장 정답이 덮어쓰지 않습니다."),
+        el("p",{},"고3은 국어가 공통 1~34번 + 선택 35~45번, 수학이 공통 1~22번 + 선택 23~30번 구조여서 선택과목별로 따로 저장됩니다. 2025년 11월 회차는 수능 홀수형 기준입니다."),
+        el("p",{},"기록은 선생님의 구글 스프레드시트에 저장됩니다. ‘응시기록’ 시트에는 회차별 결과가 한 줄씩, ‘영역별기록’ 시트에는 같은 결과가 영역 단위로 펼쳐져 쌓이므로 피벗 테이블이나 차트로 반 전체를 바로 볼 수 있습니다."),
+        el("p",{class:"muted"},"학번과 이름이 모두 일치할 때만 지난 기록을 불러옵니다. 링크를 아는 누구나 접속할 수 있는 웹앱이므로, 민감한 내용은 적지 마세요.")
+      ))));
+}
+
+/* ============================================================
+   14. 부트
+   ============================================================ */
+function render(){
+  normalizePick(); save();
+  renderTabs();
+  const root = $("#mx-main"); root.textContent="";
+  const a=$("#mx-stuNo"), b=$("#mx-stuName");
+  if(a.value !== (S.stu.no||"")) a.value = S.stu.no||"";
+  if(b.value !== (S.stu.name||"")) b.value = S.stu.name||"";
+  ({take:viewTake, result:viewResult, growth:viewGrowth, bank:viewBank, data:viewData})[S.view](root);
+}
+/* ---------- 스프레드시트(Apps Script)와 주고받기 ---------- */
+const GAS = true; /* 온라인(Vercel 프록시 /api/mock) 모드 */
+async function parseRes_(r){
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const t = await r.text();
+  let o; try{ o = JSON.parse(t); }catch(e){ throw new Error("서버 응답 해석 실패"); }
+  if(o && o.ok === false && o.error) throw new Error(o.error);
+  return o;
+}
+function callServer(fn){
+  const args = [].slice.call(arguments, 1);
+  if(fn === "bootstrap")
+    return fetch("/api/mock?action=bootstrap").then(parseRes_);
+  if(fn === "getHistory")
+    return fetch("/api/mock?action=getHistory&studentNo=" + encodeURIComponent(args[0]||"") +
+                 "&studentName=" + encodeURIComponent(args[1]||"")).then(parseRes_);
+  if(fn === "saveAttempt" || fn === "saveKey")
+    return fetch("/api/mock?action=" + fn, {
+      method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify(args[0]||{})
+    }).then(parseRes_);
+  return Promise.reject(new Error("unknown action " + fn));
+}
+function setNet(text, kind){
+  const n = $("#mx-net"); if(!n) return;
+  n.textContent = text; n.className = "pill " + (kind||"neutral");
+}
+
+/* 채점 결과를 선생님 스프레드시트로 보낸다 */
+async function submitAttempt(a, quiet){
+  const exam = S.bank[a.examId];
+  if(!exam || !exam.answers.some(x=>x!=null&&x!=="")) return false;
+  if(!S.stu.name){ if(!quiet) setNet("이름을 넣으면 제출됩니다","warn"); return false; }
+  const g = gradeAttempt(exam, a.responses);
+  const def = subjectDef(exam.grade, exam.subject, exam.year);
+  const gr = (def && def.abs && g.hasPoints) ? absGrade(def.abs, g.raw) : null;
+  const body = {
+    studentNo:S.stu.no||"", studentName:S.stu.name,
+    grade:exam.grade, year:exam.year, month:exam.month, subject:exam.subject, option:exam.option||"",
+    count:exam.count, scored:g.scoredCount, right:g.right, rate:pct(g.rate),
+    raw: g.hasPoints? g.raw : null, totalPts: g.hasPoints? g.totalPts : null, grade5: gr,
+    weakArea: g.areas[0]? g.areas[0].area : "", weakRate: g.areas[0]? pct(g.areas[0].rate) : null,
+    wrong: g.rows.filter(r=>!r.correct && r.key!=null && r.key!=="").map(r=>r.n),
+    responses: a.responses.map(x=> x==null? "" : x),
+    areas: g.areas.map(x=>({area:x.area, n:x.n, right:x.right, rate:pct(x.rate), wrong:x.wrong}))
+  };
+  if(!quiet) setNet("제출 중…","neutral");
+  try{
+    const r = await callServer("saveAttempt", body);
+    a.submitted = r.id; save();
+    if(!quiet) setNet("제출 완료","ok");
+    return true;
+  }catch(e){
+    a.submitted = null; save();
+    if(!quiet) setNet("제출 실패 — [기록 관리]에서 다시 시도","no");
+    return false;
+  }
+}
+
+/* 내 지난 기록을 스프레드시트에서 가져온다 */
+async function refreshHistory(force){
+  if(!S.stu.name) return 0;
+  try{
+    const r = await callServer("getHistory", S.stu.no||"", S.stu.name);
+    let added = 0;
+    r.rows.forEach(row=>{
+      const key = [row.grade,row.year,row.month,row.subject,row.option||""].join("|");
+      if(!S.bank[key]) return;
+      if(S.attempts.some(a=>a.submitted===row.id)) return;
+      const local = S.attempts.find(a=>a.examId===key && !a.submitted);
+      if(local){ local.submitted = row.id; return; }
+      S.attempts.push({id:"s"+row.id, examId:key, at:row.at,
+                       responses:(row.responses||[]).map(x=> x===""? null : x), submitted:row.id});
+      added++;
+    });
+    if(added || force){ save(); render(); }
+    return r.rows.length;
+  }catch(e){ return null; }
+}
+
+let stuTimer = null;
+function onStudentInput(){
+  S.stu.no   = $("#mx-stuNo").value.trim();
+  S.stu.name = $("#mx-stuName").value.trim();
+  save();
+  clearTimeout(stuTimer);
+  stuTimer = setTimeout(()=>{ if(S.stu.name) refreshHistory(); }, 900);
+}
+function attachInputs(){
+  var a = $("#mx-stuNo"), b = $("#mx-stuName");
+  if(a) a.addEventListener("input", onStudentInput);
+  if(b) b.addEventListener("input", onStudentInput);
+}
+
+/* ---------- 시작 ---------- */
+async function boot(){
+  repairBank(); render();
+  if(!GAS){ setNet("오프라인 — 저장되지 않음","no"); return; }
+  setNet("정답 불러오는 중…","neutral");
+  try{
+    const r = await callServer("bootstrap");
+    applyKeys(r.keys);
+    repairBank(); save(); render();
+    setNet("정답 " + r.count + "회차", "ok"); booted = true;
+    if(S.stu.name) await refreshHistory();
+  }catch(e){
+    setNet("정답을 불러오지 못했습니다","no");
+    const m = $("#mx-main");
+    m.insertBefore(el("div",{class:"notice", style:"margin-bottom:16px;border-left-color:var(--no);background:var(--no-soft)"},
+      el("b",{},"스프레드시트에서 정답을 불러오지 못했습니다. "),
+      "선생님께 알려주세요 — 스프레드시트 메뉴 [모의고사 성적 분석하기 → 시트 초기화 → 정답 넣기]를 실행해야 합니다."), m.firstChild);
+  }
+}
+
+
+/* ===== 허브 진입점 ===== */
+var booted = false;
+var SKELETON =
+  '<div class="mx">' +
+    '<header class="top"><div class="top-in"><div class="brand">' +
+      '<h1>모의고사 성적 분석하기</h1>' +
+      '<span class="tag">개인별 성장 척도 확인</span>' +
+      '<div class="who">' +
+        '<input id="mx-stuNo" type="text" placeholder="학번" autocomplete="off" inputmode="numeric" aria-label="학번">' +
+        '<input id="mx-stuName" type="text" placeholder="이름" autocomplete="off" aria-label="이름">' +
+        '<span id="mx-net" class="pill neutral">연결 중…</span>' +
+      '</div>' +
+    '</div>' +
+    '<nav class="tabs" id="mx-tabs"></nav>' +
+    '</div></header>' +
+    '<div class="shell" id="mx-main"></div>' +
+  '</div>';
+function open(group, item){
+  content.classList.remove("frame-mode");
+  content.innerHTML = SKELETON;
+  attachInputs();
+  render();
+  if(!booted) boot();
+}
+return { render: open };
   })();
 
   /* ========================================================
