@@ -1075,6 +1075,7 @@
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
       { id:'gicho-survey', name:'기초 조사서', desc:'학생 기초 상담 조사서를 기록·보관합니다. 개인정보가 많아 접근 비밀번호로 암호화하여 저장합니다(3학년부 공유).' },
       { id:'gicho-form', name:'기초 조사서(설문 응답)', desc:'학생이 구글 폼으로 제출한 「고3 기초 조사서」 응답을 모아 봅니다. 학생을 누르면 상세 카드로, 표 보기·검색·CSV·인쇄를 지원합니다. (앱 비밀번호로 보호)' },
+      { id:'mock-exam', name:'모의고사 분석하기', desc:'학년·연도·월·과목을 고르면 EBSi 정답(2021~2026, 141회차)으로 자동 채점하고, 영역별 정답률·취약 영역 처방·회차별 성장 추이를 보여 줍니다.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -1207,6 +1208,7 @@
     if(item.id==='univ-map'){ UnivMap.render(group,item); return; }
     if(item.id==='gicho-survey'){ GichoSurvey.render(group,item); return; }
     if(item.id==='gicho-form'){ GichoForm.render(group,item); return; }
+    if(item.id==='mock-exam'){ MockExam.render(group,item); return; }
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
     if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
@@ -4039,6 +4041,28 @@
       const el=document.createElement('style'); el.id='gf-style'; el.textContent=css; document.head.appendChild(el);
     }
 
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 모의고사 분석하기
+     — 별도 배포된 Apps Script 웹앱(EBSi 정답 141회차 내장, 채점·분석·
+       성장추이)을 iframe으로 내장한다. 웹앱 doGet 이 XFrameOptionsMode.ALLOWALL
+       이라 외부 오리진에서 프레임 삽입이 허용되며, 내부 google.script.run
+       백엔드 통신도 그대로 동작한다(허브·프록시 수정 불필요).
+     ======================================================== */
+  const MockExam = (function(){
+    const SRC='https://script.google.com/macros/s/AKfycbxvw_g26SqbWMmHoilpfYW07T2dZv80Dd9V7SogVXP1ns9SEYkQ4pOZyQ21p9z_X7vs7Q/exec';
+    function render(group,item){
+      content.classList.add('frame-mode');
+      content.innerHTML='';
+      const fr=document.createElement('iframe');
+      fr.className='adm-frame';
+      fr.title='모의고사 성적 분석하기';
+      fr.src=SRC;
+      fr.setAttribute('allow','clipboard-write');
+      content.appendChild(fr);
+    }
     return { render };
   })();
 
