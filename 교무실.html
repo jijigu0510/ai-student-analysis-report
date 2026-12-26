@@ -1074,6 +1074,7 @@
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
       { id:'gicho-survey', name:'기초 조사서', desc:'학생 기초 상담 조사서를 기록·보관합니다. 개인정보가 많아 접근 비밀번호로 암호화하여 저장합니다(3학년부 공유).' },
+      { id:'gicho-form', name:'기초 조사서(설문 응답)', desc:'학생이 구글 폼으로 제출한 「고3 기초 조사서」 응답을 모아 봅니다. 학생을 누르면 상세 카드로, 표 보기·검색·CSV·인쇄를 지원합니다. (앱 비밀번호로 보호)' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -1205,6 +1206,7 @@
     if(item.id==='adm-schedule'){ AdmSchedule.render(group,item); return; }
     if(item.id==='univ-map'){ UnivMap.render(group,item); return; }
     if(item.id==='gicho-survey'){ GichoSurvey.render(group,item); return; }
+    if(item.id==='gicho-form'){ GichoForm.render(group,item); return; }
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
     if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
@@ -3840,6 +3842,201 @@
       vault=await loadVault();
       if(cryptoKey){ if(vault){ try{ model=await decObj(cryptoKey, vault.data); if(!model||!model.students) model={students:[]}; }catch(_){ } } renderApp(); return; }
       if(!vault) renderSetup(); else renderUnlock();
+    }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 기초 조사서(설문 응답) — 구글 폼 응답 시트 표시
+     브라우저 → /api/calendar?action=form_responses (앱 비번·토큰 보호, 읽기전용)
+     ======================================================== */
+  const GichoForm = (function(){
+    const API='/api/calendar';
+    let curGroup=null, curItem=null;
+    let data=null;                 // {headers,rows,formUrl,editUrl,sheetUrl,count,updated}
+    let sel=-1, view='card', query='';
+
+    // 상세 카드 그룹 (키 = 폼 질문 제목 = 응답 시트 머리글)
+    const GROUPS=[
+      {h:'인적사항', keys:['학번','이름','생년월일','성별','연락처(학생 본인)','거주형태','집 주소']},
+      {h:'보호자',   keys:['보호자 성함','보호자와의 관계','보호자 연락처']},
+      {h:'진학',     keys:['희망 진로','희망 대학 및 학과','야자(야간자율학습) 참석 희망 여부','학생부종합전형 특별반 참여 희망 여부']},
+      {h:'기타',     keys:['건강 특이사항','사회배려대상자 여부','담임 선생님께 하고 싶은 말']},
+    ];
+    const TS_KEYS=['타임스탬프','Timestamp'];
+
+    function api(params){
+      const qs=new URLSearchParams(params||{}).toString();
+      return fetch(API+(qs?('?'+qs):''),{method:'GET'}).then(async r=>{
+        const txt=await r.text(); let j;
+        try{ j=JSON.parse(txt);}catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
+      });
+    }
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function colIdx(t){ return (data&&data.headers)?data.headers.indexOf(t):-1; }
+    function colLike(sub){ if(!data||!data.headers) return -1; for(let i=0;i<data.headers.length;i++){ if(data.headers[i].indexOf(sub)>=0) return i; } return -1; }
+    function cell(r,t){ const i=colIdx(t); return i>=0?r[i]:''; }
+    function hakbunIdx(){ const i=colIdx('학번'); return i>=0?i:colLike('학번'); }
+    function nameIdx(){ const i=colIdx('이름'); return i>=0?i:colLike('이름'); }
+    function tsIdx(){ for(const k of TS_KEYS){ const i=colIdx(k); if(i>=0) return i; } return data&&data.headers&&data.headers.length?0:-1; }
+
+    function ordered(){
+      if(!data||!data.rows) return [];
+      const hi=hakbunIdx(), ni=nameIdx();
+      let arr=data.rows.map((r,i)=>i);
+      if(query){ const v=query.toLowerCase(); arr=arr.filter(i=>{ const r=data.rows[i]; return (((ni>=0?r[ni]:'')+' '+(hi>=0?r[hi]:'')).toLowerCase().indexOf(v)>=0); }); }
+      arr.sort((a,b)=>{ const ka=hi>=0?data.rows[a][hi]:'', kb=hi>=0?data.rows[b][hi]:''; return String(ka).localeCompare(String(kb),'ko',{numeric:true}); });
+      return arr;
+    }
+
+    function toCSV(){
+      const q=v=>{ v=String(v==null?'':v); return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+      return '\ufeff'+[data.headers.map(q).join(',')].concat(data.rows.map(r=>r.map(q).join(','))).join('\r\n');
+    }
+    function downloadCSV(){
+      const blob=new Blob([toCSV()],{type:'text/csv;charset=utf-8'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+      a.download='고3_기초조사서_응답.csv'; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },600);
+    }
+
+    function render(group,item){
+      curGroup=group; curItem=item; injectCSS();
+      content.classList.remove('frame-mode');
+      renderShell('불러오는 중…');
+      if(window.__GF_MOCK){ data=window.__GF_MOCK; sel=-1; renderMain(); return; }
+      load();
+    }
+    function load(){
+      api({action:'form_responses'}).then(j=>{ data=j; sel=-1; renderMain(); })
+        .catch(e=>renderError(e.message||String(e)));
+    }
+    function renderShell(msg){
+      content.innerHTML=`<div class="crumb">업무 · ${esc(curGroup.group)}</div><h1 class="page-title">${esc(curItem.name)}</h1><p class="page-desc">${esc(msg)}</p>`;
+    }
+    function renderError(msg){
+      content.innerHTML=`<div class="crumb">업무 · ${esc(curGroup.group)}</div><h1 class="page-title">${esc(curItem.name)}</h1>
+        <div class="gf-err"><p><b>응답을 불러오지 못했습니다.</b></p><p style="color:var(--text-secondary);font-size:.9rem">${esc(msg)}</p>
+        <p class="gf-hint">※ 설문을 아직 안 만드셨다면 캘린더 Apps Script에서 <b>createGichoForm</b>을 한 번 실행하세요. 로컬(오프라인)에서는 서버(/api)가 없어 조회되지 않습니다(배포된 사이트에서 확인).</p>
+        <button class="gf-btn primary" id="gf-retry">다시 시도</button></div>`;
+      const b=document.getElementById('gf-retry'); if(b) b.onclick=()=>{ renderShell('불러오는 중…'); load(); };
+    }
+    function setSeg(){ const c=document.getElementById('gf-vcard'),t=document.getElementById('gf-vtable'); if(c)c.classList.toggle('on',view==='card'); if(t)t.classList.toggle('on',view==='table'); }
+    function renderMain(){
+      const d=data||{}; const hasRows=!!(d.rows&&d.rows.length);
+      content.innerHTML=`
+        <div class="crumb">업무 · ${esc(curGroup.group)}</div>
+        <h1 class="page-title">${esc(curItem.name)}</h1>
+        <p class="page-desc">${esc(curItem.desc||'')}</p>
+        <div class="gf-bar">
+          <button class="gf-btn ghost" id="gf-reload">↻ 새로고침</button>
+          ${d.formUrl?`<a class="gf-btn ghost" href="${esc(d.formUrl)}" target="_blank" rel="noopener">📝 설문 열기</a>`:''}
+          ${d.sheetUrl?`<a class="gf-btn ghost" href="${esc(d.sheetUrl)}" target="_blank" rel="noopener">📊 응답 시트</a>`:''}
+          <span class="gf-seg"><button class="${view==='card'?'on':''}" id="gf-vcard">카드</button><button class="${view==='table'?'on':''}" id="gf-vtable">표</button></span>
+          <input class="gf-search" id="gf-q" placeholder="이름·학번 검색" value="${esc(query)}">
+          <span class="gf-count">${d.count||0}명</span>
+          <button class="gf-btn ghost" id="gf-csv">CSV</button>
+          <button class="gf-btn ghost" id="gf-print">인쇄</button>
+        </div>
+        ${hasRows?`<div class="gf-body" id="gf-body"></div>`
+          :`<div class="gf-empty">아직 제출된 응답이 없습니다.${d.formUrl?`<br><a href="${esc(d.formUrl)}" target="_blank" rel="noopener">설문 링크 열기</a>`:''}</div>`}`;
+      document.getElementById('gf-reload').onclick=()=>{ renderShell('불러오는 중…'); load(); };
+      document.getElementById('gf-csv').onclick=()=>{ if(data&&data.rows&&data.rows.length) downloadCSV(); };
+      document.getElementById('gf-print').onclick=()=>window.print();
+      document.getElementById('gf-vcard').onclick=()=>{ view='card'; setSeg(); renderBody(); };
+      document.getElementById('gf-vtable').onclick=()=>{ view='table'; setSeg(); renderBody(); };
+      const q=document.getElementById('gf-q'); if(q) q.oninput=()=>{ query=q.value.trim(); renderBody(); };
+      if(hasRows) renderBody();
+    }
+    function renderBody(){
+      const box=document.getElementById('gf-body'); if(!box) return;
+      if(view==='table'){ box.innerHTML=tableHTML(); return; }
+      const ids=ordered(), hi=hakbunIdx(), ni=nameIdx();
+      if((sel<0 || !data.rows[sel]) && ids.length) sel=ids[0];
+      box.innerHTML=`<div class="gf-wrap"><div class="gf-list" id="gf-list"></div><div class="gf-detail" id="gf-detail"></div></div>`;
+      const list=document.getElementById('gf-list');
+      list.innerHTML = ids.length ? ids.map(i=>{ const r=data.rows[i];
+        return `<button class="gf-row${i===sel?' active':''}" data-i="${i}"><span class="gf-row-name">${esc(ni>=0?r[ni]:'(이름)')}</span><span class="gf-row-sub">${esc(hi>=0?r[hi]:'')}</span></button>`;
+      }).join('') : `<div class="gf-empty2">검색 결과 없음</div>`;
+      list.querySelectorAll('.gf-row').forEach(b=> b.onclick=()=>{ sel=+b.dataset.i; renderBody(); });
+      renderDetail();
+    }
+    function renderDetail(){
+      const box=document.getElementById('gf-detail'); if(!box) return;
+      if(sel<0 || !data.rows[sel]){ box.innerHTML='<div class="gf-empty2">학생을 선택하세요.</div>'; return; }
+      const r=data.rows[sel], ni=nameIdx(), hi=hakbunIdx(), tsi=tsIdx();
+      const used={}; if(tsi>=0) used[data.headers[tsi]]=1;
+      let html=`<div class="gf-dhead"><h2>${esc(ni>=0?r[ni]:'')} <small>${esc(hi>=0?r[hi]:'')}</small></h2>${tsi>=0?`<span class="gf-ts">제출 ${esc(r[tsi])}</span>`:''}</div>`;
+      GROUPS.forEach(g=>{
+        const items=g.keys.filter(k=>colIdx(k)>=0);
+        if(!items.length) return;
+        html+=`<div class="gf-sec"><h4>${esc(g.h)}</h4><div class="gf-dl">`;
+        items.forEach(k=>{ used[k]=1; const v=cell(r,k); html+=`<div class="gf-f"><span class="gf-k">${esc(k)}</span><span class="gf-v">${esc(v)||'<i>—</i>'}</span></div>`; });
+        html+=`</div></div>`;
+      });
+      const extra=data.headers.filter(h=>!used[h]);
+      if(extra.length){ html+=`<div class="gf-sec"><h4>추가 항목</h4><div class="gf-dl">`;
+        extra.forEach(h=>{ const i=colIdx(h); html+=`<div class="gf-f"><span class="gf-k">${esc(h)}</span><span class="gf-v">${esc(i>=0?r[i]:'')||'<i>—</i>'}</span></div>`; });
+        html+=`</div></div>`; }
+      box.innerHTML=html;
+    }
+    function tableHTML(){
+      const ids=ordered();
+      if(!ids.length) return `<div class="gf-empty2">검색 결과 없음</div>`;
+      const H=data.headers;
+      return `<div class="gf-tablewrap"><table class="gf-table"><thead><tr>${H.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`
+        + ids.map(i=>`<tr>${data.rows[i].map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')
+        + `</tbody></table></div>`;
+    }
+
+    function injectCSS(){
+      if(document.getElementById('gf-style')) return;
+      const css=`
+        .gf-bar{display:flex;align-items:center;gap:.5rem;margin:.9rem 0 1rem;flex-wrap:wrap}
+        .gf-btn{border:0;border-radius:8px;padding:.45rem .8rem;font-size:.85rem;font-weight:600;cursor:pointer;font-family:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:.2rem}
+        .gf-btn.ghost{background:var(--soft-surface);color:var(--text-secondary)}
+        .gf-btn.ghost:hover{background:var(--card-hover)}
+        .gf-btn.primary{background:var(--accent-primary);color:#fff}
+        .gf-seg{display:inline-flex;border:1px solid var(--panel-border);border-radius:8px;overflow:hidden}
+        .gf-seg button{border:0;background:transparent;color:var(--text-secondary);padding:.42rem .8rem;font-size:.85rem;font-weight:600;cursor:pointer;font-family:inherit}
+        .gf-seg button.on{background:var(--accent-primary);color:#fff}
+        .gf-search{flex:1;min-width:140px;max-width:280px;padding:.5rem .7rem;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-size:.9rem;font-family:inherit}
+        .gf-count{font-size:.8rem;color:var(--text-muted)}
+        .gf-empty,.gf-empty2{color:var(--text-muted);text-align:center;padding:2.2rem 1rem;line-height:1.6}
+        .gf-empty a{color:var(--accent-primary)}
+        .gf-err{max-width:580px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);padding:1.4rem 1.2rem}
+        .gf-err .gf-hint{font-size:.82rem;color:var(--text-muted);margin-top:.5rem;line-height:1.5}
+        .gf-wrap{display:flex;gap:1rem;align-items:flex-start}
+        .gf-list{flex:0 0 240px;max-height:70vh;overflow:auto;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel-bg);padding:.4rem}
+        .gf-row{display:flex;flex-direction:column;gap:.1rem;width:100%;text-align:left;border:0;background:transparent;padding:.5rem .6rem;border-radius:8px;cursor:pointer;color:var(--text-primary)}
+        .gf-row:hover{background:var(--card-hover)}
+        .gf-row.active{background:var(--accent-soft)}
+        .gf-row-name{font-weight:600;font-size:.92rem}
+        .gf-row-sub{font-size:.74rem;color:var(--text-muted)}
+        .gf-detail{flex:1;min-width:0;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel-bg);padding:1rem 1.2rem;max-height:72vh;overflow:auto}
+        .gf-dhead{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.3rem}
+        .gf-dhead h2{font-size:1.1rem;margin:0}
+        .gf-dhead small{color:var(--text-muted);font-weight:400;font-size:.8rem}
+        .gf-ts{font-size:.74rem;color:var(--text-muted);white-space:nowrap}
+        .gf-sec{margin:.9rem 0;padding-top:.8rem;border-top:1px solid var(--panel-border)}
+        .gf-sec:first-of-type{border-top:0;padding-top:.3rem}
+        .gf-sec h4{margin:0 0 .5rem;font-size:.92rem;color:var(--accent-primary)}
+        .gf-dl{display:grid;grid-template-columns:150px 1fr;gap:.4rem .8rem}
+        .gf-f{display:contents}
+        .gf-k{font-size:.82rem;font-weight:600;color:var(--text-secondary)}
+        .gf-v{font-size:.9rem;color:var(--text-primary);white-space:pre-wrap;word-break:break-word}
+        .gf-v i{color:var(--text-muted)}
+        .gf-tablewrap{overflow:auto;max-height:72vh;border:1px solid var(--panel-border);border-radius:10px}
+        .gf-table{border-collapse:separate;border-spacing:0;font-size:.82rem;white-space:nowrap}
+        .gf-table th,.gf-table td{padding:.45rem .6rem;border-bottom:1px solid var(--panel-border);border-right:1px solid var(--panel-border);text-align:left;color:var(--text-primary)}
+        .gf-table thead th{position:sticky;top:0;z-index:2;background:linear-gradient(var(--soft-surface),var(--soft-surface)),var(--panel-bg);color:var(--text-secondary);font-weight:600}
+        .gf-table tbody tr:hover td{background:var(--card-hover)}
+        @media(max-width:720px){.gf-wrap{flex-direction:column}.gf-list{flex:none;width:100%;max-height:200px}.gf-dl{grid-template-columns:1fr}.gf-k{margin-top:.35rem}}
+        @media print{.topbar,.sidebar,#nav,.gf-bar,.gf-list{display:none!important}.gf-detail{max-height:none;border:0}}`;
+      const el=document.createElement('style'); el.id='gf-style'; el.textContent=css; document.head.appendChild(el);
     }
 
     return { render };
