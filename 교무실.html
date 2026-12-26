@@ -3855,15 +3855,7 @@
     const API='/api/calendar';
     let curGroup=null, curItem=null;
     let data=null;                 // {headers,rows,formUrl,editUrl,sheetUrl,count,updated}
-    let sel=-1, view='card', query='';
-
-    // 상세 카드 그룹 (키 = 폼 질문 제목 = 응답 시트 머리글)
-    const GROUPS=[
-      {h:'인적사항', keys:['학번','이름','생년월일','성별','연락처(학생 본인)','거주형태','집 주소']},
-      {h:'보호자',   keys:['보호자 성함','보호자와의 관계','보호자 연락처']},
-      {h:'진학',     keys:['희망 진로','희망 대학 및 학과','야자(야간자율학습) 참석 희망 여부','학생부종합전형 특별반 참여 희망 여부']},
-      {h:'기타',     keys:['건강 특이사항','사회배려대상자 여부','담임 선생님께 하고 싶은 말']},
-    ];
+    let sel=-1, view='card', query='', hideEmpty=true;
     const TS_KEYS=['타임스탬프','Timestamp'];
 
     function api(params){
@@ -3877,18 +3869,20 @@
     }
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function colIdx(t){ return (data&&data.headers)?data.headers.indexOf(t):-1; }
-    function colLike(sub){ if(!data||!data.headers) return -1; for(let i=0;i<data.headers.length;i++){ if(data.headers[i].indexOf(sub)>=0) return i; } return -1; }
-    function cell(r,t){ const i=colIdx(t); return i>=0?r[i]:''; }
-    function hakbunIdx(){ const i=colIdx('학번'); return i>=0?i:colLike('학번'); }
-    function nameIdx(){ const i=colIdx('이름'); return i>=0?i:colLike('이름'); }
-    function tsIdx(){ for(const k of TS_KEYS){ const i=colIdx(k); if(i>=0) return i; } return data&&data.headers&&data.headers.length?0:-1; }
+    function colsLike(sub){ const out=[]; if(data&&data.headers) data.headers.forEach((h,i)=>{ if(String(h).indexOf(sub)>=0) out.push(i); }); return out; }
+    function tsIdx(){ for(const k of TS_KEYS){ const i=colIdx(k); if(i>=0) return i; } return (data&&data.headers&&data.headers.length)?0:-1; }
+    // 같은 뜻의 열이 여러 개면(폼 수정으로 중복 생김), 그 행에서 값이 있는 열을 우선 선택
+    function pickVal(row, sub){ const cols=colsLike(sub); let first=-1;
+      for(const i of cols){ if(first<0) first=i; if(String(row[i]==null?'':row[i]).trim()!=='') return String(row[i]); }
+      return first>=0?String(row[first]==null?'':row[first]):''; }
+    function rowName(row){ return pickVal(row,'이름'); }
+    function rowHakbun(row){ return pickVal(row,'학번'); }
 
     function ordered(){
       if(!data||!data.rows) return [];
-      const hi=hakbunIdx(), ni=nameIdx();
       let arr=data.rows.map((r,i)=>i);
-      if(query){ const v=query.toLowerCase(); arr=arr.filter(i=>{ const r=data.rows[i]; return (((ni>=0?r[ni]:'')+' '+(hi>=0?r[hi]:'')).toLowerCase().indexOf(v)>=0); }); }
-      arr.sort((a,b)=>{ const ka=hi>=0?data.rows[a][hi]:'', kb=hi>=0?data.rows[b][hi]:''; return String(ka).localeCompare(String(kb),'ko',{numeric:true}); });
+      if(query){ const v=query.toLowerCase(); arr=arr.filter(i=>{ const r=data.rows[i]; return ((rowName(r)+' '+rowHakbun(r)).toLowerCase().indexOf(v)>=0); }); }
+      arr.sort((a,b)=> rowHakbun(data.rows[a]).localeCompare(rowHakbun(data.rows[b]),'ko',{numeric:true}));
       return arr;
     }
 
@@ -3938,6 +3932,7 @@
           <span class="gf-seg"><button class="${view==='card'?'on':''}" id="gf-vcard">카드</button><button class="${view==='table'?'on':''}" id="gf-vtable">표</button></span>
           <input class="gf-search" id="gf-q" placeholder="이름·학번 검색" value="${esc(query)}">
           <span class="gf-count">${d.count||0}명</span>
+          <label class="gf-chk2"><input type="checkbox" id="gf-hide"${hideEmpty?' checked':''}> 빈 항목 숨기기</label>
           <button class="gf-btn ghost" id="gf-csv">CSV</button>
           <button class="gf-btn ghost" id="gf-print">인쇄</button>
         </div>
@@ -3949,17 +3944,18 @@
       document.getElementById('gf-vcard').onclick=()=>{ view='card'; setSeg(); renderBody(); };
       document.getElementById('gf-vtable').onclick=()=>{ view='table'; setSeg(); renderBody(); };
       const q=document.getElementById('gf-q'); if(q) q.oninput=()=>{ query=q.value.trim(); renderBody(); };
+      const hc=document.getElementById('gf-hide'); if(hc) hc.onchange=()=>{ hideEmpty=hc.checked; renderBody(); };
       if(hasRows) renderBody();
     }
     function renderBody(){
       const box=document.getElementById('gf-body'); if(!box) return;
       if(view==='table'){ box.innerHTML=tableHTML(); return; }
-      const ids=ordered(), hi=hakbunIdx(), ni=nameIdx();
+      const ids=ordered();
       if((sel<0 || !data.rows[sel]) && ids.length) sel=ids[0];
       box.innerHTML=`<div class="gf-wrap"><div class="gf-list" id="gf-list"></div><div class="gf-detail" id="gf-detail"></div></div>`;
       const list=document.getElementById('gf-list');
       list.innerHTML = ids.length ? ids.map(i=>{ const r=data.rows[i];
-        return `<button class="gf-row${i===sel?' active':''}" data-i="${i}"><span class="gf-row-name">${esc(ni>=0?r[ni]:'(이름)')}</span><span class="gf-row-sub">${esc(hi>=0?r[hi]:'')}</span></button>`;
+        return `<button class="gf-row${i===sel?' active':''}" data-i="${i}"><span class="gf-row-name">${esc(rowName(r)||'(이름 미기재)')}</span><span class="gf-row-sub">${esc(rowHakbun(r))}</span></button>`;
       }).join('') : `<div class="gf-empty2">검색 결과 없음</div>`;
       list.querySelectorAll('.gf-row').forEach(b=> b.onclick=()=>{ sel=+b.dataset.i; renderBody(); });
       renderDetail();
@@ -3967,20 +3963,21 @@
     function renderDetail(){
       const box=document.getElementById('gf-detail'); if(!box) return;
       if(sel<0 || !data.rows[sel]){ box.innerHTML='<div class="gf-empty2">학생을 선택하세요.</div>'; return; }
-      const r=data.rows[sel], ni=nameIdx(), hi=hakbunIdx(), tsi=tsIdx();
-      const used={}; if(tsi>=0) used[data.headers[tsi]]=1;
-      let html=`<div class="gf-dhead"><h2>${esc(ni>=0?r[ni]:'')} <small>${esc(hi>=0?r[hi]:'')}</small></h2>${tsi>=0?`<span class="gf-ts">제출 ${esc(r[tsi])}</span>`:''}</div>`;
-      GROUPS.forEach(g=>{
-        const items=g.keys.filter(k=>colIdx(k)>=0);
-        if(!items.length) return;
-        html+=`<div class="gf-sec"><h4>${esc(g.h)}</h4><div class="gf-dl">`;
-        items.forEach(k=>{ used[k]=1; const v=cell(r,k); html+=`<div class="gf-f"><span class="gf-k">${esc(k)}</span><span class="gf-v">${esc(v)||'<i>—</i>'}</span></div>`; });
-        html+=`</div></div>`;
+      const r=data.rows[sel], tsi=tsIdx();
+      let html=`<div class="gf-dhead"><h2>${esc(rowName(r)||'(이름 미기재)')} <small>${esc(rowHakbun(r))}</small></h2>${(tsi>=0&&r[tsi])?`<span class="gf-ts">제출 ${esc(r[tsi])}</span>`:''}</div>`;
+      let n=0, hidden=0;
+      html+=`<div class="gf-sec"><div class="gf-dl">`;
+      data.headers.forEach((h,i)=>{
+        if(i===tsi) return;
+        const v=String(r[i]==null?'':r[i]);
+        if(hideEmpty && v.trim()===''){ hidden++; return; }
+        n++;
+        html+=`<div class="gf-f"><span class="gf-k">${esc(h)}</span><span class="gf-v">${esc(v)||'<i>—</i>'}</span></div>`;
       });
-      const extra=data.headers.filter(h=>!used[h]);
-      if(extra.length){ html+=`<div class="gf-sec"><h4>추가 항목</h4><div class="gf-dl">`;
-        extra.forEach(h=>{ const i=colIdx(h); html+=`<div class="gf-f"><span class="gf-k">${esc(h)}</span><span class="gf-v">${esc(i>=0?r[i]:'')||'<i>—</i>'}</span></div>`; });
-        html+=`</div></div>`; }
+      html+=`</div>`;
+      if(n===0) html+=`<div class="gf-empty2" style="padding:1rem 0">표시할 응답 항목이 없습니다.</div>`;
+      else if(hideEmpty && hidden) html+=`<div class="gf-more">· 빈 항목 ${hidden}개 숨김 (체크 해제하면 모두 표시)</div>`;
+      html+=`</div>`;
       box.innerHTML=html;
     }
     function tableHTML(){
@@ -4005,6 +4002,9 @@
         .gf-seg button.on{background:var(--accent-primary);color:#fff}
         .gf-search{flex:1;min-width:140px;max-width:280px;padding:.5rem .7rem;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-size:.9rem;font-family:inherit}
         .gf-count{font-size:.8rem;color:var(--text-muted)}
+        .gf-chk2{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--text-secondary);cursor:pointer}
+        .gf-chk2 input{width:auto}
+        .gf-more{margin-top:.8rem;font-size:.78rem;color:var(--text-muted)}
         .gf-empty,.gf-empty2{color:var(--text-muted);text-align:center;padding:2.2rem 1rem;line-height:1.6}
         .gf-empty a{color:var(--accent-primary)}
         .gf-err{max-width:580px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);padding:1.4rem 1.2rem}
