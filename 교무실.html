@@ -1044,7 +1044,7 @@ html.dark .mx{
 .mx button,.mx input,.mx select,.mx textarea{font:inherit; color:inherit}
 .mx :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
 .mx .mono{font-family:"IBM Plex Mono", ui-monospace, monospace; font-variant-numeric:tabular-nums}
-.mx .shell{max-width:1080px; margin:0 auto; padding:0 20px 80px}
+.mx .shell{max-width:1080px; margin:0 auto; padding:0 20px 80px; display:block; height:auto}
 .mx header.top{
   position:static; background:var(--bg);
   border-bottom:1px solid var(--line);
@@ -4941,6 +4941,7 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const VIEWS = [
   {id:"take",   label:"답안 입력"},
   {id:"result", label:"채점 결과"},
+  {id:"class",  label:"반 대시보드"},
   {id:"growth", label:"성장 추이"},
   {id:"bank",   label:"문제은행"},
   {id:"data",   label:"기록 관리"}
@@ -5504,6 +5505,135 @@ function viewBank(root){
 /* ============================================================
    13. 화면 — 기록 관리
    ============================================================ */
+/* ---------- 반 대시보드 (교무실 허브 전용) ---------- */
+let classBan = "전체";                 // 선택된 반 (전체 = 모든 반)
+function banOf(no){
+  no = String(no||"").trim();
+  if(!no) return "미기재";
+  return no.length > 2 ? no.slice(0, -2) : no;   // 학번 끝 2자리(번호) 제외 = 반 키
+}
+function viewClass(root){
+  const p = S.pick;
+  root.appendChild(el("section",{class:"block"},
+    el("div",{class:"eyebrow"},"반 대시보드"),
+    el("h2",{style:"font-family:var(--font-serif);font-size:20px;margin:2px 0 4px"}, examLabel(p)),
+    el("p",{class:"muted small",style:"margin:0 0 12px"},
+      "한 시험에 대해 반·학년 전체의 응시 현황을 모아 봅니다. 학생들이 [답안 입력]에서 제출한 기록이 쌓일수록 정확해집니다."),
+    pickerNode(()=>render())
+  ));
+  const wrap = el("section",{class:"block"});
+  root.appendChild(wrap);
+  wrap.appendChild(el("div",{class:"card empty"},"집계 불러오는 중…"));
+  const reqKey = [p.grade,p.year,p.month,p.subject,p.option||""].join("|");
+  callServer("classStats", {grade:p.grade, year:p.year, month:p.month, subject:p.subject, option:p.option||""})
+    .then(res=>{
+      if([S.pick.grade,S.pick.year,S.pick.month,S.pick.subject,S.pick.option||""].join("|") !== reqKey) return; // 선택이 바뀜 → 무시
+      renderClassBody(wrap, res);
+    })
+    .catch(e=>{
+      wrap.textContent="";
+      wrap.appendChild(el("div",{class:"card pad"},
+        el("div",{class:"notice",style:"border-left-color:var(--no);background:var(--no-soft)"},
+          el("b",{},"집계를 불러오지 못했습니다. "), (e&&e.message)||"백엔드(모의고사 Apps Script·Vercel) 연결을 확인하세요.")));
+    });
+}
+function renderClassBody(wrap, res){
+  wrap.textContent="";
+  const all = res.students || [];
+  if(!all.length){
+    wrap.appendChild(el("div",{class:"card empty"},
+      "아직 이 시험의 응시 기록이 없습니다. 학생들이 [답안 입력]에서 답안을 제출하면 자동으로 집계됩니다."));
+    return;
+  }
+  const bans = Array.from(new Set(all.map(s=>banOf(s.no)))).sort();
+  if(classBan !== "전체" && !bans.includes(classBan)) classBan = "전체";
+
+  wrap.appendChild(el("div",{class:"row",style:"margin-bottom:14px;gap:6px"},
+    el("button",{class:"btn sm"+(classBan==="전체"?" primary":""), onClick:()=>{classBan="전체"; renderClassBody(wrap,res);}},
+      "전체 ("+all.length+")"),
+    ...bans.map(b=>el("button",{class:"btn sm"+(classBan===b?" primary":""), onClick:()=>{classBan=b; renderClassBody(wrap,res);}},
+      b+" ("+all.filter(s=>banOf(s.no)===b).length+")"))
+  ));
+
+  const whole = (classBan==="전체");
+  const list = whole ? all : all.filter(s=>banOf(s.no)===classBan);
+
+  const rated = list.filter(s=>s.rate!=null);
+  const avgRate = rated.length ? Math.round(rated.reduce((a,s)=>a+s.rate,0)/rated.length) : null;
+  const withRaw = list.filter(s=>s.raw!=null && s.total!=null);
+  const avgRaw = withRaw.length ? Math.round(withRaw.reduce((a,s)=>a+s.raw,0)/withRaw.length*10)/10 : null;
+  const avgTotal = withRaw.length ? withRaw[0].total : null;
+  const graded = list.filter(s=>s.grade5!=null);
+  const avgGrade = graded.length ? Math.round(graded.reduce((a,s)=>a+s.grade5,0)/graded.length*100)/100 : null;
+
+  wrap.appendChild(el("div",{class:"stats"},
+    el("div",{class:"stat"}, el("div",{class:"k"},"응시 인원"),
+      el("div",{class:"v"}, list.length, el("small",{}," 명")),
+      el("div",{class:"s"}, whole? "전체" : classBan+"반")),
+    el("div",{class:"stat"}, el("div",{class:"k"},"평균 정답률"),
+      el("div",{class:"v"}, avgRate==null? "—" : avgRate, avgRate==null? null : el("small",{},"%")),
+      el("div",{class:"s"}, rated.length+"명 기준")),
+    avgRaw!=null ? el("div",{class:"stat"}, el("div",{class:"k"},"평균 원점수"),
+      el("div",{class:"v"}, avgRaw, el("small",{}," / "+avgTotal)),
+      el("div",{class:"s"}, withRaw.length+"명 기준")) : null,
+    avgGrade!=null ? el("div",{class:"stat"}, el("div",{class:"k"},"평균 등급"),
+      el("div",{class:"v"}, avgGrade),
+      el("div",{class:"s"}, graded.length+"명 기준")) : null
+  ));
+
+  /* 등급 분포 (등급이 있는 경우만: 영어·한국사 등 절대평가) */
+  if(graded.length){
+    const dist={}; graded.forEach(s=>{ dist[s.grade5]=(dist[s.grade5]||0)+1; });
+    const maxc = Math.max.apply(null, Object.keys(dist).map(k=>dist[k]));
+    const bars = el("div",{class:"bars"});
+    for(let g=1; g<=9; g++){
+      const c = dist[g]||0;
+      bars.appendChild(el("div",{class:"bar-row"},
+        el("div",{class:"name"}, g+"등급"),
+        el("div",{class:"bar-track"}, el("div",{class:"bar-fill "+(g<=3?"high":g<=5?"mid":"low"),
+          style:"width:"+(maxc? Math.round(c/maxc*100):0)+"%"})),
+        el("div",{class:"val"}, c+"명")));
+    }
+    wrap.appendChild(el("section",{class:"block"},
+      el("div",{class:"sec-head"}, el("h2",{},"등급 분포")),
+      el("div",{class:"card pad"}, bars)));
+  }
+
+  /* 영역별 평균 정답률 (전체 선택일 때만 — 서버 집계가 전체 응시자 기준이라 반 필터와 섞이지 않게) */
+  const areas = (res.areas||[]).filter(a=>a.rate!=null).slice().sort((a,b)=>a.rate-b.rate);
+  if(areas.length && whole){
+    const bars = el("div",{class:"bars"});
+    areas.forEach(a=>{
+      bars.appendChild(el("div",{class:"bar-row"},
+        el("div",{class:"name", title:a.area}, a.area),
+        el("div",{class:"bar-track"}, el("div",{class:"bar-fill "+(a.rate<50?"low":a.rate<70?"mid":"high"),
+          style:"width:"+Math.max(2,a.rate)+"%"})),
+        el("div",{class:"val"}, a.rate+"%")));
+    });
+    wrap.appendChild(el("section",{class:"block"},
+      el("div",{class:"sec-head"}, el("h2",{},"영역별 평균 정답률"), el("p",{},"낮은 순 — 반 전체가 약한 영역")),
+      el("div",{class:"card pad"}, bars)));
+  }
+
+  /* 학생별 결과 */
+  const sorted = list.slice().sort((a,b)=> (b.rate==null?-1:b.rate) - (a.rate==null?-1:a.rate));
+  const tbl = el("table",{class:"tbl"},
+    el("thead",{}, el("tr",{},
+      el("th",{},"학번"), el("th",{},"이름"), el("th",{},"정답률"),
+      el("th",{},"원점수"), el("th",{},"등급"), el("th",{},"약한 영역"))),
+    el("tbody",{}, ...sorted.map(s=>el("tr",{},
+      el("td",{}, s.no||"—"),
+      el("td",{}, s.name||"—"),
+      el("td",{class:"num"}, s.rate==null? "—" : s.rate+"%"),
+      el("td",{class:"num"}, s.raw==null? "—" : (s.raw + (s.total!=null? "/"+s.total : ""))),
+      el("td",{class:"num"}, s.grade5==null? "—" : s.grade5),
+      el("td",{}, s.weakArea||"—")
+    )))
+  );
+  wrap.appendChild(el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"학생별 결과"), el("p",{},"정답률 높은 순 · "+list.length+"명")),
+    el("div",{class:"card pad scrollx"}, tbl)));
+}
 function viewData(root){
   const payload = ()=>JSON.stringify({v:2, stu:S.stu, bank:S.bank, attempts:S.attempts}, null, 1);
   const ta = el("textarea",{style:"min-height:120px", placeholder:"백업해 둔 내용을 붙여넣고 [불러오기]를 누르세요."});
@@ -5607,7 +5737,7 @@ function render(){
   const a=$("#mx-stuNo"), b=$("#mx-stuName");
   if(a.value !== (S.stu.no||"")) a.value = S.stu.no||"";
   if(b.value !== (S.stu.name||"")) b.value = S.stu.name||"";
-  ({take:viewTake, result:viewResult, growth:viewGrowth, bank:viewBank, data:viewData})[S.view](root);
+  ({take:viewTake, result:viewResult, class:viewClass, growth:viewGrowth, bank:viewBank, data:viewData})[S.view](root);
 }
 /* ---------- 스프레드시트(Apps Script)와 주고받기 ---------- */
 const GAS = true; /* 온라인(Vercel 프록시 /api/mock) 모드 */
@@ -5625,6 +5755,12 @@ function callServer(fn){
   if(fn === "getHistory")
     return fetch("/api/mock?action=getHistory&studentNo=" + encodeURIComponent(args[0]||"") +
                  "&studentName=" + encodeURIComponent(args[1]||"")).then(parseRes_);
+  if(fn === "classStats"){
+    const p = args[0] || {};
+    return fetch("/api/mock?action=classStats&grade=" + encodeURIComponent(p.grade||"") +
+                 "&year=" + encodeURIComponent(p.year||"") + "&month=" + encodeURIComponent(p.month||"") +
+                 "&subject=" + encodeURIComponent(p.subject||"") + "&option=" + encodeURIComponent(p.option||"")).then(parseRes_);
+  }
   if(fn === "saveAttempt" || fn === "saveKey")
     return fetch("/api/mock?action=" + fn, {
       method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
