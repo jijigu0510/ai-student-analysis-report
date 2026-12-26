@@ -1061,6 +1061,7 @@
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
+      { id:'gicho-survey', name:'기초 조사서', desc:'학생 기초 상담 조사서를 기록·보관합니다. 개인정보가 많아 접근 비밀번호로 암호화하여 저장합니다(3학년부 공유).' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -1191,6 +1192,7 @@
     // 구현된 기능으로 분기
     if(item.id==='adm-schedule'){ AdmSchedule.render(group,item); return; }
     if(item.id==='univ-map'){ UnivMap.render(group,item); return; }
+    if(item.id==='gicho-survey'){ GichoSurvey.render(group,item); return; }
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
     if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
@@ -3368,6 +3370,418 @@
           군별 전형기간·합격자 발표 등 세부 일정은 대학마다 다를 수 있으니, 지원 대학의 모집요강을 반드시 확인하세요.</p>
         </div>`;
     }
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 기초 조사서 (개인정보 — 접근 비밀번호로 AES-GCM 암호화 저장)
+     데이터는 서버(시트) kv에 '암호문'으로만 저장되고, 암호화 키는
+     접근 비밀번호에서 PBKDF2로 유도해 세션 메모리에만 둡니다(어디에도 저장 안 함).
+     ======================================================== */
+  const GichoSurvey = (function(){
+    const API='/api/calendar';
+    const KEY='gicho_survey_v1';      // kv 키 (암호화 blob)
+    const VTOKEN='BAGO-GICHO-OK';     // 비밀번호 검증용 평문 토큰
+    const ITER=250000;                // PBKDF2 반복
+    const JUR=['국어','수학','영어','탐구','제2외국어·한문'];
+    let curGroup=null, curItem=null;
+    let vault=null;       // 서버 원본 {v,salt,verifier,data}
+    let model={students:[]};
+    let cryptoKey=null;   // 세션 메모리에만 존재
+    let editing=null, sel=null, offline=false, busy=false;
+
+    const te=new TextEncoder(), td=new TextDecoder();
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function clone(o){ return JSON.parse(JSON.stringify(o)); }
+    function num(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
+    function todayStr(){ const t=new Date(),p=n=>String(n).padStart(2,'0'); return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate()); }
+    function newDraft(){ return {id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), family:[], univ:[], juryeok:[]}; }
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body
+        ? { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) }
+        : { method:'GET' };
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
+        const txt=await r.text(); let j;
+        try{ j=JSON.parse(txt); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+        if(!r.ok || (j && j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
+        return j;
+      });
+    }
+
+    /* ---------- base64 ↔ ArrayBuffer ---------- */
+    function ab2b64(buf){ let s='',b=new Uint8Array(buf); for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s); }
+    function b642ab(str){ const s=atob(str),b=new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i); return b.buffer; }
+
+    /* ---------- 암호화 (Web Crypto) ---------- */
+    async function deriveKey(pw, saltBuf){
+      const base=await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({name:'PBKDF2', salt:saltBuf, iterations:ITER, hash:'SHA-256'},
+        base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+    }
+    async function encObj(key, obj){
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const ct=await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj)));
+      return {iv:ab2b64(iv.buffer), ct:ab2b64(ct)};
+    }
+    async function decObj(key, blob){
+      const iv=new Uint8Array(b642ab(blob.iv));
+      const pt=await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, b642ab(blob.ct));
+      return JSON.parse(td.decode(pt));
+    }
+
+    /* ---------- 저장소 (서버 kv + 로컬 암호문 캐시) ---------- */
+    async function loadVault(){
+      try{
+        const r=await api({action:'kv_get', key:KEY});
+        const val=(r && r.value) ? r.value : '';
+        try{ localStorage.setItem(KEY, val); }catch(_){}
+        offline=false;
+        return val ? JSON.parse(val) : null;
+      }catch(e){
+        offline=true;
+        try{ const c=localStorage.getItem(KEY); if(c) return JSON.parse(c); }catch(_){}
+        return null;
+      }
+    }
+    async function saveVault(){
+      const val=JSON.stringify(vault);
+      try{
+        await api({},{action:'kv_set', key:KEY, value:val});
+        offline=false;
+        try{ localStorage.setItem(KEY, val); }catch(_){}
+      }catch(e){
+        offline=true;
+        try{ localStorage.setItem(KEY, val); }catch(_){}
+      }
+    }
+    // 최신본을 다시 읽어 복호화 → 변경 → 재암호화 → 저장 (동시 편집 덮어쓰기 최소화)
+    async function mutate(fn){
+      const latest=await loadVault();
+      if(!latest) throw new Error('저장소를 찾을 수 없습니다. 다시 잠금 해제하세요.');
+      let cur;
+      try{ cur=await decObj(cryptoKey, latest.data); }
+      catch(e){ throw new Error('비밀번호가 변경되었을 수 있습니다. 🔒 잠그기 후 다시 열어 주세요.'); }
+      if(!cur || !cur.students) cur={students:[]};
+      fn(cur.students);
+      latest.data=await encObj(cryptoKey, cur);
+      vault=latest;
+      await saveVault();
+      model=cur;
+    }
+
+    /* ---------- 필드 정의 ---------- */
+    const basicFields=[
+      {k:'hakbun', label:'학번', req:true},
+      {k:'name', label:'이름', req:true},
+      {k:'ban', label:'반'},
+      {k:'beonho', label:'번호'},
+      {k:'sex', label:'성별', type:'select', opts:['','남','여']},
+      {k:'phone', label:'연락처', ph:'010-0000-0000'},
+      {k:'birth', label:'생년월일', ph:'2008.01.01.'},
+      {k:'email', label:'이메일'},
+      {k:'zip', label:'우편번호'},
+      {k:'live', label:'거주형태', type:'select', opts:['','자택','기숙사','자취','기타']},
+      {k:'addr', label:'주소(도로명)', type:'textarea'},
+    ];
+    const specialFields=[
+      {k:'personality', label:'나의 성격', type:'textarea', hint:'성격/취향/MBTI/장단점/좋아하는 것·싫어하는 것'},
+      {k:'mustknow', label:'담임이 반드시 알아야 할 것', type:'textarea', hint:'집안 문제, 경제적 지원 필요 등'},
+      {k:'health', label:'건강상태', type:'textarea', hint:'병력, 신체적 허약, 주의가 필요한 사항'},
+      {k:'lastyear', label:'작년에 어려웠던 부분', type:'textarea', hint:'학업/생활/교우 방면 등'},
+    ];
+    const extraKeys=['career','naesinGoal','susiJeongsi','afterPlan','yaja','weekendMock','wantBriefing','freeNote','by'];
+
+    function field(f, v){
+      v = v==null ? '' : v;
+      const lab=`<span class="gc-lab">${esc(f.label)}${f.req?' <i>*</i>':''}</span>${f.hint?`<span class="gc-hint">${esc(f.hint)}</span>`:''}`;
+      if(f.type==='textarea')
+        return `<label class="gc-field">${lab}<textarea id="gc-${f.k}" rows="3">${esc(v)}</textarea></label>`;
+      if(f.type==='select'){
+        const opts=f.opts.map(o=>`<option value="${esc(o)}"${o===v?' selected':''}>${o===''?'선택':esc(o)}</option>`).join('');
+        return `<label class="gc-field">${lab}<select id="gc-${f.k}">${opts}</select></label>`;
+      }
+      return `<label class="gc-field">${lab}<input id="gc-${f.k}" type="text" value="${esc(v)}"${f.ph?` placeholder="${esc(f.ph)}"`:''}></label>`;
+    }
+    function rv(id){ const el=document.getElementById(id); return el? el.value.trim() : ''; }
+    function collect(){
+      const s=Object.assign({}, editing);
+      [...basicFields,...specialFields].forEach(f=> s[f.k]=rv('gc-'+f.k));
+      extraKeys.forEach(k=> s[k]=rv('gc-'+k));
+      s.jeonhyang=rv('gc-jeonhyang'); s.jeonhyangEtc=rv('gc-jeonhyang-etc');
+      s.univ=[0,1,2,3,4,5].map(i=>rv('gc-univ-'+i));
+      s.juryeok=[...document.querySelectorAll('#gc-jur-wrap input:checked')].map(x=>x.value);
+      s.family=[0,1,2,3].map(i=>({rel:rv('gc-fam-'+i+'-rel'),name:rv('gc-fam-'+i+'-name'),phone:rv('gc-fam-'+i+'-phone')}))
+        .filter(f=>f.rel||f.name||f.phone);
+      s.updated=todayStr();
+      return s;
+    }
+
+    /* ---------- 화면: 잠금 해제 상태 ---------- */
+    function renderApp(){
+      content.classList.remove('frame-mode');
+      const list=model.students||[];
+      content.innerHTML=`
+        <div class="crumb">업무 · ${esc(curGroup.group)}</div>
+        <h1 class="page-title">${esc(curItem.name)} <span class="gc-locktag">🔓 열림</span></h1>
+        <p class="page-desc">${esc(curItem.desc||'')}</p>
+        ${offline?`<div class="gc-offline">⚠ 오프라인 상태입니다. 변경사항이 이 기기에만 임시 저장됩니다. 서버에 연결되면 다시 저장하세요.</div>`:''}
+        <div class="gc-bar">
+          <button class="gc-btn primary" id="gc-add">＋ 학생 추가</button>
+          <input class="gc-search" id="gc-q" placeholder="이름·학번·반 검색">
+          <span class="gc-count">${list.length}명</span>
+          <button class="gc-btn ghost" id="gc-lock">🔒 잠그기</button>
+        </div>
+        <div class="gc-wrap">
+          <div class="gc-list" id="gc-list"></div>
+          <div class="gc-editor" id="gc-editor"></div>
+        </div>`;
+      document.getElementById('gc-add').onclick=()=>{ editing=newDraft(); sel=editing.id; renderList(); renderEditor(); };
+      document.getElementById('gc-lock').onclick=lock;
+      const q=document.getElementById('gc-q'); q.oninput=()=> renderList(q.value.trim());
+      renderList(); renderEditor();
+    }
+    function renderList(query){
+      const wrap=document.getElementById('gc-list'); if(!wrap) return;
+      let arr=(model.students||[]).slice();
+      if(query){ const v=query.toLowerCase(); arr=arr.filter(s=> ((s.name||'')+(s.hakbun||'')+(s.ban||'')).toLowerCase().indexOf(v)>=0); }
+      arr.sort((a,b)=> (num(a.ban)-num(b.ban)) || (num(a.beonho)-num(b.beonho)) || (a.name||'').localeCompare(b.name||'','ko'));
+      if(!arr.length){ wrap.innerHTML=`<div class="gc-empty">학생이 없습니다.<br>'＋ 학생 추가'로 시작하세요.</div>`; return; }
+      wrap.innerHTML=arr.map(s=>`<button class="gc-row${s.id===sel?' active':''}" data-id="${esc(s.id)}">
+          <span class="gc-row-name">${esc(s.name||'(이름없음)')}</span>
+          <span class="gc-row-sub">${esc((s.ban?s.ban+'반 ':'')+(s.beonho?s.beonho+'번':'')+(s.hakbun?' · '+s.hakbun:''))}</span>
+        </button>`).join('');
+      wrap.querySelectorAll('.gc-row').forEach(b=> b.onclick=()=>{
+        const id=b.dataset.id, stu=(model.students||[]).find(x=>x.id===id);
+        editing=stu?clone(stu):null; sel=id; renderList(query); renderEditor();
+      });
+    }
+    function renderEditor(){
+      const box=document.getElementById('gc-editor'); if(!box) return;
+      if(!editing){ box.innerHTML=`<div class="gc-empty-ed">왼쪽에서 학생을 선택하거나<br>'＋ 학생 추가'를 누르세요.</div>`; return; }
+      const s=editing, rels=['','부','모','조부','조모','형제자매','기타'];
+      const fam=(i)=>{ const f=(s.family||[])[i]||{};
+        return `<div class="gc-fam">
+          <select id="gc-fam-${i}-rel">${rels.map(o=>`<option${o===(f.rel||'')?' selected':''}>${o}</option>`).join('')}</select>
+          <input id="gc-fam-${i}-name" placeholder="성명" value="${esc(f.name||'')}">
+          <input id="gc-fam-${i}-phone" placeholder="010-0000-0000" value="${esc(f.phone||'')}">
+        </div>`; };
+      box.innerHTML=`
+        <div class="gc-ed-head">
+          <h2>${esc(s.name||'새 학생')} <small>${esc(s.hakbun||'')}</small></h2>
+          ${s.updated?`<span class="gc-upd">최종수정 ${esc(s.updated)}${s.by?' · '+esc(s.by):''}</span>`:''}
+        </div>
+        <div class="gc-sec"><h4>1. 인적사항</h4><div class="gc-grid">${basicFields.map(f=>field(f,s[f.k])).join('')}</div></div>
+        <div class="gc-sec"><h4>2. 보호자·가족관계</h4>
+          <div class="gc-fam-head"><span>관계</span><span>성명</span><span>연락처</span></div>
+          ${[0,1,2,3].map(fam).join('')}</div>
+        <div class="gc-sec"><h4>3. 개별 특이사항</h4><div class="gc-col">${specialFields.map(f=>field(f,s[f.k])).join('')}</div></div>
+        <div class="gc-sec"><h4>4. 진학 관리</h4>
+          <div class="gc-grid">
+            ${field({k:'career',label:'희망 진로'},s.career)}
+            ${field({k:'naesinGoal',label:'내신 목표 등급'},s.naesinGoal)}
+            ${field({k:'susiJeongsi',label:'수시/정시 지향',type:'select',opts:['','수시','정시','수시+정시','미정']},s.susiJeongsi)}
+          </div>
+          <label class="gc-field"><span class="gc-lab">관심 전형</span>
+            <select id="gc-jeonhyang">${['','학생부교과','학생부종합','논술','정시(수능)','실기·특기','기타'].map(o=>`<option${o===(s.jeonhyang||'')?' selected':''}>${o===''?'선택':o}</option>`).join('')}</select>
+            <input id="gc-jeonhyang-etc" placeholder="기타 전형(직접 입력)" value="${esc(s.jeonhyangEtc||'')}" style="margin-top:.4rem"></label>
+          <label class="gc-field"><span class="gc-lab">주력 수능 과목</span><span class="gc-hint">수능최저 준비 주력 과목</span>
+            <div class="gc-chks" id="gc-jur-wrap">${JUR.map(x=>`<label class="gc-chk"><input type="checkbox" value="${esc(x)}"${(s.juryeok||[]).indexOf(x)>=0?' checked':''}>${esc(x)}</label>`).join('')}</div></label>
+          <label class="gc-field"><span class="gc-lab">희망 대학 및 학과 (최대 6)</span><span class="gc-hint">(대학명) - (학과명)</span>
+            <div class="gc-col">${[0,1,2,3,4,5].map(i=>`<input id="gc-univ-${i}" placeholder="희망 ${i+1}" value="${esc((s.univ||[])[i]||'')}">`).join('')}</div></label>
+          ${field({k:'afterPlan',label:'학교 일과 후 계획',type:'textarea',hint:'학원/운동 등의 계획을 상세히'},s.afterPlan)}
+        </div>
+        <div class="gc-sec"><h4>5. 마무리</h4>
+          <div class="gc-grid">
+            ${field({k:'yaja',label:'야간/주말 자기주도학습 참여',type:'select',opts:['','참여','불참']},s.yaja)}
+            ${field({k:'weekendMock',label:'주말 모의고사 참여',type:'select',opts:['','참여','불참']},s.weekendMock)}
+            ${field({k:'wantBriefing',label:'희망 입시설명회 대학'},s.wantBriefing)}
+          </div>
+          ${field({k:'freeNote',label:'자유롭게 하고 싶은 말',type:'textarea'},s.freeNote)}
+          ${field({k:'by',label:'작성 교사(선택)'},s.by)}
+        </div>
+        <div class="gc-ed-bar">
+          <span class="gc-saved" id="gc-saved"></span>
+          <button class="gc-btn danger" id="gc-del">삭제</button>
+          <button class="gc-btn ghost" id="gc-cancel">취소</button>
+          <button class="gc-btn primary" id="gc-save">저장</button>
+        </div>`;
+      document.getElementById('gc-save').onclick=doSave;
+      document.getElementById('gc-del').onclick=doDelete;
+      document.getElementById('gc-cancel').onclick=()=>{ editing=null; sel=null; renderList(); renderEditor(); };
+    }
+    async function doSave(){
+      if(busy) return;
+      const s=collect();
+      if(!s.hakbun || !s.name){ alert('학번과 이름은 필수입니다.'); return; }
+      busy=true; const btn=document.getElementById('gc-save'); if(btn){ btn.disabled=true; btn.textContent='저장 중…'; }
+      try{
+        await mutate(list=>{ const i=list.findIndex(x=>x.id===s.id); if(i>=0) list[i]=s; else list.push(s); });
+        sel=s.id; editing=clone(s);
+        renderApp();
+        const sv=document.getElementById('gc-saved'); if(sv) sv.textContent='저장되었습니다 ✓'+(offline?' (오프라인·이 기기에만)':'');
+      }catch(e){ alert('저장 실패: '+(e.message||e)); }
+      finally{ busy=false; const b2=document.getElementById('gc-save'); if(b2){ b2.disabled=false; b2.textContent='저장'; } }
+    }
+    async function doDelete(){
+      if(busy||!editing) return;
+      if(!confirm('이 학생의 기초조사서를 삭제할까요? 되돌릴 수 없습니다.')) return;
+      busy=true;
+      try{
+        const id=editing.id;
+        await mutate(list=>{ const i=list.findIndex(x=>x.id===id); if(i>=0) list.splice(i,1); });
+        editing=null; sel=null; renderApp();
+      }catch(e){ alert('삭제 실패: '+(e.message||e)); }
+      finally{ busy=false; }
+    }
+    function lock(){ cryptoKey=null; model={students:[]}; editing=null; sel=null; renderUnlock(); }
+
+    /* ---------- 화면: 비밀번호 설정 / 잠금 해제 ---------- */
+    function lockShell(inner){
+      content.classList.remove('frame-mode');
+      content.innerHTML=`
+        <div class="crumb">업무 · ${esc(curGroup.group)}</div>
+        <h1 class="page-title">${esc(curItem.name)}</h1>
+        <div class="gc-lock">${inner}</div>`;
+    }
+    function renderSetup(){
+      lockShell(`
+        <div class="gc-lock-ico">🔐</div>
+        <h3>접근 비밀번호 설정</h3>
+        <p>이 조사서는 학생 개인정보를 <b>비밀번호로 암호화</b>하여 저장합니다. 처음이므로 접근 비밀번호를 정해 주세요.</p>
+        <p class="gc-warn">⚠ 비밀번호를 분실하면 저장된 내용을 <b>복구할 수 없습니다.</b> 안전한 곳에 꼭 기록해 두세요. 3학년부 선생님들과 같은 비밀번호를 공유합니다.</p>
+        <input type="password" id="gc-pw1" placeholder="비밀번호 (6자 이상)">
+        <input type="password" id="gc-pw2" placeholder="비밀번호 확인">
+        <div class="gc-lock-msg" id="gc-msg"></div>
+        <button class="gc-btn primary" id="gc-setup">설정하고 시작</button>`);
+      const go=()=>doSetup();
+      document.getElementById('gc-setup').onclick=go;
+      document.getElementById('gc-pw2').onkeydown=e=>{ if(e.key==='Enter') go(); };
+      document.getElementById('gc-pw1').focus();
+    }
+    function renderUnlock(){
+      lockShell(`
+        <div class="gc-lock-ico">🔒</div>
+        <h3>접근 비밀번호 입력</h3>
+        <p>학생 개인정보 보호를 위해 잠겨 있습니다. 접근 비밀번호를 입력하세요.</p>
+        <input type="password" id="gc-pw" placeholder="접근 비밀번호">
+        <div class="gc-lock-msg" id="gc-msg"></div>
+        <button class="gc-btn primary" id="gc-unlock">잠금 해제</button>`);
+      const go=()=>doUnlock();
+      document.getElementById('gc-unlock').onclick=go;
+      document.getElementById('gc-pw').onkeydown=e=>{ if(e.key==='Enter') go(); };
+      document.getElementById('gc-pw').focus();
+    }
+    function msg(t){ const m=document.getElementById('gc-msg'); if(m) m.textContent=t||''; }
+    async function doSetup(){
+      if(busy) return;
+      const p1=(document.getElementById('gc-pw1')||{}).value||'', p2=(document.getElementById('gc-pw2')||{}).value||'';
+      if(p1.length<6){ msg('비밀번호는 6자 이상이어야 합니다.'); return; }
+      if(p1!==p2){ msg('두 비밀번호가 일치하지 않습니다.'); return; }
+      busy=true; msg('설정 중…');
+      try{
+        const salt=crypto.getRandomValues(new Uint8Array(16));
+        const key=await deriveKey(p1, salt);
+        vault={ v:1, salt:ab2b64(salt.buffer), verifier:await encObj(key,{t:VTOKEN}), data:await encObj(key,{students:[]}) };
+        await saveVault();
+        cryptoKey=key; model={students:[]}; editing=null; sel=null;
+        renderApp();
+      }catch(e){ msg('설정 실패: '+(e.message||e)); }
+      finally{ busy=false; }
+    }
+    async function doUnlock(){
+      if(busy) return;
+      const pw=(document.getElementById('gc-pw')||{}).value||'';
+      if(!pw){ msg('비밀번호를 입력하세요.'); return; }
+      busy=true; msg('확인 중…');
+      try{
+        const key=await deriveKey(pw, new Uint8Array(b642ab(vault.salt)));
+        let ok=false; try{ const v=await decObj(key, vault.verifier); ok=(v&&v.t===VTOKEN); }catch(_){ ok=false; }
+        if(!ok){ msg('비밀번호가 올바르지 않습니다.'); busy=false; return; }
+        let data; try{ data=await decObj(key, vault.data); }catch(_){ data={students:[]}; }
+        if(!data || !data.students) data={students:[]};
+        cryptoKey=key; model=data; editing=null; sel=null;
+        renderApp();
+      }catch(e){ msg('오류: '+(e.message||e)); }
+      finally{ busy=false; }
+    }
+
+    /* ---------- CSS ---------- */
+    function injectCSS(){
+      if(document.getElementById('gc-style')) return;
+      const css=`
+        .gc-locktag{font-size:.68rem;font-weight:600;color:#16a34a;background:rgba(22,163,74,.12);padding:.12rem .5rem;border-radius:999px;vertical-align:middle;margin-left:.4rem}
+        .gc-offline{margin:.6rem 0;padding:.5rem .8rem;border-radius:8px;background:rgba(234,138,43,.12);color:#b4620f;font-size:.85rem;border:1px solid rgba(234,138,43,.3)}
+        html.dark .gc-offline{color:#f0b37a}
+        .gc-bar{display:flex;align-items:center;gap:.6rem;margin:.9rem 0 1rem;flex-wrap:wrap}
+        .gc-search{flex:1;min-width:140px;max-width:320px;padding:.5rem .7rem;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-size:.9rem;font-family:inherit}
+        .gc-count{font-size:.8rem;color:var(--text-muted)}
+        .gc-btn{border:0;border-radius:8px;padding:.5rem .9rem;font-size:.88rem;font-weight:600;cursor:pointer;font-family:inherit}
+        .gc-btn.primary{background:var(--accent-primary);color:#fff}
+        .gc-btn.primary:hover{background:var(--accent-hover)}
+        .gc-btn.ghost{background:var(--soft-surface);color:var(--text-secondary)}
+        .gc-btn.danger{background:rgba(220,38,38,.12);color:#dc2626}
+        .gc-btn:disabled{opacity:.6;cursor:default}
+        .gc-wrap{display:flex;gap:1rem;align-items:flex-start}
+        .gc-list{flex:0 0 250px;max-height:70vh;overflow:auto;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel-bg);padding:.4rem}
+        .gc-row{display:flex;flex-direction:column;gap:.1rem;width:100%;text-align:left;border:0;background:transparent;padding:.5rem .6rem;border-radius:8px;cursor:pointer;color:var(--text-primary)}
+        .gc-row:hover{background:var(--card-hover)}
+        .gc-row.active{background:var(--accent-soft)}
+        .gc-row-name{font-weight:600;font-size:.92rem}
+        .gc-row-sub{font-size:.74rem;color:var(--text-muted)}
+        .gc-empty,.gc-empty-ed{color:var(--text-muted);font-size:.9rem;text-align:center;padding:2.2rem 1rem;line-height:1.6}
+        .gc-editor{flex:1;min-width:0;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel-bg);padding:1rem 1.2rem;max-height:72vh;overflow:auto}
+        .gc-ed-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.2rem}
+        .gc-ed-head h2{font-size:1.1rem;margin:0}
+        .gc-ed-head small{color:var(--text-muted);font-weight:400;font-size:.8rem}
+        .gc-upd{font-size:.74rem;color:var(--text-muted);white-space:nowrap}
+        .gc-sec{margin:1rem 0;padding-top:.9rem;border-top:1px solid var(--panel-border)}
+        .gc-sec:first-of-type{border-top:0;padding-top:.4rem}
+        .gc-sec h4{margin:0 0 .6rem;font-size:.95rem;color:var(--accent-primary)}
+        .gc-grid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+        .gc-col{display:flex;flex-direction:column;gap:.6rem}
+        .gc-field{display:flex;flex-direction:column;gap:.25rem;margin-top:.1rem}
+        .gc-sec>.gc-field{margin-top:.7rem}
+        .gc-lab{font-size:.82rem;font-weight:600;color:var(--text-secondary)}
+        .gc-lab i{color:#dc2626;font-style:normal}
+        .gc-hint{font-size:.72rem;color:var(--text-muted)}
+        .gc-field input,.gc-field textarea,.gc-field select,.gc-fam input,.gc-fam select{padding:.45rem .6rem;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg-color);color:var(--text-primary);font-size:.88rem;font-family:inherit;width:100%;box-sizing:border-box}
+        .gc-field textarea{resize:vertical;min-height:2.6rem}
+        .gc-fam-head{display:grid;grid-template-columns:120px 1fr 1fr;gap:.5rem;font-size:.72rem;color:var(--text-muted);margin-bottom:.3rem;padding:0 .1rem}
+        .gc-fam{display:grid;grid-template-columns:120px 1fr 1fr;gap:.5rem;margin-bottom:.4rem}
+        .gc-chks{display:flex;flex-wrap:wrap;gap:.3rem .9rem}
+        .gc-chk{display:flex;align-items:center;gap:.3rem;font-size:.85rem;color:var(--text-primary)}
+        .gc-chk input{width:auto}
+        .gc-ed-bar{display:flex;align-items:center;gap:.6rem;margin-top:1.2rem;padding-top:.9rem;border-top:1px solid var(--panel-border)}
+        .gc-saved{flex:1;font-size:.82rem;color:#16a34a}
+        .gc-lock{max-width:430px;margin:1.6rem auto;text-align:center;border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:2rem 1.6rem}
+        .gc-lock-ico{font-size:2.4rem}
+        .gc-lock h3{margin:.6rem 0 .5rem}
+        .gc-lock p{font-size:.88rem;color:var(--text-secondary);line-height:1.55;margin:.5rem 0}
+        .gc-lock .gc-warn{background:rgba(234,138,43,.12);color:#b4620f;border-radius:8px;padding:.6rem .8rem;font-size:.8rem;text-align:left}
+        html.dark .gc-lock .gc-warn{color:#f0b37a}
+        .gc-lock input{width:100%;padding:.6rem .8rem;margin:.5rem 0 0;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-color);color:var(--text-primary);font-size:.95rem;box-sizing:border-box}
+        .gc-lock-msg{min-height:1.2rem;color:#dc2626;font-size:.82rem;margin:.5rem 0}
+        .gc-lock button{width:100%;margin-top:.4rem}
+        @media(max-width:720px){.gc-wrap{flex-direction:column}.gc-list{flex:none;width:100%;max-height:220px}.gc-grid{grid-template-columns:1fr}.gc-fam,.gc-fam-head{grid-template-columns:86px 1fr 1fr}}`;
+      const el=document.createElement('style'); el.id='gc-style'; el.textContent=css; document.head.appendChild(el);
+    }
+
+    /* ---------- 진입 ---------- */
+    async function render(group,item){
+      curGroup=group; curItem=item; injectCSS();
+      content.classList.remove('frame-mode');
+      content.innerHTML=`<div class="crumb">업무 · ${esc(group.group)}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-desc">불러오는 중…</p>`;
+      if(!(window.crypto && window.crypto.subtle)){
+        content.innerHTML+=`<p class="gc-warn" style="max-width:480px">이 기능은 보안 연결(HTTPS) 또는 localhost에서만 동작합니다. 주소창의 주소를 확인해 주세요.</p>`;
+        return;
+      }
+      vault=await loadVault();
+      if(cryptoKey){ if(vault){ try{ model=await decObj(cryptoKey, vault.data); if(!model||!model.students) model={students:[]}; }catch(_){ } } renderApp(); return; }
+      if(!vault) renderSetup(); else renderUnlock();
+    }
+
     return { render };
   })();
 
