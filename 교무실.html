@@ -1422,6 +1422,7 @@ html.dark .mx{
       { id:'gicho-form', name:'기초 조사서(설문 응답)', desc:'학생이 구글 폼으로 제출한 「고3 기초 조사서」 응답을 모아 봅니다. 학생을 누르면 상세 카드로, 표 보기·검색·CSV·인쇄를 지원합니다. (앱 비밀번호로 보호)' },
       { id:'mock-exam', name:'모의고사 분석하기', desc:'학년·연도·월·과목을 고르면 EBSi 정답(2021~2026, 141회차)으로 자동 채점하고, 영역별 정답률·취약 영역 처방·회차별 성장 추이를 보여 줍니다.' },
       { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사 성적·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
+      { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -1558,6 +1559,7 @@ html.dark .mx{
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
     if(item.id==='roster'){ Roster.render(group,item); return; }
     if(item.id==='student360'){ Student360.render(group,item); return; }
+    if(item.id==='attend-report'){ AttendReport.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
     if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
     if(item.id==='curr-student'){ Curriculum.render(group,item); return; }
@@ -5029,6 +5031,201 @@ html.dark .mx{
       setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 출결 월간 리포트 — 야자·방과후 출결을 월 단위로 집계
+     야자(yaja_attend_<g>) + 방과후(as_tt_<g>) kv를 읽어 요약·표·결석주의
+     ======================================================== */
+  const AttendReport = (function(){
+    const API='/api/calendar';
+    const THRESH=3;   // 월 결석 '주의' 기준(회)
+    let curGroup=null, curItem=null;
+    let grade=(store.get('bago_attend_grade'))||(store.get('bago_s360_grade'))||'3';
+    let y, m, cache={};
+    (function(){ const t=new Date(); y=t.getFullYear(); m=t.getMonth()+1; })();
+
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function pad2(n){ return String(n).padStart(2,'0'); }
+    function num(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
+    function ym(){ return y+'-'+pad2(m); }
+    function inMonth(ds){ return String(ds).slice(0,7)===ym(); }
+    function rateOf(O,X){ const t=O+X; return t?Math.round(O/t*100):null; }
+    function banNo(st){ return (st.ban?st.ban+'반 ':'')+(st.no?st.no+'번':''); }
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
+    }
+    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
+
+    function ensureCss(){
+      if(document.getElementById('ar-style'))return;
+      const st=document.createElement('style'); st.id='ar-style';
+      st.textContent=`
+      .ar{max-width:1080px}
+      .ar-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}
+      .ar-seg{display:flex;gap:6px}
+      .ar-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .ar-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .ar-nav{display:flex;align-items:center;gap:6px}
+      .ar-nav button{padding:6px 11px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:8px;cursor:pointer;color:var(--text-secondary);font-family:inherit}
+      .ar-nav b{min-width:116px;text-align:center;color:var(--text-primary);font-size:.98rem}
+      .ar-print{margin-left:auto;padding:7px 14px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:8px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit;font-size:.85rem}
+      .ar-print:hover{background:var(--card-hover);color:var(--text-primary)}
+      .ar-stats{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+      .ar-stat{flex:1;min-width:132px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);padding:12px 14px}
+      .ar-stat b{display:block;font-size:1.5rem;color:var(--text-primary);line-height:1.2}
+      .ar-stat small{color:var(--text-muted);font-size:.78rem}
+      .ar-stat.warn b{color:#e5484d}
+      .ar-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:14px}
+      .ar-card h3{margin:0 0 10px;font-size:.98rem;color:var(--text-primary);display:flex;align-items:center;gap:8px}
+      .ar-card h3 small{font-weight:400;color:var(--text-muted);font-size:.8rem}
+      .ar-alert{display:flex;flex-wrap:wrap;gap:8px}
+      .ar-alert .chip{padding:5px 12px;border-radius:999px;background:rgba(229,72,77,.14);color:#e5484d;font-size:.82rem;font-weight:600;border:1px solid rgba(229,72,77,.32)}
+      .ar-tblwrap{overflow:auto}
+      .ar-tbl{width:100%;border-collapse:collapse;font-size:.85rem}
+      .ar-tbl th,.ar-tbl td{padding:7px 9px;border-bottom:1px solid var(--panel-border);text-align:center;color:var(--text-primary);white-space:nowrap}
+      .ar-tbl th{color:var(--text-muted);font-weight:600}
+      .ar-tbl td.l,.ar-tbl th.l{text-align:left}
+      .ar-tbl tr.bad td{background:rgba(229,72,77,.08)}
+      .ar-tbl tr.bad .nm{color:#e5484d;font-weight:700}
+      .ar-rate{font-weight:600}
+      .ar-muted{color:var(--text-muted);font-size:.9rem;line-height:1.6;padding:8px 2px}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function render(group,item){
+      curGroup=group; curItem=item; ensureCss();
+      content.classList.remove('frame-mode');
+      content.innerHTML=
+        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
+        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="ar">'+
+          '<div class="ar-bar">'+
+            '<div class="ar-seg" id="ar-seg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+            '<div class="ar-nav"><button id="ar-prev">‹ 이전 달</button><b id="ar-label"></b><button id="ar-next">다음 달 ›</button><button id="ar-this">이번 달</button></div>'+
+            '<button class="ar-print" id="ar-print">🖨️ 인쇄 / PDF</button>'+
+          '</div>'+
+          '<div id="ar-body"><div class="ar-muted">불러오는 중…</div></div>'+
+        '</div>';
+      markSeg(); updLabel();
+      [...document.querySelectorAll('#ar-seg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_attend_grade',grade); markSeg(); load(); });
+      document.getElementById('ar-prev').onclick=()=>{ m--; if(m<1){m=12;y--;} updLabel(); load(); };
+      document.getElementById('ar-next').onclick=()=>{ m++; if(m>12){m=1;y++;} updLabel(); load(); };
+      document.getElementById('ar-this').onclick=()=>{ const t=new Date(); y=t.getFullYear(); m=t.getMonth()+1; updLabel(); load(); };
+      document.getElementById('ar-print').onclick=printReport;
+      load();
+    }
+    function markSeg(){ [...document.querySelectorAll('#ar-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
+    function updLabel(){ const el=document.getElementById('ar-label'); if(el) el.textContent=y+'년 '+m+'월'; }
+
+    function load(){
+      const g=grade, key=g+'|'+ym();
+      const body=document.getElementById('ar-body'); if(body) body.innerHTML='<div class="ar-muted">불러오는 중…</div>';
+      if(cache[key]){ draw(cache[key], g); return; }
+      Promise.all([kvGet('yaja_attend_'+g), kvGet('as_tt_'+g)])
+        .then(([yaja, as])=>{ const data={yaja:yaja||{students:[],att:{}}, as:as||{classes:{}}}; cache[key]=data; draw(data, g); })
+        .catch(()=>{ const b=document.getElementById('ar-body'); if(b&&grade===g) b.innerHTML='<div class="ar-muted">출결 데이터를 불러오지 못했습니다(공유 서버 미연결).</div>'; });
+    }
+
+    function computeYaja(yaja){
+      const students=(yaja.students||[]), att=yaja.att||{};
+      const days=Object.keys(att).filter(inMonth).sort();
+      const rows=students.map(s=>{
+        let O=0,X=0; days.forEach(ds=>{ const v=att[ds]&&att[ds][s.id]; if(v==='O')O++; else if(v==='X')X++; });
+        return {ban:s.ban||'',no:s.no||'',name:s.name||'',hak:s.hak||'',O:O,X:X,blank:days.length-O-X,rate:rateOf(O,X)};
+      });
+      let tO=0,tX=0; rows.forEach(r=>{ tO+=r.O; tX+=r.X; });
+      return {days:days.length, rows:rows, totalO:tO, totalX:tX, rate:rateOf(tO,tX)};
+    }
+    function computeAs(as){
+      const classes=as.classes||{}, out=[];
+      Object.keys(classes).forEach(sid=>{
+        const c=classes[sid], pr=sid.split('|'), att=c.att||{};
+        const days=Object.keys(att).filter(inMonth);
+        let O=0,X=0; days.forEach(ds=>{ const rec=att[ds]||{}; Object.keys(rec).forEach(id=>{ if(rec[id]==='O')O++; else if(rec[id]==='X')X++; }); });
+        out.push({name:c.name||'(이름없음)',teacher:c.teacher||'',day:pr[0]||'',period:pr[1]||'',cnt:(c.students||[]).length,days:days.length,O:O,X:X,rate:rateOf(O,X)});
+      });
+      out.sort((a,b)=>('월화수목금토일'.indexOf(a.day)-'월화수목금토일'.indexOf(b.day))||(+a.period-+b.period));
+      return out;
+    }
+
+    function draw(data, g){
+      if(grade!==g)return;
+      const body=document.getElementById('ar-body'); if(!body)return;
+      const Y=computeYaja(data.yaja), A=computeAs(data.as);
+      const bad=Y.rows.filter(r=>r.X>=THRESH).sort((a,b)=>b.X-a.X);
+      let h='';
+      // 요약
+      h+='<div class="ar-stats">'+
+        '<div class="ar-stat"><b>'+Y.rows.length+'명</b><small>야자 대상 인원</small></div>'+
+        '<div class="ar-stat"><b>'+Y.days+'일</b><small>야자 기록일수</small></div>'+
+        '<div class="ar-stat"><b>'+(Y.rate==null?'—':Y.rate+'%')+'</b><small>야자 전체 출석률</small></div>'+
+        '<div class="ar-stat'+(bad.length?' warn':'')+'"><b>'+bad.length+'명</b><small>결석 주의(월 '+THRESH+'회↑)</small></div>'+
+      '</div>';
+      // 결석 주의
+      h+='<div class="ar-card"><h3>🚨 결석 주의 학생 <small>야자 월 결석 '+THRESH+'회 이상</small></h3>';
+      h+= bad.length
+        ? '<div class="ar-alert">'+bad.map(r=>'<span class="chip">'+esc(r.name)+' ('+esc((r.ban||'')+'-'+(r.no||''))+') · 결석 '+r.X+'</span>').join('')+'</div>'
+        : '<div class="ar-muted">이 달 결석 '+THRESH+'회 이상인 학생이 없습니다. 👍</div>';
+      h+='</div>';
+      // 야자 표
+      h+='<div class="ar-card"><h3>🌙 야자 출결 <small>'+y+'년 '+m+'월</small></h3>';
+      if(!Y.rows.length){ h+='<div class="ar-muted">야자 출석부에 명단이 없습니다. (야자 출석부에서 명렬표로 불러올 수 있습니다)</div>'; }
+      else if(!Y.days){ h+='<div class="ar-muted">이 달에 기록된 야자 출결이 없습니다.</div>'; }
+      else{
+        const rows=Y.rows.slice().sort((a,b)=>(b.X-a.X)||(num(a.ban)-num(b.ban))||(num(a.no)-num(b.no)));
+        h+='<div class="ar-tblwrap"><table class="ar-tbl"><thead><tr><th class="l">반·번호</th><th class="l">이름</th><th>출석</th><th>결석</th><th>미입력</th><th>출석률</th></tr></thead><tbody>';
+        rows.forEach(r=>{ h+='<tr'+(r.X>=THRESH?' class="bad"':'')+'><td class="l">'+esc(banNo(r))+'</td><td class="l nm">'+esc(r.name)+'</td><td>'+r.O+'</td><td>'+r.X+'</td><td>'+r.blank+'</td><td class="ar-rate">'+(r.rate==null?'—':r.rate+'%')+'</td></tr>'; });
+        h+='</tbody></table></div>';
+      }
+      h+='</div>';
+      // 방과후 표
+      h+='<div class="ar-card"><h3>📚 방과후 출결 <small>강좌별 '+y+'년 '+m+'월</small></h3>';
+      if(!A.length){ h+='<div class="ar-muted">등록된 방과후 강좌가 없습니다.</div>'; }
+      else{
+        h+='<div class="ar-tblwrap"><table class="ar-tbl"><thead><tr><th class="l">강좌</th><th>시간</th><th class="l">담당</th><th>수강</th><th>수업일</th><th>출석률</th></tr></thead><tbody>';
+        A.forEach(c=>{ h+='<tr><td class="l">'+esc(c.name)+'</td><td>'+esc(c.day+'요일 '+c.period+'교시')+'</td><td class="l">'+esc(c.teacher||'—')+'</td><td>'+c.cnt+'명</td><td>'+c.days+'</td><td class="ar-rate">'+(c.rate==null?'—':c.rate+'%')+'</td></tr>'; });
+        h+='</tbody></table></div>';
+      }
+      h+='</div>';
+      body.innerHTML=h;
+    }
+
+    /* ---- 인쇄 / PDF ---- */
+    const PRINT_CSS=
+      ':root{--panel-border:#d1d5db;--text-primary:#111827;--text-secondary:#374151;--text-muted:#6b7280;--accent-primary:#4f46e5;--panel-bg:#fff;--card-hover:#f9fafb}'+
+      '*{box-sizing:border-box}'+
+      "body{font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;color:#111827;margin:22px;background:#fff}"+
+      '.phead h1{font-size:1.4rem;margin:0 0 2px}.pmeta{color:#6b7280;font-size:.84rem;margin-bottom:14px}'+
+      '.ar-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}'+
+      '.ar-stat{flex:1;min-width:120px;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px}'+
+      '.ar-stat b{display:block;font-size:1.3rem}.ar-stat small{color:#6b7280;font-size:.76rem}.ar-stat.warn b{color:#c0392b}'+
+      '.ar-card{border:1px solid #d1d5db;border-radius:10px;padding:12px 14px;margin-bottom:12px;page-break-inside:avoid}'+
+      '.ar-card h3{margin:0 0 8px;font-size:.95rem}.ar-card h3 small{font-weight:400;color:#6b7280;font-size:.8rem}'+
+      '.ar-alert{display:flex;flex-wrap:wrap;gap:6px}.ar-alert .chip{padding:4px 10px;border-radius:999px;background:#fdecec;color:#c0392b;font-size:.82rem;font-weight:600;border:1px solid #f1c7c7}'+
+      '.ar-tbl{width:100%;border-collapse:collapse;font-size:.82rem}'+
+      '.ar-tbl th,.ar-tbl td{padding:5px 8px;border-bottom:1px solid #e5e7eb;text-align:center}'+
+      '.ar-tbl th{color:#6b7280;font-weight:600}.ar-tbl td.l,.ar-tbl th.l{text-align:left}'+
+      '.ar-tbl tr.bad td{background:#fdf0f0}.ar-tbl tr.bad .nm{color:#c0392b;font-weight:700}'+
+      '.ar-muted{color:#6b7280;font-size:.86rem}@page{margin:14mm}';
+    function printReport(){
+      const body=document.getElementById('ar-body'); if(!body)return;
+      const head='<div class="phead"><h1>'+esc(gradeName())+' 출결 월간 리포트</h1><div class="pmeta">'+y+'년 '+m+'월 · 야자·방과후 · 출력일 '+(new Date().getFullYear())+'-'+pad2(new Date().getMonth()+1)+'-'+pad2(new Date().getDate())+'</div></div>';
+      const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(gradeName())+' 출결 '+y+'-'+pad2(m)+'</title><style>'+PRINT_CSS+'</style></head><body>'+head+body.innerHTML+'</body></html>';
+      const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0';
+      document.body.appendChild(f);
+      const doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+      setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+      setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
+    }
+    function gradeName(){ return grade+'학년'; }
 
     return { render };
   })();
