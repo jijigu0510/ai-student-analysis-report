@@ -56,6 +56,29 @@
       var classes={}; classes['월|8']=course('수학 심화반','김수학','3-1',[0,1,2,3]); classes['수|9']=course('영어 독해','이영어','',[1,2,4,5]); classes['화|8']=course('국어 논술','박국어','',[0,3,6]);
       kv['as_tt_3']=JSON.stringify({v:1, classes:classes});
 
+      kv['apply_3']=JSON.stringify({
+        '30101':{susi:[
+          {univ:'서울대',major:'컴퓨터공학부',type:'종합',result:'1단계합격'},
+          {univ:'KAIST',major:'전산학부',type:'종합',result:'최초합격'},
+          {univ:'고려대',major:'컴퓨터학과',type:'종합',result:'불합격'},
+          {univ:'성균관대',major:'소프트웨어학과',type:'논술',result:'지원'},
+          {univ:'한양대',major:'컴퓨터소프트웨어학부',type:'교과',result:'충원합격'}
+        ], jeongsi:[]},
+        '30102':{susi:[
+          {univ:'전북대',major:'수학교육과',type:'교과',result:'최초합격'},
+          {univ:'공주대',major:'수학교육과',type:'교과',result:'충원합격'},
+          {univ:'충북대',major:'수학교육과',type:'종합',result:'불합격'}
+        ], jeongsi:[]},
+        '30103':{susi:[
+          {univ:'전북대',major:'간호학과',type:'종합',result:'등록'},
+          {univ:'원광대',major:'간호학과',type:'교과',result:'최초합격'}
+        ], jeongsi:[]},
+        '30201':{susi:[
+          {univ:'동국대',major:'경찰행정학부',type:'종합',result:'1단계합격'},
+          {univ:'원광대',major:'경찰행정학과',type:'교과',result:'지원'}
+        ], jeongsi:[{gun:'나',univ:'경찰대',major:'치안학과',result:'지원'}]}
+      });
+
       var events=[
         {id:'d1',date:'2026-12-05',cat:'학사',place:'3학년 교실',time:'08:40',content:'12월 전국연합학력평가'},
         {id:'d2',date:'2026-12-11',cat:'상담',place:'상담실',time:'',content:'3학년 2학기 진학 상담주간(~15일)'},
@@ -93,11 +116,11 @@
       function evSave(a){ try{ localStorage.setItem(EV, JSON.stringify(a)); }catch(e){} }
       (function seed(){
         try{
-          if(localStorage.getItem('bago_demo_seeded')!=='3'){
+          if(localStorage.getItem('bago_demo_seeded')!=='4'){
             var cur=kvAll(); Object.keys(kv).forEach(function(k){ if(cur[k]==null) cur[k]=kv[k]; }); kvSave(cur);
             if(!evAll()) evSave(events);
-            ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
-            localStorage.setItem('bago_demo_seeded','3');
+            ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade','bago_apply_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
+            localStorage.setItem('bago_demo_seeded','4');
           }
         }catch(e){}
       })();
@@ -1423,6 +1446,7 @@ html.dark .mx{
       { id:'mock-exam', name:'모의고사 분석하기', desc:'학년·연도·월·과목을 고르면 EBSi 정답(2021~2026, 141회차)으로 자동 채점하고, 영역별 정답률·취약 영역 처방·회차별 성장 추이를 보여 줍니다.' },
       { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사 성적·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
+      { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 인쇄·PDF 지원.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -1560,6 +1584,7 @@ html.dark .mx{
     if(item.id==='roster'){ Roster.render(group,item); return; }
     if(item.id==='student360'){ Student360.render(group,item); return; }
     if(item.id==='attend-report'){ AttendReport.render(group,item); return; }
+    if(item.id==='apply-track'){ ApplyTrack.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
     if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
     if(item.id==='curr-student'){ Curriculum.render(group,item); return; }
@@ -5226,6 +5251,226 @@ html.dark .mx{
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
     function gradeName(){ return grade+'학년'; }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 지원 대학 관리 · 합불 추적
+     학생별 수시(6)/정시(가·나·다) 지원·결과 입력 + 학년 현황판
+     공용 kv(apply_<g>)에 저장(선생님 공유, 백엔드 변경 없음)
+     ======================================================== */
+  const ApplyTrack = (function(){
+    const API='/api/calendar';
+    const GUNS=['가','나','다'];
+    const SUSI_TYPES=['','교과','종합','논술','실기/특기','기타'];
+    const RESULTS=['미정','지원','1단계합격','불합격','최초합격','충원합격','등록'];
+    const PASS=['최초합격','충원합격','등록'];
+    let curGroup=null, curItem=null;
+    let grade=(store.get('bago_apply_grade'))||(store.get('bago_attend_grade'))||'3';
+    let mode='board', roster=[], data={}, curHak=null;
+
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function num(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
+    function sortStu(a,b){ return (num(a.ban)-num(b.ban))||(num(a.no)-num(b.no))||(a.name||'').localeCompare(b.name||'','ko'); }
+    function banNo(s){ return (s.ban?s.ban+'반 ':'')+(s.no?s.no+'번':''); }
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
+    }
+    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
+
+    function ensureCss(){
+      if(document.getElementById('ap-style'))return;
+      const st=document.createElement('style'); st.id='ap-style';
+      st.textContent=`
+      .ap{max-width:1040px}
+      .ap-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}
+      .ap-seg{display:flex;gap:6px}
+      .ap-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .ap-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .ap-print{margin-left:auto;padding:7px 14px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:8px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit;font-size:.85rem}
+      .ap-print:hover{background:var(--card-hover);color:var(--text-primary)}
+      .ap-stats{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+      .ap-stat{flex:1;min-width:130px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);padding:12px 14px}
+      .ap-stat b{display:block;font-size:1.5rem;color:var(--text-primary);line-height:1.2}
+      .ap-stat small{color:var(--text-muted);font-size:.78rem}
+      .ap-stat.ok b{color:#2f9e44}
+      .ap-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:14px}
+      .ap-card h3{margin:0 0 10px;font-size:.98rem;color:var(--text-primary)}
+      .ap-card h3 small{font-weight:400;color:var(--text-muted);font-size:.8rem;margin-left:6px}
+      .ap-tblwrap{overflow:auto}
+      .ap-tbl{width:100%;border-collapse:collapse;font-size:.85rem}
+      .ap-tbl th,.ap-tbl td{padding:7px 9px;border-bottom:1px solid var(--panel-border);text-align:center;color:var(--text-primary);white-space:nowrap}
+      .ap-tbl th{color:var(--text-muted);font-weight:600}
+      .ap-tbl td.l,.ap-tbl th.l{text-align:left}
+      .ap-tbl tr.reg td{background:rgba(47,158,68,.08)}
+      .ap-editbar{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+      .ap-editbar select{padding:7px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit}
+      .ap-status{font-size:.84rem;color:var(--text-muted);margin-left:8px}
+      .ap-status.ok{color:#2f9e44}.ap-status.err{color:#e5484d}
+      .ap-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+      .ap-row input,.ap-row select{padding:7px 9px;border:1px solid var(--panel-border);border-radius:8px;background:transparent;color:var(--text-primary);font-family:inherit;font-size:.85rem}
+      .ap-row .u{flex:1.3;min-width:90px}.ap-row .m{flex:1.6;min-width:110px}.ap-row .t{flex:.9}.ap-row .r{flex:1}
+      .ap-row .ap-gun{font-weight:700;color:var(--text-secondary);min-width:34px;font-size:.85rem}
+      .ap-del{border:0;background:transparent;color:var(--text-muted);cursor:pointer;font-size:.95rem;font-family:inherit}
+      .ap-del:hover{color:#e5484d}
+      .ap-add{padding:6px 12px;border:1px dashed var(--panel-border);background:transparent;color:var(--accent-primary);border-radius:8px;cursor:pointer;font-weight:600;font-family:inherit;font-size:.84rem;margin-top:2px}
+      .ap-savebar{margin-top:6px}
+      .ap-save{padding:9px 20px;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff;border-radius:9px;cursor:pointer;font-weight:700;font-family:inherit}
+      .ap-save:disabled{opacity:.6;cursor:default}
+      .ap-res-g{color:#2f9e44;font-weight:600}.ap-res-r{color:#e5484d}.ap-res-a{color:#e8870b}.ap-res-n{color:var(--text-muted)}
+      .ap-muted{color:var(--text-muted);font-size:.9rem;line-height:1.6;padding:8px 2px}
+      @media(max-width:760px){.ap-row{flex-wrap:wrap}.ap-row .u,.ap-row .m{flex:1 1 100%}}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function render(group,item){
+      curGroup=group; curItem=item; ensureCss();
+      content.classList.remove('frame-mode');
+      content.innerHTML=
+        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
+        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="ap">'+
+          '<div class="ap-bar">'+
+            '<div class="ap-seg" id="ap-gseg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+            '<div class="ap-seg" id="ap-mseg" style="margin-left:6px"><button data-m="board">현황판</button><button data-m="edit">학생별 입력</button></div>'+
+            '<button class="ap-print" id="ap-print">🖨️ 현황판 인쇄 / PDF</button>'+
+          '</div>'+
+          '<div id="ap-body"><div class="ap-muted">불러오는 중…</div></div>'+
+        '</div>';
+      markGrade(); markMode();
+      [...document.querySelectorAll('#ap-gseg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_apply_grade',grade); curHak=null; markGrade(); loadAll(); });
+      [...document.querySelectorAll('#ap-mseg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.m===mode)return; mode=b.dataset.m; markMode(); drawMode(); });
+      document.getElementById('ap-print').onclick=printBoard;
+      loadAll();
+    }
+    function markGrade(){ [...document.querySelectorAll('#ap-gseg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
+    function markMode(){ [...document.querySelectorAll('#ap-mseg button')].forEach(b=>b.classList.toggle('on',b.dataset.m===mode)); }
+
+    function loadAll(){
+      const g=grade; const body=document.getElementById('ap-body'); if(body) body.innerHTML='<div class="ap-muted">불러오는 중…</div>';
+      Promise.all([Roster.getStudents(g), kvGet('apply_'+g)])
+        .then(([list, ap])=>{ if(grade!==g)return; roster=list||[]; data=(ap&&typeof ap==='object'&&!Array.isArray(ap))?ap:{}; drawMode(); })
+        .catch(()=>{ if(grade!==g)return; roster=[]; data={}; drawMode(); });
+    }
+    function drawMode(){ if(mode==='edit') renderEdit(); else renderBoard(); }
+
+    /* ---- 집계 ---- */
+    function agg(){
+      let appliedStudents=0, totalApply=0, totalPass=0, totalReg=0; const byUniv={};
+      const rows=roster.slice().sort(sortStu).map(s=>{
+        const a=data[s.hak]||{susi:[],jeongsi:[]};
+        const susi=(a.susi||[]).filter(x=>x.univ), jeongsi=(a.jeongsi||[]).filter(x=>x.univ);
+        const sPass=susi.filter(x=>PASS.indexOf(x.result)>=0).length, jPass=jeongsi.filter(x=>PASS.indexOf(x.result)>=0).length;
+        const reg=susi.concat(jeongsi).filter(x=>x.result==='등록').map(x=>x.univ);
+        if(susi.length+jeongsi.length) appliedStudents++;
+        totalApply+=susi.length+jeongsi.length; totalPass+=sPass+jPass; totalReg+=reg.length;
+        susi.concat(jeongsi).forEach(x=>{ const u=byUniv[x.univ]||(byUniv[x.univ]={apply:0,pass:0}); u.apply++; if(PASS.indexOf(x.result)>=0)u.pass++; });
+        return {s:s, sApply:susi.length, jApply:jeongsi.length, sPass:sPass, jPass:jPass, reg:reg};
+      });
+      const univRows=Object.keys(byUniv).map(u=>({univ:u,apply:byUniv[u].apply,pass:byUniv[u].pass})).sort((a,b)=>(b.apply-a.apply)||(b.pass-a.pass)||a.univ.localeCompare(b.univ,'ko'));
+      return {rows:rows, univRows:univRows, appliedStudents:appliedStudents, totalApply:totalApply, totalPass:totalPass, totalReg:totalReg};
+    }
+
+    function boardHTML(){
+      const A=agg();
+      let h='<div class="ap-stats">'+
+        '<div class="ap-stat"><b>'+A.appliedStudents+'명</b><small>지원 입력된 학생</small></div>'+
+        '<div class="ap-stat"><b>'+A.totalApply+'건</b><small>총 지원 건수</small></div>'+
+        '<div class="ap-stat ok"><b>'+A.totalPass+'건</b><small>합격(최초·충원·등록)</small></div>'+
+        '<div class="ap-stat ok"><b>'+A.totalReg+'명</b><small>등록</small></div>'+
+      '</div>';
+      h+='<div class="ap-card"><h3>👩‍🎓 학생별 지원 현황</h3>';
+      if(!A.rows.length){ h+='<div class="ap-muted">명렬표에 학생이 없습니다. 교무학사 › 명렬표에서 먼저 등록하세요.</div>'; }
+      else{
+        h+='<div class="ap-tblwrap"><table class="ap-tbl"><thead><tr><th class="l">반·번호</th><th class="l">이름</th><th>수시(지원/합격)</th><th>정시(지원/합격)</th><th>합격 계</th><th class="l">등록 대학</th></tr></thead><tbody>';
+        A.rows.forEach(r=>{ h+='<tr'+(r.reg.length?' class="reg"':'')+'><td class="l">'+esc(banNo(r.s))+'</td><td class="l">'+esc(r.s.name||'')+'</td><td>'+(r.sApply?r.sApply+' / '+r.sPass:'—')+'</td><td>'+(r.jApply?r.jApply+' / '+r.jPass:'—')+'</td><td>'+((r.sPass+r.jPass)||'—')+'</td><td class="l">'+(r.reg.length?esc(r.reg.join(', ')):'—')+'</td></tr>'; });
+        h+='</tbody></table></div>';
+      }
+      h+='</div>';
+      h+='<div class="ap-card"><h3>🏫 대학별 집계 <small>지원 많은 순</small></h3>';
+      if(!A.univRows.length){ h+='<div class="ap-muted">아직 입력된 지원 대학이 없습니다. ‘학생별 입력’에서 추가하세요.</div>'; }
+      else{
+        h+='<div class="ap-tblwrap"><table class="ap-tbl"><thead><tr><th class="l">대학</th><th>지원</th><th>합격</th></tr></thead><tbody>';
+        A.univRows.forEach(u=>{ h+='<tr><td class="l">'+esc(u.univ)+'</td><td>'+u.apply+'</td><td class="'+(u.pass?'ap-res-g':'')+'">'+(u.pass||'—')+'</td></tr>'; });
+        h+='</tbody></table></div>';
+      }
+      h+='</div>';
+      return h;
+    }
+    function renderBoard(){ const body=document.getElementById('ap-body'); if(body) body.innerHTML=boardHTML(); }
+
+    /* ---- 입력 ---- */
+    function resOpts(sel){ return RESULTS.map(r=>'<option'+(r===sel?' selected':'')+'>'+r+'</option>').join(''); }
+    function typeOpts(sel){ return SUSI_TYPES.map(t=>'<option value="'+esc(t)+'"'+(t===(sel||'')?' selected':'')+'>'+(t===''?'전형':t)+'</option>').join(''); }
+    function susiRow(e){ e=e||{}; return '<div class="ap-row"><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="t">'+typeOpts(e.type)+'</select><select class="r">'+resOpts(e.result||'미정')+'</select><button class="ap-del" title="삭제">✕</button></div>'; }
+    function jeongsiRow(gun,e){ e=e||{}; return '<div class="ap-row" data-gun="'+gun+'"><span class="ap-gun">'+gun+'군</span><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="r">'+resOpts(e.result||'미정')+'</select></div>'; }
+    function renderEdit(){
+      const body=document.getElementById('ap-body'); if(!body)return;
+      if(!roster.length){ body.innerHTML='<div class="ap-muted">명렬표에 학생이 없습니다. 교무학사 › 명렬표에서 먼저 등록하세요.</div>'; return; }
+      const ord=roster.slice().sort(sortStu);
+      if(!curHak || !ord.find(s=>s.hak===curHak)) curHak=ord[0].hak;
+      const opts=ord.map(s=>'<option value="'+esc(s.hak)+'"'+(s.hak===curHak?' selected':'')+'>'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||''))+'</option>').join('');
+      const a=data[curHak]||{susi:[],jeongsi:[]};
+      const susi=(a.susi&&a.susi.length?a.susi:[{}]);
+      const jmap={}; (a.jeongsi||[]).forEach(x=>{ if(x.gun) jmap[x.gun]=x; });
+      body.innerHTML=
+        '<div class="ap-editbar"><label>학생 선택</label><select id="ap-stu">'+opts+'</select><span id="ap-status" class="ap-status"></span></div>'+
+        '<div class="ap-card"><h3>📄 수시 <small>최대 6개</small></h3><div id="ap-susi">'+susi.slice(0,6).map(susiRow).join('')+'</div><button class="ap-add" id="ap-add">＋ 수시 추가</button></div>'+
+        '<div class="ap-card"><h3>🎯 정시 <small>가·나·다군</small></h3><div id="ap-jeongsi">'+GUNS.map(g=>jeongsiRow(g,jmap[g])).join('')+'</div></div>'+
+        '<div class="ap-savebar"><button class="ap-save" id="ap-save">💾 저장</button></div>';
+      document.getElementById('ap-stu').onchange=function(){ curHak=this.value; renderEdit(); };
+      document.getElementById('ap-add').onclick=function(){ const w=document.getElementById('ap-susi'); if(w.querySelectorAll('.ap-row').length>=6)return; w.insertAdjacentHTML('beforeend', susiRow({})); bindDel(); };
+      document.getElementById('ap-save').onclick=save;
+      bindDel();
+    }
+    function bindDel(){ document.querySelectorAll('#ap-susi .ap-del').forEach(b=>b.onclick=function(){ const rows=document.querySelectorAll('#ap-susi .ap-row'); const row=this.closest('.ap-row'); if(rows.length<=1){ row.querySelectorAll('input').forEach(i=>i.value=''); return; } row.remove(); }); }
+    function collectForm(){
+      const susi=[...document.querySelectorAll('#ap-susi .ap-row')].map(r=>({univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), type:r.querySelector('.t').value, result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
+      const jeongsi=[...document.querySelectorAll('#ap-jeongsi .ap-row')].map(r=>({gun:r.dataset.gun, univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
+      return {susi:susi, jeongsi:jeongsi};
+    }
+    function save(){
+      if(!curHak)return; const g=grade;
+      const payload=collectForm();
+      if(payload.susi.length||payload.jeongsi.length) data[curHak]=payload; else delete data[curHak];
+      const st=document.getElementById('ap-status'); if(st){ st.textContent='저장 중…'; st.className='ap-status'; }
+      const btn=document.getElementById('ap-save'); if(btn)btn.disabled=true;
+      api({},{action:'kv_set',key:'apply_'+g,value:JSON.stringify(data)})
+        .then(()=>{ if(grade===g){ const s=document.getElementById('ap-status'); if(s){ s.textContent='저장됨 ✓'; s.className='ap-status ok'; } const b=document.getElementById('ap-save'); if(b)b.disabled=false; } })
+        .catch(e=>{ const s=document.getElementById('ap-status'); if(s){ s.textContent='저장 실패: '+((e&&e.message)||e); s.className='ap-status err'; } const b=document.getElementById('ap-save'); if(b)b.disabled=false; });
+    }
+
+    /* ---- 인쇄 / PDF (현황판) ---- */
+    const PRINT_CSS=
+      ':root{--panel-border:#d1d5db;--text-primary:#111827;--text-muted:#6b7280;--panel-bg:#fff}'+
+      '*{box-sizing:border-box}'+
+      "body{font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;color:#111827;margin:22px;background:#fff}"+
+      '.phead h1{font-size:1.4rem;margin:0 0 2px}.pmeta{color:#6b7280;font-size:.84rem;margin-bottom:14px}'+
+      '.ap-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}'+
+      '.ap-stat{flex:1;min-width:120px;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px}'+
+      '.ap-stat b{display:block;font-size:1.3rem}.ap-stat small{color:#6b7280;font-size:.76rem}.ap-stat.ok b{color:#2f9e44}'+
+      '.ap-card{border:1px solid #d1d5db;border-radius:10px;padding:12px 14px;margin-bottom:12px;page-break-inside:avoid}'+
+      '.ap-card h3{margin:0 0 8px;font-size:.95rem}.ap-card h3 small{font-weight:400;color:#6b7280;font-size:.8rem;margin-left:6px}'+
+      '.ap-tbl{width:100%;border-collapse:collapse;font-size:.82rem}'+
+      '.ap-tbl th,.ap-tbl td{padding:5px 8px;border-bottom:1px solid #e5e7eb;text-align:center}'+
+      '.ap-tbl th{color:#6b7280;font-weight:600}.ap-tbl td.l,.ap-tbl th.l{text-align:left}'+
+      '.ap-tbl tr.reg td{background:#eefaf0}.ap-res-g{color:#2f9e44;font-weight:600}'+
+      '.ap-muted{color:#6b7280;font-size:.86rem}@page{margin:14mm}';
+    function printBoard(){
+      const head='<div class="phead"><h1>'+esc(grade+'학년')+' 지원·합불 현황</h1><div class="pmeta">출력일 '+(new Date().getFullYear())+'-'+String(new Date().getMonth()+1).padStart(2,'0')+'-'+String(new Date().getDate()).padStart(2,'0')+'</div></div>';
+      const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(grade+'학년')+' 지원 현황</title><style>'+PRINT_CSS+'</style></head><body>'+head+boardHTML()+'</body></html>';
+      const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0';
+      document.body.appendChild(f);
+      const doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+      setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+      setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
+    }
 
     return { render };
   })();
