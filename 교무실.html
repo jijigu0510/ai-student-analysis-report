@@ -4233,6 +4233,15 @@ html.dark .mx{
     function num(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
     function todayStr(){ const t=new Date(),p=n=>String(n).padStart(2,'0'); return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate()); }
     function newDraft(){ return {id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), family:[], univ:[], juryeok:[]}; }
+    // 체험(데모) 모드용 가상 기초조사서 (명렬표 데모 학번과 일치)
+    function demoGicho(){
+      return [
+        Object.assign(newDraft(),{hakbun:'30101',name:'김하늘',ban:'1',beonho:'1',sex:'남',career:'컴퓨터공학자(AI 연구)',naesinGoal:'1.5',susiJeongsi:'수시+정시',univ:['서울대 컴퓨터공학','KAIST','고려대 컴퓨터','성균관대 소프트웨어','',''],personality:'차분하고 끈기 있음. 혼자 깊게 파고드는 편이라 발표는 부담스러워함.',mustknow:'가정 형편상 국가장학금 등 등록금 지원 정보가 필요함.',health:'특이사항 없음',lastyear:'수학 미적분 개념 구멍으로 모의고사 기복이 컸음.',updated:todayStr()}),
+        Object.assign(newDraft(),{hakbun:'30102',name:'이준서',ban:'1',beonho:'2',sex:'남',career:'중등 수학교사',naesinGoal:'2.0',susiJeongsi:'수시',univ:['전북대 수학교육','공주대 수학교육','충북대 수학교육','','',''],personality:'성실하고 친구를 잘 챙김. 리더 역할을 좋아함.',mustknow:'교사와 공무원 사이에서 진로 고민 중 — 상담 필요.',health:'',lastyear:'동아리와 공부 병행에서 시간 관리가 어려웠음.',updated:todayStr()}),
+        Object.assign(newDraft(),{hakbun:'30103',name:'박서연',ban:'1',beonho:'3',sex:'여',career:'간호사',naesinGoal:'1.8',susiJeongsi:'수시',univ:['전북대 간호','원광대 간호','우석대 간호','','',''],personality:'꼼꼼하고 책임감이 강함. 낯을 가리는 편.',mustknow:'기숙사 생활 적응 상담을 원함.',health:'환절기 비염으로 장시간 집중이 힘들 때가 있음.',lastyear:'기숙사 소등 후 자기주도 학습 균형에 어려움.',updated:todayStr()}),
+        Object.assign(newDraft(),{hakbun:'30201',name:'강도윤',ban:'2',beonho:'1',sex:'남',career:'경찰(경찰행정)',naesinGoal:'2.5',susiJeongsi:'수시+정시',univ:['경찰대','동국대 경찰행정','원광대 경찰행정','','',''],personality:'활발하고 체력이 좋음. 집중 지속 시간이 짧은 편.',mustknow:'체력은 자신 있으나 내신 관리가 과제.',health:'무릎 부상 이력(과격한 운동 주의).',lastyear:'이론 과목 암기에서 꾸준함이 부족했음.',updated:todayStr()})
+      ];
+    }
 
     function api(params, body){
       const qs=new URLSearchParams(params||{}).toString();
@@ -4295,6 +4304,7 @@ html.dark .mx{
     }
     // 최신본을 다시 읽어 복호화 → 변경 → 재암호화 → 저장 (동시 편집 덮어쓰기 최소화)
     async function mutate(fn){
+      if(cryptoKey==='__demo__'){ if(!model||!model.students) model={students:[]}; fn(model.students); return; }   // 체험 모드: 메모리에서만 수정(암호화 없음)
       const latest=await loadVault();
       if(!latest) throw new Error('저장소를 찾을 수 없습니다. 다시 잠금 해제하세요.');
       let cur;
@@ -4495,7 +4505,7 @@ html.dark .mx{
       }catch(e){ alert('삭제 실패: '+(e.message||e)); }
       finally{ busy=false; }
     }
-    function lock(){ cryptoKey=null; model={students:[]}; editing=null; sel=null; renderUnlock(); }
+    function lock(){ if(window.__DEMO){ cryptoKey='__demo__'; model={students:demoGicho()}; editing=null; sel=null; renderApp(); return; } cryptoKey=null; model={students:[]}; editing=null; sel=null; renderUnlock(); }
 
     /* ---------- 화면: 비밀번호 설정 / 잠금 해제 ---------- */
     function lockShell(inner){
@@ -4633,6 +4643,7 @@ html.dark .mx{
       curGroup=group; curItem=item; injectCSS();
       content.classList.remove('frame-mode');
       content.innerHTML=`<div class="crumb">업무 · ${esc(group.group)}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-desc">불러오는 중…</p>`;
+      if(window.__DEMO){ cryptoKey='__demo__'; if(!model.students||!model.students.length) model={students:demoGicho()}; offline=false; renderApp(); return; }
       if(!(window.crypto && window.crypto.subtle)){
         content.innerHTML+=`<p class="gc-warn" style="max-width:480px">이 기능은 보안 연결(HTTPS) 또는 localhost에서만 동작합니다. 주소창의 주소를 확인해 주세요.</p>`;
         return;
@@ -4643,7 +4654,10 @@ html.dark .mx{
     }
 
     // 학생 통합 뷰에서 이번 세션에 잠금 해제된 조사서 목록을 읽어가기 위한 공개 함수
-    function getUnlocked(){ return cryptoKey ? ((model&&model.students)||[]) : null; }
+    function getUnlocked(){
+      if(window.__DEMO){ if(cryptoKey!=='__demo__'){ cryptoKey='__demo__'; model={students:demoGicho()}; } return model.students||[]; }
+      return cryptoKey ? ((model&&model.students)||[]) : null;
+    }
 
     return { render, getUnlocked };
   })();
@@ -4658,13 +4672,14 @@ html.dark .mx{
     let curGroup=null, curItem=null;
     let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
     let roster=[], selHak=null, q='';
-    let mockCache={}, mockSel={}, yajaCache={}, asCache={};
+    let mockCache={}, mockSel={}, yajaCache={}, asCache={}, notesCache={};
 
     const SUBJECT_ORDER=['국어','수학','영어','한국사','통합사회','통합과학','생활과 윤리','윤리와 사상','한국지리','세계지리','동아시아사','세계사','정치와 법','경제','사회·문화','물리학Ⅰ','화학Ⅰ','생명과학Ⅰ','지구과학Ⅰ','물리학Ⅱ','화학Ⅱ','생명과학Ⅱ','지구과학Ⅱ'];
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function num(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
     function gnum(g){ return '고'+g; }
     function clip(t){ t=String(t); return t.length>160?t.slice(0,160)+'…':t; }
+    function todayStr(){ const t=new Date(),p=n=>String(n).padStart(2,'0'); return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate()); }
     function goMenu(id){ const b=document.querySelector('.nav-item[data-id="'+id+'"]'); if(b)b.click(); }
 
     function api(params, body){
@@ -4715,6 +4730,22 @@ html.dark .mx{
       .s360-stat b{font-size:1.25rem;color:var(--text-primary)}
       .s360-stat small{color:var(--text-muted);font-size:.74rem;margin-top:2px}
       .s360-empty-ed{padding:46px 20px;text-align:center;color:var(--text-muted)}
+      .s360-toolbar{display:flex;justify-content:flex-end;margin-bottom:-4px}
+      .s360-print{padding:7px 14px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:8px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit;font-size:.85rem}
+      .s360-print:hover{background:var(--card-hover);color:var(--text-primary)}
+      .s360-trend{margin:12px 0 2px}
+      .s360-trend svg{max-width:100%;height:auto;display:block}
+      .s360-legend{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:6px;font-size:.76rem;color:var(--text-secondary)}
+      .s360-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+      .s360-note{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--panel-border);font-size:.86rem;color:var(--text-primary);align-items:flex-start}
+      .s360-note .nd{color:var(--text-muted);font-size:.78rem;white-space:nowrap;min-width:82px;padding-top:1px}
+      .s360-note .nt{flex:1;white-space:pre-wrap;word-break:break-word}
+      .s360-note .nx{border:0;background:transparent;color:var(--text-muted);cursor:pointer;font-size:.9rem;font-family:inherit;line-height:1}
+      .s360-note .nx:hover{color:#e5484d}
+      .s360-noteform{display:flex;gap:8px;margin-top:10px}
+      .s360-noteform textarea{flex:1;padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px;background:transparent;color:var(--text-primary);font-family:inherit;resize:vertical;min-height:40px;box-sizing:border-box}
+      .s360-noteform button{padding:0 16px;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-family:inherit;white-space:nowrap}
+      .s360-noteform button:disabled{opacity:.6;cursor:default}
       @media(max-width:760px){.s360-wrap{grid-template-columns:1fr}.s360-list{max-height:40vh}}
       `;
       document.head.appendChild(st);
@@ -4770,6 +4801,7 @@ html.dark .mx{
       const s=stu();
       if(!s){ d.innerHTML='<div class="s360-card"><div class="s360-empty-ed">왼쪽에서 학생을 선택하면<br>통합 상담 정보가 여기에 표시됩니다.</div></div>'; return; }
       d.innerHTML=
+        '<div class="s360-toolbar"><button class="s360-print" id="s360-print">🖨️ 상담 카드 인쇄 / PDF</button></div>'+
         '<div class="s360-card">'+
           '<h3>👤 기본 정보 <button class="lk" data-go="roster">명렬표 ›</button></h3>'+
           '<div class="s360-kv">'+
@@ -4782,9 +4814,11 @@ html.dark .mx{
         '<div class="s360-card"><h3>📊 모의고사 성적 <button class="lk" data-go="mock-exam">모의고사 분석 ›</button></h3><div class="bd" id="s360-mock-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
         '<div class="s360-card"><h3>🌙 야자 출석 <button class="lk" data-go="yaja-attend">야자 출석부 ›</button></h3><div class="bd" id="s360-yaja-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
         '<div class="s360-card"><h3>📚 방과후 수강 <button class="lk" data-go="as-attend">방과후 출석부 ›</button></h3><div class="bd" id="s360-as-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
-        '<div class="s360-card"><h3>📝 기초 조사서 <button class="lk" data-go="gicho-survey">기초 조사서 ›</button></h3><div class="bd" id="s360-gicho-bd"></div></div>';
+        '<div class="s360-card"><h3>📝 기초 조사서 <button class="lk" data-go="gicho-survey">기초 조사서 ›</button></h3><div class="bd" id="s360-gicho-bd"></div></div>'+
+        '<div class="s360-card"><h3>🗒️ 상담 기록</h3><div class="bd" id="s360-notes-bd"><div class="s360-muted">불러오는 중…</div></div></div>';
       d.querySelectorAll('.lk[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
-      loadMock(s); loadYaja(s); loadAs(s); renderGicho(s);
+      const pb=document.getElementById('s360-print'); if(pb) pb.onclick=()=>printCard(s);
+      loadMock(s); loadYaja(s); loadAs(s); renderGicho(s); loadNotes(s);
     }
 
     /* ---- 모의고사 (studentStats 단일 호출 → 회차별 전과목) ---- */
@@ -4814,12 +4848,13 @@ html.dark .mx{
       exams.sort((a,b)=>(b.year-a.year)||(b.month-a.month));
       if(!mockSel[hak]||!seen[mockSel[hak]]) mockSel[hak]=exams[0].key;
       const chips='<div class="s360-chips">'+exams.map(e=>'<button class="s360-chip'+(e.key===mockSel[hak]?' on':'')+'" data-k="'+e.key+'">'+e.year+'년 '+e.month+'월</button>').join('')+'</div>';
+      const trend = exams.length>=2 ? trendSVG(recs) : '';
       const cur=recs.filter(r=>(r.year+'-'+r.month)===mockSel[hak]).slice();
       cur.sort((a,b)=>{ const i=SUBJECT_ORDER.indexOf(a.subject), j=SUBJECT_ORDER.indexOf(b.subject); return (i<0?99:i)-(j<0?99:j); });
       let tbl='<table class="s360-tbl"><thead><tr><th class="l">과목</th><th>선택</th><th>정답률</th><th>원점수</th><th>등급</th><th class="l">취약 영역</th></tr></thead><tbody>';
       cur.forEach(r=>{ tbl+='<tr><td class="l">'+esc(r.subject)+'</td><td>'+esc(r.option||'—')+'</td><td>'+(r.rate==null?'—':r.rate+'%')+'</td><td>'+(r.raw==null?'—':r.raw+(r.total?(' / '+r.total):''))+'</td><td>'+(r.grade5==null?'—':r.grade5+'등급')+'</td><td class="l">'+esc(r.weakArea||'—')+'</td></tr>'; });
       tbl+='</tbody></table>';
-      el.innerHTML=chips+tbl;
+      el.innerHTML=chips+trend+tbl;
       el.querySelectorAll('.s360-chip').forEach(b=>b.onclick=()=>{ mockSel[hak]=b.dataset.k; renderMock(v, hak); });
     }
 
@@ -4888,6 +4923,111 @@ html.dark .mx{
       ].filter(r=>r[1]&&String(r[1]).trim());
       if(!rows.length){ el.innerHTML='<div class="s360-muted">조사서는 있으나 작성된 내용이 거의 없습니다.</div>'; return; }
       el.innerHTML='<div class="s360-kv" style="flex-direction:column;gap:7px">'+rows.map(r=>'<div><span>'+esc(r[0])+'</span>'+esc(clip(r[1]))+'</div>').join('')+'</div>';
+    }
+
+    /* ---- 모의고사 등급 추이 그래프 (회차별 과목 등급 꺾은선) ---- */
+    function trendSVG(recs){
+      const seen={}, exams=[];
+      recs.forEach(r=>{ const k=r.year+'-'+r.month; if(!seen[k]){ seen[k]=1; exams.push({k:k,year:r.year,month:r.month}); } });
+      exams.sort((a,b)=>(a.year-b.year)||(a.month-b.month));
+      if(exams.length<2) return '';
+      const subjSet={}; recs.forEach(r=>{ if(r.grade5!=null&&r.grade5!=='') subjSet[r.subject]=1; });
+      let subjects=Object.keys(subjSet);
+      subjects.sort((a,b)=>{ const i=SUBJECT_ORDER.indexOf(a), j=SUBJECT_ORDER.indexOf(b); return (i<0?99:i)-(j<0?99:j); });
+      if(!subjects.length) return '';
+      function gv(subj,k){ const r=recs.find(x=>x.subject===subj&&(x.year+'-'+x.month)===k); return (r&&r.grade5!=null&&r.grade5!=='')?+r.grade5:null; }
+      let maxG=5; recs.forEach(r=>{ if(r.grade5!=null&&r.grade5!==''&&+r.grade5>maxG) maxG=+r.grade5; });
+      const W=Math.max(300,64+exams.length*82), H=186, padL=30, padR=12, padT=12, padB=28;
+      const plotW=W-padL-padR, plotH=H-padT-padB;
+      const X=i=> padL + (exams.length===1?plotW/2:i*plotW/(exams.length-1));
+      const Y=g=> padT + (g-1)/(maxG-1)*plotH;
+      const colors=['#5e6ad2','#e5484d','#30a46c','#f5a623','#8e4ec6','#0d9488','#d6409f','#64748b'];
+      let svg='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="모의고사 등급 추이">';
+      for(let g=1;g<=maxG;g++){ const yy=Y(g).toFixed(1); svg+='<line x1="'+padL+'" y1="'+yy+'" x2="'+(W-padR)+'" y2="'+yy+'" stroke="var(--panel-border)" stroke-width="1"/><text x="'+(padL-6)+'" y="'+(Y(g)+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="var(--text-muted)">'+g+'</text>'; }
+      exams.forEach((e,i)=>{ svg+='<text x="'+X(i).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="var(--text-muted)">'+e.month+'월</text>'; });
+      subjects.forEach((subj,si)=>{ const col=colors[si%colors.length]; let dAttr='', pts='';
+        exams.forEach((e,i)=>{ const g=gv(subj,e.k); if(g==null)return; const px=X(i).toFixed(1), py=Y(g).toFixed(1); dAttr+=(dAttr?'L':'M')+px+' '+py+' '; pts+='<circle cx="'+px+'" cy="'+py+'" r="2.6" fill="'+col+'"/>'; });
+        if(dAttr) svg+='<path d="'+dAttr+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+pts;
+      });
+      svg+='</svg>';
+      const leg='<div class="s360-legend">'+subjects.map((s,i)=>'<span><i style="background:'+colors[i%colors.length]+'"></i>'+esc(s)+'</span>').join('')+'</div>';
+      return '<div class="s360-trend"><div class="s360-muted" style="font-weight:600;margin:0 0 2px;color:var(--text-secondary)">등급 추이 <small style="font-weight:400">· 위쪽이 상위 등급</small></div>'+svg+leg+'</div>';
+    }
+
+    /* ---- 상담 기록 (학번별 메모, 공용 kv 저장) ---- */
+    function notesKey(g){ return 's360_notes_'+g; }
+    function saveNotes(g, all){ return api({}, {action:'kv_set', key:notesKey(g), value:JSON.stringify(all)}); }
+    function loadNotes(s){
+      const hak=s.hak, g=grade;
+      const show=(all)=>{ if(selHak!==hak)return; notesCache[g]=all; renderNotes(hak,(all[hak]||[])); };
+      if(notesCache[g]){ show(notesCache[g]); return; }
+      const el=document.getElementById('s360-notes-bd'); if(el) el.innerHTML='<div class="s360-muted">불러오는 중…</div>';
+      api({action:'kv_get',key:notesKey(g)}).then(r=>{ let v={}; try{ v=(r&&r.value)?JSON.parse(r.value):{}; }catch(_){ } show((v&&typeof v==='object'&&!Array.isArray(v))?v:{}); })
+        .catch(()=>{ const e2=document.getElementById('s360-notes-bd'); if(e2&&selHak===hak) e2.innerHTML='<div class="s360-muted">상담 기록을 불러오지 못했습니다(공유 서버 미연결).</div>'; });
+    }
+    function renderNotes(hak, list){
+      const el=document.getElementById('s360-notes-bd'); if(!el||selHak!==hak)return;
+      const items=(list&&list.length)
+        ? list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id||'').localeCompare(a.id||''))
+            .map(n=>'<div class="s360-note"><span class="nd">'+esc(n.date||'')+'</span><span class="nt">'+esc(n.text||'')+'</span><button class="nx" data-id="'+esc(n.id)+'" title="삭제">✕</button></div>').join('')
+        : '<div class="s360-muted">아직 상담 기록이 없습니다. 아래에 입력해 추가하세요.</div>';
+      el.innerHTML='<div class="s360-notes-list">'+items+'</div>'+
+        '<div class="s360-noteform"><textarea id="s360-note-in" placeholder="상담 내용·메모를 입력하고 ‘기록 추가’를 누르세요"></textarea><button id="s360-note-add">기록 추가</button></div>';
+      const add=document.getElementById('s360-note-add'); if(add) add.onclick=()=>addNote(hak);
+      el.querySelectorAll('.nx').forEach(b=>b.onclick=()=>delNote(hak,b.dataset.id));
+    }
+    function addNote(hak){
+      const ta=document.getElementById('s360-note-in'); if(!ta)return; const text=ta.value.trim(); if(!text)return;
+      const g=grade; const all=notesCache[g]||{}; const arr=(all[hak]||[]).slice();
+      arr.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), date:todayStr(), text:text});
+      all[hak]=arr; notesCache[g]=all; renderNotes(hak, arr);
+      const add=document.getElementById('s360-note-add'); if(add){ add.disabled=true; add.textContent='저장 중…'; }
+      saveNotes(g, all).then(()=>{ if(selHak===hak){ const a=document.getElementById('s360-note-add'); if(a){ a.disabled=false; a.textContent='기록 추가'; } } })
+        .catch(e=>{ alert('상담 기록을 저장하지 못했습니다.\n'+((e&&e.message)||e)); const a=document.getElementById('s360-note-add'); if(a){ a.disabled=false; a.textContent='기록 추가'; } });
+    }
+    function delNote(hak, id){
+      if(!confirm('이 상담 기록을 삭제할까요?'))return;
+      const g=grade; const all=notesCache[g]||{}; all[hak]=(all[hak]||[]).filter(n=>n.id!==id); notesCache[g]=all;
+      renderNotes(hak, all[hak]);
+      saveNotes(g, all).catch(e=>alert('삭제를 저장하지 못했습니다.\n'+((e&&e.message)||e)));
+    }
+
+    /* ---- 상담 카드 인쇄 / PDF (현재 상세 화면을 그대로 A4로) ---- */
+    const PRINT_CSS=
+      ':root{--panel-border:#d1d5db;--text-primary:#111827;--text-secondary:#374151;--text-muted:#6b7280;--accent-primary:#4f46e5;--panel-bg:#fff;--accent-soft:#eef2ff;--card-hover:#f9fafb}'+
+      '*{box-sizing:border-box}'+
+      "body{font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;color:#111827;margin:22px;background:#fff}"+
+      '.phead h1{font-size:1.4rem;margin:0 0 2px}.phead h1 small{font-size:.9rem;color:#6b7280;font-weight:500}'+
+      '.pmeta{color:#6b7280;font-size:.82rem;margin-bottom:14px}'+
+      '.s360-detail{display:flex;flex-direction:column;gap:12px}'+
+      '.s360-card{border:1px solid #d1d5db;border-radius:10px;padding:12px 14px;page-break-inside:avoid}'+
+      '.s360-card h3{margin:0 0 8px;font-size:.95rem;display:flex;align-items:center;gap:8px}'+
+      '.s360-kv{display:flex;flex-wrap:wrap;gap:6px 22px}.s360-kv>div{font-size:.88rem}.s360-kv span{color:#6b7280;margin-right:6px}'+
+      '.s360-tbl{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}'+
+      '.s360-tbl th,.s360-tbl td{padding:5px 8px;border-bottom:1px solid #e5e7eb;text-align:center}'+
+      '.s360-tbl th{color:#6b7280;font-weight:600}.s360-tbl td.l,.s360-tbl th.l{text-align:left}'+
+      '.s360-muted{color:#6b7280;font-size:.84rem;line-height:1.5}'+
+      '.s360-stat{display:inline-flex;flex-direction:column;align-items:center;padding:6px 16px;border:1px solid #d1d5db;border-radius:8px;margin:0 8px 0 0}'+
+      '.s360-stat b{font-size:1.2rem}.s360-stat small{color:#6b7280;font-size:.72rem}'+
+      '.pchip{display:inline-block;padding:3px 10px;border:1px solid #4f46e5;background:#eef2ff;color:#4f46e5;border-radius:999px;font-size:.78rem;margin-bottom:6px}'+
+      '.s360-trend{margin:10px 0 2px}.s360-trend svg{max-width:100%;height:auto}'+
+      '.s360-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:.76rem;color:#374151}'+
+      '.s360-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}'+
+      '.s360-note{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:.86rem}'+
+      '.s360-note .nd{color:#6b7280;font-size:.78rem;min-width:82px}.s360-note .nt{flex:1;white-space:pre-wrap}'+
+      '@page{margin:14mm}';
+    function printCard(s){
+      const d=document.getElementById('s360-detail'); if(!d)return;
+      const clone=d.cloneNode(true);
+      clone.querySelectorAll('.s360-toolbar, .s360-noteform, .lk, .nx').forEach(n=>n.remove());
+      clone.querySelectorAll('.s360-chip').forEach(c=>{ if(c.classList.contains('on')){ const sp=document.createElement('span'); sp.className='pchip'; sp.textContent=c.textContent; c.replaceWith(sp); } else c.remove(); });
+      const head='<div class="phead"><h1>'+esc(s.name||'')+' <small>'+esc((s.hak||'')+' · '+(s.ban||'')+'반 '+(s.no||'')+'번')+'</small></h1><div class="pmeta">'+esc(gnum(grade))+' 상담 카드 · 출력일 '+todayStr()+'</div></div>';
+      const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(s.name||'상담카드')+' 상담 카드</title><style>'+PRINT_CSS+'</style></head><body>'+head+'<div class="s360-detail">'+clone.innerHTML+'</div></body></html>';
+      const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0';
+      document.body.appendChild(f);
+      const doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+      setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+      setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
 
     return { render };
