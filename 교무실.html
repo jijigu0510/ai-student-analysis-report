@@ -21,6 +21,149 @@
   <script src="교육과정/curriculum_data.js"></script>
   <!-- 2027학년도 야자 감독 배정표(학사일정 기반 기본 배정) 데이터 -->
   <script src="yaja_data.js"></script>
+  <!-- 체험(데모) 모드: ?demo=1 또는 '체험' 버튼으로 켜짐. 켜지면 /api 호출을 가상 데이터로
+       가로채 비밀번호·백엔드 없이 모든 기능을 둘러볼 수 있다. 가상 데이터는 이 브라우저에만 저장. -->
+  <script>
+  (function(){
+    try{
+      var q=new URLSearchParams(location.search);
+      if(q.get('demo')==='1') localStorage.setItem('bago_demo','1');
+      if(q.get('demo')==='0'){ localStorage.removeItem('bago_demo'); localStorage.removeItem('bago_demo_seeded'); }
+    }catch(e){}
+    var ON=false; try{ ON=localStorage.getItem('bago_demo')==='1'; }catch(e){}
+    window.__DEMO=ON;
+
+    if(ON){ try{
+      /* ---------- 가상 데이터 생성 ---------- */
+      function pad2(n){ return String(n).padStart(2,'0'); }
+      function R(g, arr){
+        var students=arr.map(function(a,i){ return {id:i+1, ban:String(a[0]), no:String(a[1]), hak:''+g+pad2(a[0])+pad2(a[1]), name:a[2], sex:a[3]}; });
+        return JSON.stringify({v:1, seq:arr.length+1, updated:new Date().toISOString(), by:'데모', students:students});
+      }
+      var kv={};
+      kv['roster_1']=R(1,[[1,1,'강민준','남'],[1,2,'김서아','여'],[1,3,'박도윤','남'],[2,1,'이하은','여'],[2,2,'정시우','남'],[2,3,'최지유','여']]);
+      kv['roster_2']=R(2,[[1,1,'한예준','남'],[1,2,'오서윤','여'],[1,3,'신지호','남'],[2,1,'배하린','여'],[2,2,'류건우','남'],[2,3,'문채아','여']]);
+      var g3=[[1,1,'김하늘','남'],[1,2,'이준서','남'],[1,3,'박서연','여'],[1,4,'최민호','남'],[2,1,'강도윤','남'],[2,2,'윤채원','여'],[2,3,'임서윤','여'],[2,4,'정하람','남']];
+      kv['roster_3']=R(3,g3);
+      var g3objs=g3.map(function(a,i){ return {id:i+1, hak:'3'+pad2(a[0])+pad2(a[1]), name:a[2]}; });
+
+      var ydates=['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12'];
+      var yatt={}; ydates.forEach(function(ds,di){ var o={}; g3objs.forEach(function(s,si){ o[s.id]=((si+di)%9===0)?'X':'O'; }); yatt[ds]=o; });
+      kv['yaja_attend_3']=JSON.stringify({v:2, seq:g3objs.length+1, students:g3objs.map(function(s){return {id:s.id,hak:s.hak,name:s.name};}), att:yatt, dates:[], sign:{}});
+
+      function mkatt(studs){ var o={}; studs.forEach(function(s,i){ o[s.id]=(i%5===0)?'X':'O'; }); return o; }
+      function course(name,teacher,room,idxs){ var studs=idxs.map(function(i){ return {id:g3objs[i].id, hak:g3objs[i].hak, name:g3objs[i].name}; }); return {name:name,teacher:teacher,room:room,seq:studs.length+1,students:studs,att:{'2026-12-02':mkatt(studs),'2026-12-09':mkatt(studs)},dates:[]}; }
+      var classes={}; classes['월|8']=course('수학 심화반','김수학','3-1',[0,1,2,3]); classes['수|9']=course('영어 독해','이영어','',[1,2,4,5]); classes['화|8']=course('국어 논술','박국어','',[0,3,6]);
+      kv['as_tt_3']=JSON.stringify({v:1, classes:classes});
+
+      var events=[
+        {id:'d1',date:'2026-12-05',cat:'학사',place:'3학년 교실',time:'08:40',content:'12월 전국연합학력평가'},
+        {id:'d2',date:'2026-12-11',cat:'상담',place:'상담실',time:'',content:'3학년 2학기 진학 상담주간(~15일)'},
+        {id:'d3',date:'2026-12-18',cat:'행사',place:'본관',time:'10:00',content:'수능 성적통지표 배부'},
+        {id:'d4',date:'2026-12-24',cat:'학사',place:'체육관',time:'09:00',content:'겨울방학식'},
+        {id:'d5',date:'2026-12-27',cat:'기타',place:'',time:'',content:'(데모) 오늘 — 체험용 일정'}
+      ];
+
+      var form={ count:4, formUrl:'', sheetUrl:'',
+        headers:['타임스탬프','학번','이름','진로 희망','지원 희망 대학','선생님께 하고 싶은 말'],
+        rows:[
+          ['2026-12-01 09:12','30101','김하늘','컴퓨터공학자','서울대/KAIST/고려대','수학 미적분이 약해서 보충이 필요해요'],
+          ['2026-12-01 09:20','30102','이준서','교사','전북대 사범대','진로가 아직 확실하지 않습니다'],
+          ['2026-12-01 10:05','30103','박서연','간호사','전북대/원광대 간호','기숙사 생활 상담받고 싶어요'],
+          ['2026-12-01 10:31','30201','강도윤','경찰','경찰대/동국대 경찰행정','체력은 자신 있는데 내신이 걱정돼요']
+        ]};
+
+      var subs=[['국어','언어와 매체',100],['수학','미적분',100],['영어','',100],['한국사','',50],['생명과학Ⅰ','',50],['지구과학Ⅰ','',50]];
+      var weak=['문학','미적분','빈칸 추론','한국 근현대사','유전','지질과 지사'];
+      var mock=[];
+      g3objs.forEach(function(s,idx){ [9,10].forEach(function(mo){ subs.forEach(function(sb,j){
+        if(sb[0]==='지구과학Ⅰ' && idx%2===0) return;
+        if(sb[0]==='생명과학Ⅰ' && idx%2===1) return;
+        var base=58+((idx*7+j*5+mo*3)%38);
+        var total=sb[2], raw=Math.round(total*base/100);
+        var grade5=base>=90?1:base>=80?2:base>=70?3:base>=60?4:5;
+        mock.push({no:s.hak,name:s.name,grade:'고3',year:2026,month:mo,subject:sb[0],option:sb[1],rate:base,raw:raw,total:total,grade5:grade5,weakArea:weak[(idx+j)%weak.length]});
+      }); }); });
+
+      /* ---------- 데모 저장소(이 브라우저에만) ---------- */
+      var KV='bago_demo_kv', EV='bago_demo_events';
+      function kvAll(){ try{ return JSON.parse(localStorage.getItem(KV)||'{}'); }catch(e){ return {}; } }
+      function kvSave(o){ try{ localStorage.setItem(KV, JSON.stringify(o)); }catch(e){} }
+      function evAll(){ try{ return JSON.parse(localStorage.getItem(EV)||'null'); }catch(e){ return null; } }
+      function evSave(a){ try{ localStorage.setItem(EV, JSON.stringify(a)); }catch(e){} }
+      (function seed(){
+        try{
+          if(localStorage.getItem('bago_demo_seeded')!=='3'){
+            var cur=kvAll(); Object.keys(kv).forEach(function(k){ if(cur[k]==null) cur[k]=kv[k]; }); kvSave(cur);
+            if(!evAll()) evSave(events);
+            ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
+            localStorage.setItem('bago_demo_seeded','3');
+          }
+        }catch(e){}
+      })();
+      window.__GF_MOCK=form;
+
+      /* ---------- /api 가로채기 ---------- */
+      function J(obj){ return Promise.resolve(new Response(JSON.stringify(obj),{status:200,headers:{'Content-Type':'application/json; charset=utf-8'}})); }
+      function body_(init){ try{ return JSON.parse((init&&init.body)||'{}'); }catch(e){ return {}; } }
+      window.__demoFetch=function(url, init){
+        var method=((init&&init.method)||'GET').toUpperCase();
+        var sp; try{ sp=new URL(url, location.origin).searchParams; }catch(e){ sp=new URLSearchParams(); }
+        var bd = method==='POST' ? body_(init) : {};
+        var action = sp.get('action') || bd.action || '';
+        if(url.indexOf('/api/calendar')===0){
+          if(sp.get('ping')) return J({ok:true,auth:false});
+          if(action==='kv_get'){ return J({ok:true, value: kvAll()[sp.get('key')]||''}); }
+          if(action==='kv_set'){ var o=kvAll(); o[bd.key]=bd.value; kvSave(o); return J({ok:true}); }
+          if(action==='list'){ var from=sp.get('from'),to=sp.get('to'); var a=evAll()||[]; return J({ok:true, events:a.filter(function(e){ return (!from||e.date>=from)&&(!to||e.date<=to); })}); }
+          if(action==='add'){ var a2=evAll()||[]; var id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); a2.push({id:id,date:bd.date,cat:bd.cat,place:bd.place,time:bd.time,content:bd.content}); evSave(a2); return J({ok:true,id:id}); }
+          if(action==='update'){ var a3=(evAll()||[]).map(function(e){ return e.id===bd.id?{id:e.id,date:bd.date,cat:bd.cat,place:bd.place,time:bd.time,content:bd.content}:e; }); evSave(a3); return J({ok:true}); }
+          if(action==='delete'){ evSave((evAll()||[]).filter(function(e){ return e.id!==bd.id; })); return J({ok:true}); }
+          if(action==='form_responses') return J(form);
+          return J({ok:true});
+        }
+        if(url.indexOf('/api/mock')===0){
+          if(sp.get('ping')) return J({ok:true});
+          if(action==='bootstrap') return J({ok:true,keys:[],count:0});
+          if(action==='studentStats'){ var no=sp.get('no'),g=sp.get('grade'); return J({ok:true, name:'', records: mock.filter(function(r){ return String(r.no)===String(no)&&(!g||r.grade===g); })}); }
+          if(action==='classStats'){ var g2=sp.get('grade'),y=+sp.get('year'),m=+sp.get('month'),su=sp.get('subject'),op=sp.get('option')||'';
+            var st=mock.filter(function(r){ return r.grade===g2&&r.year===y&&r.month===m&&r.subject===su&&String(r.option||'')===op; })
+              .map(function(r){ return {no:r.no,name:r.name,count:r.total,scored:r.total,right:r.raw,rate:r.rate,raw:r.raw,total:r.total,grade5:r.grade5,weakArea:r.weakArea}; });
+            return J({ok:true, students:st, areas:[]}); }
+          if(action==='getHistory') return J({ok:true, rows:[]});
+          return J({ok:true});
+        }
+        return null;
+      };
+    }catch(e){ /* 데모 초기화 실패해도 일반 동작은 유지 */ } }
+
+    /* ---------- 체험 버튼/배너 ---------- */
+    function enterDemo(){ try{ localStorage.setItem('bago_demo','1'); localStorage.removeItem('bago_demo_seeded'); }catch(e){} location.href=location.origin+location.pathname+'?demo=1'; }
+    function exitDemo(){ try{ ['bago_demo','bago_demo_seeded','bago_demo_kv','bago_demo_events'].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} location.href=location.origin+location.pathname; }
+    window.__enterDemo=enterDemo; window.__exitDemo=exitDemo;
+    window.addEventListener('DOMContentLoaded', function(){
+      var pill=document.createElement('button');
+      pill.type='button';
+      pill.style.cssText='position:fixed;left:16px;bottom:16px;z-index:9998;border:0;border-radius:999px;padding:9px 15px;font:600 13px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)';
+      if(ON){
+        pill.textContent='🧪 체험(데모) 모드 — 실제로 전환';
+        pill.style.background='#f59e0b'; pill.style.color='#1a1300';
+        pill.onclick=exitDemo;
+        var ban=document.createElement('div');
+        ban.textContent='🧪 체험(데모) 모드입니다 — 화면의 모든 데이터는 가상이며, 이 브라우저에만 저장됩니다.';
+        ban.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9997;background:#f59e0b;color:#1a1300;font:600 12px/1.4 system-ui,sans-serif;text-align:center;padding:5px 12px';
+        document.body.appendChild(ban);
+        document.body.style.paddingTop='26px';
+      } else {
+        pill.textContent='🧪 체험판 둘러보기';
+        pill.style.background='var(--accent-primary,#5e6ad2)'; pill.style.color='#fff';
+        pill.title='가상 데이터로 모든 기능을 비밀번호 없이 둘러봅니다';
+        pill.onclick=enterDemo;
+      }
+      document.body.appendChild(pill);
+    });
+  })();
+  </script>
   <!-- 접근 비밀번호(APP_PASSWORD) 처리: /api/calendar 호출에 x-app-key 자동 부착.
        비밀번호는 이 탭(sessionStorage)에만 보관되고 서버로만 전송됩니다. 진학앱과 동일 키 공유. -->
   <script>
@@ -31,6 +174,7 @@
     window.__setAppKey = function(k){ try{ k ? sessionStorage.setItem('appKey', k) : sessionStorage.removeItem('appKey'); }catch(e){} };
     var needs = null;  // null=미확인, true=필요, false=불필요
     async function checkReq(){
+      if (window.__DEMO) { needs = false; return false; }   // 체험 모드: 서버·비번 확인 안 함
       if (needs !== null) return needs;
       try { var r = await raw('/api/calendar?ping=1'); needs = (r.status === 401); }
       catch(e){ needs = false; }
@@ -59,6 +203,7 @@
     }
     window.fetch = async function(input, init){
       var url = (typeof input === 'string') ? input : (input && input.url) || '';
+      if (window.__DEMO && window.__demoFetch){ var __dm = window.__demoFetch(url, init); if (__dm) return __dm; }  // 체험 모드: 가상 응답
       if (url.indexOf('/api/calendar') !== 0 && url.indexOf('/api/mock') !== 0) return raw(input, init);
       if (await checkReq()){ if (!window.__getAppKey()) await ensureKey(); }
       var res = await raw(input, withKeyInit(init));
