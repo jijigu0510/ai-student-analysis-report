@@ -1468,6 +1468,7 @@ html.dark .mx{
       { id:'gicho-form', name:'기초 조사서(설문 응답)', desc:'학생이 구글 폼으로 제출한 「고3 기초 조사서」 응답을 모아 봅니다. 학생을 누르면 상세 카드로, 표 보기·검색·CSV·인쇄를 지원합니다. (앱 비밀번호로 보호)' },
       { id:'mock-exam', name:'모의고사 분석하기', desc:'학년·연도·월·과목을 고르면 EBSi 정답(2021~2026, 141회차)으로 자동 채점하고, 영역별 정답률·취약 영역 처방·회차별 성장 추이를 보여 줍니다.' },
       { id:'mock-report', name:'모의고사 반/학년 리포트', desc:'학년·연도·월을 고르면 한 시험의 국어·수학·영어·한국사를 한 화면에 모아, 과목 요약·반별 평균 정답률 비교·과목별 등급 분포를 보여 줍니다. 인쇄·PDF 지원.' },
+      { id:'naesin', name:'내신 성적 관리', desc:'학생별 학기(1-1~3-1) 전과목·주요교과 평균등급을 입력해 저장하고, 학생 추이 그래프와 학년 전체 현황(반별·학년 평균)을 봅니다. 인쇄·PDF 지원.' },
       { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사 성적·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
       { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 인쇄·PDF 지원.' },
@@ -1607,6 +1608,7 @@ html.dark .mx{
     if(item.id==='todo'){ TodoList.render(group,item); return; }
     if(item.id==='mock-exam'){ MockExam.render(group,item); return; }
     if(item.id==='mock-report'){ MockReport.render(group,item); return; }
+    if(item.id==='naesin'){ NaesinGrades.render(group,item); return; }
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
     if(item.id==='roster'){ Roster.render(group,item); return; }
     if(item.id==='student360'){ Student360.render(group,item); return; }
@@ -5508,6 +5510,211 @@ html.dark .mx{
       const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0';
       document.body.appendChild(f);
       const doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+      setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+      setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
+    }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 내신 성적 관리 — 학기별 평균등급 입력·추이·학년 현황
+     공용 kv(naesin_<g>)에 저장(선생님 공유, 백엔드 변경 없음)
+     ======================================================== */
+  const NaesinGrades = (function(){
+    const API='/api/calendar';
+    let curGroup=null, curItem=null;
+    let grade=(store.get('bago_s360_grade'))||'3';
+    let roster=[], data={}, view='input', selHak='';
+    const SEMS=[
+      {k:'1-1',short:'1-1',long:'1학년 1학기'},
+      {k:'1-2',short:'1-2',long:'1학년 2학기'},
+      {k:'2-1',short:'2-1',long:'2학년 1학기'},
+      {k:'2-2',short:'2-2',long:'2학년 2학기'},
+      {k:'3-1',short:'3-1',long:'3학년 1학기'}
+    ];
+
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function numi(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
+    function fnum(x){ if(x===''||x==null)return null; const n=parseFloat(x); return isNaN(n)?null:Math.min(9,Math.max(1,n)); }
+    function fmtG(v){ return (v==null)?'—':(Math.round(v*100)/100).toString(); }
+    function band(v){ if(v==null)return ''; if(v<=2)return 'g1'; if(v<=3.5)return 'g2'; if(v<=5)return 'g3'; return 'g4'; }
+    function goMenu(id){ const b=document.querySelector('.nav-item[data-id="'+id+'"]'); if(b)b.click(); }
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
+    }
+    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
+    function save(){ return api({},{action:'kv_set',key:'naesin_'+grade,value:JSON.stringify(data)}).catch(()=>{}); }
+
+    function ensureCss(){
+      if(document.getElementById('ng-style'))return;
+      const st=document.createElement('style'); st.id='ng-style';
+      st.textContent=`
+      .ng{max-width:1040px}
+      .ng-seg{display:flex;gap:6px;margin:4px 0 12px}
+      .ng-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .ng-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .ng-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+      .ng-bar .sp{flex:1}
+      .ng-bar select{padding:8px 12px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;min-width:160px}
+      .ng-bar button.pr{padding:8px 14px;border:1px solid var(--panel-border);background:var(--panel-bg);color:var(--text-primary);border-radius:8px;cursor:pointer;font-weight:600;font-family:inherit}
+      .ng-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:16px}
+      .ng-card h3{margin:0 0 12px;font-size:1rem;color:var(--text-primary)}
+      table.ng-t{width:100%;border-collapse:collapse;font-size:.88rem}
+      table.ng-t th,table.ng-t td{border:1px solid var(--panel-border);padding:7px 9px;text-align:center;color:var(--text-primary)}
+      table.ng-t th{background:var(--panel-bg-alt, rgba(128,128,128,.06));color:var(--text-secondary);font-weight:600}
+      table.ng-t td.lft{text-align:left;white-space:nowrap}
+      table.ng-t input{width:72px;padding:6px;border:1px solid var(--panel-border);border-radius:7px;background:var(--panel-bg);color:var(--text-primary);text-align:center;font-family:inherit}
+      table.ng-t tfoot td{background:var(--panel-bg-alt, rgba(128,128,128,.06));font-weight:700}
+      .g1{color:#2f9e44;font-weight:700}.g2{color:#1971c2;font-weight:600}.g3{color:var(--text-primary)}.g4{color:#e5484d;font-weight:700}
+      .ng-trend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+      .ng-trend svg{background:var(--panel-bg)}
+      .ng-delta{font-weight:700}.ng-delta.up{color:#2f9e44}.ng-delta.down{color:#e5484d}.ng-delta.same{color:var(--text-muted)}
+      .ng-muted{color:var(--text-muted);font-size:.86rem}
+      .up{color:#2f9e44}.down{color:#e5484d}.same{color:var(--text-muted)}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function render(group,item){
+      curGroup=group; curItem=item; ensureCss();
+      content.classList.remove('frame-mode');
+      content.innerHTML=
+        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
+        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="ng">'+
+          '<div class="ng-seg" id="ng-gseg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+          '<div class="ng-seg" id="ng-vseg"><button data-v="input">학생별 입력</button><button data-v="board">학년 현황</button></div>'+
+          '<div id="ng-body"><div class="ng-muted">불러오는 중…</div></div>'+
+        '</div>';
+      markSeg();
+      [...document.querySelectorAll('#ng-gseg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_s360_grade',grade); selHak=''; markSeg(); loadAll(); });
+      [...document.querySelectorAll('#ng-vseg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.v===view)return; view=b.dataset.v; markSeg(); draw(); });
+      loadAll();
+    }
+    function markSeg(){
+      [...document.querySelectorAll('#ng-gseg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade));
+      [...document.querySelectorAll('#ng-vseg button')].forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+    }
+
+    function loadAll(){
+      const g=grade;
+      const body=document.getElementById('ng-body'); if(body)body.innerHTML='<div class="ng-muted">불러오는 중…</div>';
+      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('naesin_'+g).catch(()=>null) ])
+        .then(([list,d])=>{ if(g!==grade)return; roster=(list||[]).slice().sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); data=d||{}; if(!selHak&&roster.length)selHak=String(roster[0].hak); draw(); });
+    }
+
+    function nameTag(s){ return s? ((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'')) : ''; }
+    function cell(hak,k){ const r=data[String(hak)]; return (r&&r[k])?r[k]:null; }
+
+    function draw(){
+      const body=document.getElementById('ng-body'); if(!body)return;
+      body.innerHTML = (view==='board') ? boardHTML() : inputHTML();
+      if(view==='board') wireBoard(); else wireInput();
+    }
+
+    /* ---------- 학생별 입력 ---------- */
+    function inputHTML(){
+      if(!roster.length) return '<div class="ng-muted">명렬표에 학생이 없습니다.</div>';
+      const opts=roster.map(s=>'<option value="'+esc(s.hak)+'"'+(String(s.hak)===selHak?' selected':'')+'>'+esc(nameTag(s))+'</option>').join('');
+      const rec=data[selHak]||{};
+      let rows=SEMS.map(se=>{
+        const c=rec[se.k]||{};
+        return '<tr><td class="lft">'+esc(se.long)+'</td>'+
+          '<td><input type="number" min="1" max="9" step="0.01" data-sem="'+se.k+'" data-kind="all" value="'+(c.all!=null?c.all:'')+'"></td>'+
+          '<td><input type="number" min="1" max="9" step="0.01" data-sem="'+se.k+'" data-kind="major" value="'+(c.major!=null?c.major:'')+'"></td></tr>';
+      }).join('');
+      let h='<div class="ng-bar"><select id="ng-stu">'+opts+'</select><span class="sp"></span></div>';
+      h+='<div class="ng-card"><h3>📝 '+esc(nameTag(roster.find(s=>String(s.hak)===selHak)))+' · 학기별 평균등급</h3>'+
+        '<table class="ng-t"><thead><tr><th>학기</th><th>전과목 평균등급</th><th>주요교과(국·수·영·사·과) 평균</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+        '<div class="ng-muted" style="margin-top:8px">1.00~9.00 사이로 입력하면 자동 저장됩니다(선생님 공유).</div>'+
+      '</div>';
+      h+='<div class="ng-card"><h3>📈 전과목 평균등급 추이</h3>'+trendHTML(selHak)+'</div>';
+      return h;
+    }
+    function trendHTML(hak){
+      const pts=SEMS.map(se=>({se:se, v:(cell(hak,se.k)||{}).all})).filter(p=>p.v!=null);
+      if(pts.length<1) return '<div class="ng-muted">입력된 전과목 평균등급이 없습니다.</div>';
+      const W=360,H=120,padX=34,padY=18,innerW=W-padX*2,innerH=H-padY*2;
+      const xs=(i,n)=>padX+(n<=1?innerW/2:innerW*i/(n-1));
+      const yOf=v=>padY+innerH*(v-1)/8; // 1 top, 9 bottom
+      const all=SEMS.map((se,i)=>{ const p=pts.find(q=>q.se.k===se.k); return {i, se, v:p?p.v:null}; });
+      const shown=all.filter(a=>a.v!=null);
+      const line=shown.map((a,idx)=>(idx?'L':'M')+xs(a.i,SEMS.length)+' '+yOf(a.v)).join(' ');
+      let svg='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">';
+      [1,3,5,7,9].forEach(g=>{ const y=yOf(g); svg+='<line x1="'+padX+'" y1="'+y+'" x2="'+(W-padX)+'" y2="'+y+'" stroke="rgba(128,128,128,.18)"/><text x="'+(padX-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#9aa">'+g+'</text>'; });
+      SEMS.forEach((se,i)=>{ svg+='<text x="'+xs(i,SEMS.length)+'" y="'+(H-4)+'" text-anchor="middle" font-size="10" fill="#9aa">'+se.short+'</text>'; });
+      svg+='<path d="'+line+'" fill="none" stroke="var(--accent-primary,#6366f1)" stroke-width="2.5"/>';
+      shown.forEach(a=>{ svg+='<circle cx="'+xs(a.i,SEMS.length)+'" cy="'+yOf(a.v)+'" r="3.5" fill="var(--accent-primary,#6366f1)"/>'; });
+      svg+='</svg>';
+      const first=pts[0].v, last=pts[pts.length-1].v, d=Math.round((last-first)*100)/100;
+      let delta;
+      if(pts.length<2) delta='<span class="ng-delta same">기록 1개</span>';
+      else if(d<0) delta='<span class="ng-delta up">▲ '+Math.abs(d)+'등급 향상</span> <span class="ng-muted">('+fmtG(first)+' → '+fmtG(last)+')</span>';
+      else if(d>0) delta='<span class="ng-delta down">▼ '+d+'등급 하락</span> <span class="ng-muted">('+fmtG(first)+' → '+fmtG(last)+')</span>';
+      else delta='<span class="ng-delta same">유지</span> <span class="ng-muted">('+fmtG(first)+')</span>';
+      return '<div class="ng-trend">'+svg+'<div>'+delta+'</div></div>';
+    }
+    function wireInput(){
+      const sel=document.getElementById('ng-stu'); if(sel) sel.onchange=()=>{ selHak=sel.value; draw(); };
+      document.querySelectorAll('#ng-body input[data-sem]').forEach(inp=>{
+        inp.onchange=()=>{
+          const k=inp.dataset.sem, kind=inp.dataset.kind, v=fnum(inp.value);
+          if(v==null){ inp.value=''; } else { inp.value=v; }
+          if(!data[selHak]) data[selHak]={};
+          if(!data[selHak][k]) data[selHak][k]={};
+          if(v==null){ delete data[selHak][k][kind]; if(!Object.keys(data[selHak][k]).length) delete data[selHak][k]; }
+          else data[selHak][k][kind]=v;
+          if(!Object.keys(data[selHak]).length) delete data[selHak];
+          save();
+          const box=document.querySelector('#ng-body .ng-card:last-child'); if(box) box.innerHTML='<h3>📈 전과목 평균등급 추이</h3>'+trendHTML(selHak);
+        };
+      });
+    }
+
+    /* ---------- 학년 현황 ---------- */
+    function colAvg(k){ let s=0,n=0; roster.forEach(st=>{ const v=(cell(st.hak,k)||{}).all; if(v!=null){s+=v;n++;} }); return n?Math.round(s/n*100)/100:null; }
+    function banColAvg(ban,k){ let s=0,n=0; roster.forEach(st=>{ if(String(st.ban)!==String(ban))return; const v=(cell(st.hak,k)||{}).all; if(v!=null){s+=v;n++;} }); return n?Math.round(s/n*100)/100:null; }
+    function stuTrend(hak){
+      const pts=SEMS.map(se=>(cell(hak,se.k)||{}).all).filter(v=>v!=null);
+      if(pts.length<2) return {t:'—', c:'same'};
+      const d=Math.round((pts[pts.length-1]-pts[0])*100)/100;
+      if(d<0) return {t:'▲ '+Math.abs(d), c:'up'};
+      if(d>0) return {t:'▼ '+d, c:'down'};
+      return {t:'유지', c:'same'};
+    }
+    function boardHTML(){
+      if(!roster.length) return '<div class="ng-muted">명렬표에 학생이 없습니다.</div>';
+      const entered=roster.filter(s=>data[String(s.hak)]&&Object.keys(data[String(s.hak)]).length).length;
+      const bans=[...new Set(roster.map(s=>String(s.ban)))].sort((a,b)=>numi(a)-numi(b));
+      let head='<tr><th>반·번호</th><th>이름</th>'+SEMS.map(se=>'<th>'+se.short+'</th>').join('')+'<th>추이</th></tr>';
+      let rows=roster.map(s=>{
+        const tds=SEMS.map(se=>{ const v=(cell(s.hak,se.k)||{}).all; return '<td class="'+band(v)+'">'+fmtG(v)+'</td>'; }).join('');
+        const tr=stuTrend(s.hak);
+        return '<tr><td class="lft">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번':''))+'</td><td class="lft">'+esc(s.name||'')+'</td>'+tds+'<td class="'+tr.c+'">'+tr.t+'</td></tr>';
+      }).join('');
+      let foot='';
+      bans.forEach(bn=>{ foot+='<tr><td class="lft" colspan="2">'+esc(bn)+'반 평균</td>'+SEMS.map(se=>{ const v=banColAvg(bn,se.k); return '<td class="'+band(v)+'">'+fmtG(v)+'</td>'; }).join('')+'<td>—</td></tr>'; });
+      foot+='<tr><td class="lft" colspan="2">학년 평균</td>'+SEMS.map(se=>{ const v=colAvg(se.k); return '<td class="'+band(v)+'">'+fmtG(v)+'</td>'; }).join('')+'<td>—</td></tr>';
+      let h='<div class="ng-bar"><span class="ng-muted">입력된 학생 '+entered+' / '+roster.length+'명 · 숫자는 전과목 평균등급(낮을수록 상위)</span><span class="sp"></span><button class="pr" id="ng-print">🖨️ 인쇄 / PDF</button></div>';
+      h+='<div class="ng-card"><table class="ng-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></div>';
+      return h;
+    }
+    function wireBoard(){ const b=document.getElementById('ng-print'); if(b) b.onclick=printBoard; }
+    function printBoard(){
+      const head='<tr><th>반·번호</th><th>이름</th>'+SEMS.map(se=>'<th>'+se.short+'</th>').join('')+'<th>추이</th></tr>';
+      const rows=roster.map(s=>{ const tds=SEMS.map(se=>{ const v=(cell(s.hak,se.k)||{}).all; return '<td>'+fmtG(v)+'</td>'; }).join(''); const tr=stuTrend(s.hak); return '<tr><td style="text-align:left">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번':''))+'</td><td style="text-align:left">'+esc(s.name||'')+'</td>'+tds+'<td>'+tr.t+'</td></tr>'; }).join('');
+      const foot='<tr><td style="text-align:left" colspan="2">학년 평균</td>'+SEMS.map(se=>'<td>'+fmtG(colAvg(se.k))+'</td>').join('')+'<td>—</td></tr>';
+      const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>내신 성적 현황</title><style>'+
+        'body{font-family:"Malgun Gothic",sans-serif;margin:24px;color:#111}h1{font-size:18px}'+
+        'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{border:1px solid #999;padding:5px 7px;text-align:center}thead th{background:#eee}tfoot td{background:#f3f3f3;font-weight:bold}'+
+        '</style></head><body><h1>'+esc(grade)+'학년 내신 성적 현황 (전과목 평균등급)</h1><table><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></body></html>';
+      const f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0';
+      document.body.appendChild(f); const d=f.contentWindow.document; d.open(); d.write(html); d.close();
       setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
