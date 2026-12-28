@@ -108,6 +108,16 @@
         '30201':{'1-1':{all:3.0},'1-2':{all:3.1},'2-1':{all:3.0},'2-2':{all:3.3},'3-1':{all:3.2}}
       });
 
+      // 정시 지원 관리(수능 성적 + 가·나·다군 후보)
+      kv['jeongsi_plan_3']=JSON.stringify({
+        '30101':{csat:{kor:{std:131,pct:94,grade:2},math:{std:137,pct:96,grade:1},eng:{grade:2},t1:{std:66,pct:90,grade:2},t2:{std:64,pct:85,grade:3},hist:{grade:2}},
+          plans:{'가':[{id:'jp1',univ:'서울대',major:'컴퓨터공학부',memo:'소신'}],'나':[{id:'jp2',univ:'연세대',major:'컴퓨터과학과',memo:'적정'}],'다':[{id:'jp3',univ:'한양대',major:'컴퓨터소프트웨어학부',memo:'안정'}]}},
+        '30102':{csat:{kor:{std:120,pct:82,grade:3},math:{std:125,pct:86,grade:2},eng:{grade:3},t1:{std:60,pct:75,grade:4},t2:{std:62,pct:80,grade:3}},
+          plans:{'나':[{id:'jp4',univ:'전북대',major:'수학교육과',memo:''}],'다':[{id:'jp5',univ:'충북대',major:'수학과',memo:''}]}},
+        '30201':{csat:{kor:{std:112,pct:70,grade:4},math:{std:108,pct:65,grade:4},t1:{std:58,pct:68,grade:4}},
+          plans:{'가':[{id:'jp6',univ:'동국대',major:'경찰행정학부',memo:'면접 준비'}]}}
+      });
+
       var events=[
         {id:'d1',date:ymd(addDays(TODAY,-4)),cat:'학사',place:'3학년 교실',time:'08:40',content:'전국연합학력평가'},
         {id:'d2',date:ymd(addDays(TODAY,-1)),cat:'상담',place:'상담실',time:'',content:'3학년 진학 상담주간'},
@@ -145,12 +155,12 @@
       function evSave(a){ try{ localStorage.setItem(EV, JSON.stringify(a)); }catch(e){} }
       (function seed(){
         try{
-          var verChanged = localStorage.getItem('bago_demo_seeded')!=='6';
+          var verChanged = localStorage.getItem('bago_demo_seeded')!=='7';
           if(verChanged){
             var cur=kvAll(); Object.keys(kv).forEach(function(k){ if(cur[k]==null) cur[k]=kv[k]; }); kvSave(cur);
             if(!evAll()) evSave(events);
             ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade','bago_apply_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
-            localStorage.setItem('bago_demo_seeded','6');
+            localStorage.setItem('bago_demo_seeded','7');
           }
           /* 날짜 민감 데이터(일정·야자·방과후 출결)는 달이 바뀌면 오늘 기준으로 새로 고침 → 데모가 항상 '현재'로 보이게 */
           if(verChanged || localStorage.getItem('bago_demo_month')!==MON){
@@ -1537,6 +1547,7 @@ html.dark .mx{
     { name:'수시 전형 분석하기',             tab:'tab-admission-analysis' },
     { name:'대학별 입결 분포도',             tab:'tab-admission-dist' },
     { name:'수시지원상담카드 작성하기',       tab:'tab-card' },
+    { name:'정시 지원 관리',                 tab:'__jeongsi', local:true },
   ];
   let admFrame = null;        // 내장 iframe 참조
   let admFrameReady = false;  // iframe 로드 완료 여부
@@ -1592,7 +1603,7 @@ html.dark .mx{
         b.className='nav-flat'+(it.tab===currentAdmTab?' flat-active':'');
         b.dataset.tab=it.tab;
         b.innerHTML=`<span class="num">${String(i+1).padStart(2,'0')}</span><span>${it.name}</span>`;
-        b.onclick=()=>{ openAdmissionTab(it.tab); setFlatActive(b); closeMobile(); };
+        b.onclick=()=>{ if(it.local){ openAdmissionLocal(it); } else { openAdmissionTab(it.tab); } setFlatActive(b); closeMobile(); };
         nav.appendChild(b);
       });
     }
@@ -1615,7 +1626,16 @@ html.dark .mx{
       admFrame.contentWindow.postMessage({type:'bago-tab',tab},'*');
     }else if(admFrame){
       admFrame.src=ADMISSION_SRC+'&tab='+encodeURIComponent(tab);
+    }else{
+      // 로컬 모듈을 보다가 일반 진학 탭을 누르면 iframe을 다시 띄운다
+      renderAdmissionHome();
     }
+  }
+  // 진학 메뉴 중 이 파일에서 직접 렌더하는 항목(예: 정시 지원 관리)
+  function openAdmissionLocal(it){
+    admFrame=null; admFrameReady=false;
+    content.classList.remove('frame-mode');
+    if(it.tab==='__jeongsi'){ JeongsiManage.render({group:'진학'}, {name:it.name}); }
   }
 
   /* ---------- 콘텐츠 렌더 ---------- */
@@ -6536,6 +6556,190 @@ html.dark .mx{
         }
       })();
     }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     진학 · 정시 지원 관리 — 수능 성적 + 가·나·다군 지원 후보 정리·비교
+     공용 kv(jeongsi_plan_<g>)에 저장(선생님 공유, 백엔드 변경 없음)
+     ======================================================== */
+  const JeongsiManage = (function(){
+    const API='/api/calendar';
+    let grade=(store.get('bago_s360_grade'))||'3';
+    let roster=[], data={}, selHak='', view='input';
+    const AREAS=[{k:'kor',n:'국어'},{k:'math',n:'수학'},{k:'eng',n:'영어'},{k:'t1',n:'탐구1'},{k:'t2',n:'탐구2'},{k:'hist',n:'한국사'}];
+    const GUNS=['가','나','다'];
+
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function numi(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
+    function fnum(x){ if(x===''||x==null)return null; const n=parseFloat(x); return isNaN(n)?null:n; }
+    function uid(){ return 'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
+    }
+    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
+    function save(){ return api({},{action:'kv_set',key:'jeongsi_plan_'+grade,value:JSON.stringify(data)}).catch(()=>{}); }
+
+    function ensureCss(){
+      if(document.getElementById('jm-style'))return;
+      const st=document.createElement('style'); st.id='jm-style';
+      st.textContent=`
+      .jm{max-width:1000px}
+      .jm-seg{display:flex;gap:6px;margin:4px 0 12px}
+      .jm-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .jm-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .jm-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+      .jm-bar select{padding:8px 12px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;min-width:170px}
+      .jm-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:16px}
+      .jm-card h3{margin:0 0 12px;font-size:1rem;color:var(--text-primary)}
+      table.jm-t{width:100%;border-collapse:collapse;font-size:.88rem}
+      table.jm-t th,table.jm-t td{border:1px solid var(--panel-border);padding:7px 9px;text-align:center;color:var(--text-primary)}
+      table.jm-t th{background:var(--panel-bg-alt, rgba(128,128,128,.06));color:var(--text-secondary);font-weight:600}
+      table.jm-t td.lft{text-align:left;white-space:nowrap}
+      table.jm-t input{width:78px;padding:6px;border:1px solid var(--panel-border);border-radius:7px;background:var(--panel-bg);color:var(--text-primary);text-align:center;font-family:inherit}
+      .jm-metric{display:inline-flex;align-items:baseline;gap:8px;margin-top:10px;padding:8px 14px;border-radius:10px;background:var(--accent-soft, rgba(99,102,241,.1));border:1px solid var(--panel-border)}
+      .jm-metric b{font-size:1.4rem;color:var(--accent-primary)}
+      .jm-metric small{color:var(--text-muted)}
+      .jm-guns{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .jm-gun{border:1px solid var(--panel-border);border-radius:12px;padding:12px;background:var(--panel-bg)}
+      .jm-gun h4{margin:0 0 10px;font-size:.95rem;color:var(--text-primary);display:flex;align-items:center;gap:6px}
+      .jm-gun h4 .tag{background:var(--accent-primary);color:#fff;border-radius:6px;padding:1px 8px;font-size:.8rem}
+      .jm-cand{border:1px solid var(--panel-border);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:.86rem;position:relative}
+      .jm-cand .u{font-weight:700;color:var(--text-primary)}
+      .jm-cand .m{color:var(--text-secondary)}
+      .jm-cand .memo{color:var(--text-muted);font-size:.82rem;margin-top:3px}
+      .jm-cand .del{position:absolute;top:6px;right:6px;border:1px solid var(--panel-border);background:transparent;border-radius:6px;cursor:pointer;color:var(--text-muted);font-size:.74rem;padding:2px 7px;font-family:inherit}
+      .jm-cand .del:hover{border-color:#e5484d;color:#e5484d}
+      .jm-add{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+      .jm-add input{padding:7px 9px;border:1px solid var(--panel-border);border-radius:7px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;font-size:.84rem}
+      .jm-add button{padding:7px;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff;border-radius:7px;cursor:pointer;font-weight:600;font-family:inherit;font-size:.84rem}
+      .jm-muted{color:var(--text-muted);font-size:.86rem}
+      .jm-empty{color:var(--text-muted);font-size:.82rem;text-align:center;padding:6px 0}
+      @media(max-width:760px){.jm-guns{grid-template-columns:1fr}}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function render(group,item){
+      ensureCss();
+      content.classList.remove('frame-mode');
+      content.innerHTML=
+        '<div class="crumb">진학</div>'+
+        '<h1 class="page-title">'+esc(item.name||'정시 지원 관리')+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'학생별 수능 성적(표준점수·백분위·등급)을 입력하고, 가·나·다군 지원 후보를 정리·비교합니다. 정시 상담용 기록(합격 예측이 아닙니다). 3학년부 공유.')+'</p>'+
+        '<div class="jm">'+
+          '<div class="jm-seg" id="jm-gseg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+          '<div class="jm-seg" id="jm-vseg"><button data-v="input">학생별 입력</button><button data-v="board">지원 현황</button></div>'+
+          '<div id="jm-body"><div class="jm-muted">불러오는 중…</div></div>'+
+        '</div>';
+      markSeg();
+      [...document.querySelectorAll('#jm-gseg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_s360_grade',grade); selHak=''; markSeg(); loadAll(); });
+      [...document.querySelectorAll('#jm-vseg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.v===view)return; view=b.dataset.v; markSeg(); draw(); });
+      loadAll();
+    }
+    function markSeg(){
+      [...document.querySelectorAll('#jm-gseg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade));
+      [...document.querySelectorAll('#jm-vseg button')].forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+    }
+
+    function loadAll(){
+      const g=grade;
+      const body=document.getElementById('jm-body'); if(body)body.innerHTML='<div class="jm-muted">불러오는 중…</div>';
+      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('jeongsi_plan_'+g).catch(()=>null) ])
+        .then(([list,d])=>{ if(g!==grade)return; roster=(list||[]).slice().sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); data=d||{}; if(!selHak&&roster.length)selHak=String(roster[0].hak); draw(); });
+    }
+
+    function nameTag(s){ return s? ((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'')) : ''; }
+    function rec(hak){ if(!data[hak]) data[hak]={csat:{},plans:{}}; if(!data[hak].csat)data[hak].csat={}; if(!data[hak].plans)data[hak].plans={}; return data[hak]; }
+    function avgPct(c){
+      if(!c)return null;
+      const k=c.kor&&c.kor.pct, m=c.math&&c.math.pct;
+      const tArr=[c.t1&&c.t1.pct, c.t2&&c.t2.pct].filter(v=>v!=null);
+      const t=tArr.length?tArr.reduce((a,b)=>a+b,0)/tArr.length:null;
+      const arr=[k,m,t].filter(v=>v!=null);
+      return arr.length?Math.round(arr.reduce((a,b)=>a+b,0)/arr.length*10)/10:null;
+    }
+
+    function draw(){
+      const body=document.getElementById('jm-body'); if(!body)return;
+      body.innerHTML = (view==='board') ? boardHTML() : inputHTML();
+      if(view==='board') wireBoard(); else wireInput();
+    }
+
+    /* ---------- 학생별 입력 ---------- */
+    function inputHTML(){
+      if(!roster.length) return '<div class="jm-muted">명렬표에 학생이 없습니다.</div>';
+      const opts=roster.map(s=>'<option value="'+esc(s.hak)+'"'+(String(s.hak)===selHak?' selected':'')+'>'+esc(nameTag(s))+'</option>').join('');
+      const r=data[selHak]||{}; const c=r.csat||{}; const plans=r.plans||{};
+      let rows=AREAS.map(a=>{ const o=c[a.k]||{}; return '<tr><td class="lft">'+a.n+'</td>'+
+        '<td><input type="number" step="0.1" data-a="'+a.k+'" data-f="std" value="'+(o.std!=null?o.std:'')+'"></td>'+
+        '<td><input type="number" step="1" min="0" max="100" data-a="'+a.k+'" data-f="pct" value="'+(o.pct!=null?o.pct:'')+'"></td>'+
+        '<td><input type="number" step="1" min="1" max="9" data-a="'+a.k+'" data-f="grade" value="'+(o.grade!=null?o.grade:'')+'"></td></tr>'; }).join('');
+      let h='<div class="jm-bar"><select id="jm-stu">'+opts+'</select></div>';
+      h+='<div class="jm-card"><h3>🎯 '+esc(nameTag(roster.find(s=>String(s.hak)===selHak)))+' · 수능 성적</h3>'+
+        '<table class="jm-t"><thead><tr><th>영역</th><th>표준점수</th><th>백분위</th><th>등급</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+        '<div id="jm-metric">'+metricHTML(c)+'</div>'+
+      '</div>';
+      h+='<div class="jm-card"><h3>🏫 군별 지원 후보</h3><div class="jm-guns">'+GUNS.map(g=>gunHTML(g,plans[g]||[])).join('')+'</div></div>';
+      return h;
+    }
+    function metricHTML(c){
+      const v=avgPct(c);
+      return '<span class="jm-metric"><small>국·수·탐 백분위 평균</small><b>'+(v==null?'—':v)+'</b></span>';
+    }
+    function gunHTML(gun, list){
+      const cands=list.length? list.map(it=>'<div class="jm-cand"><button class="del" data-gun="'+gun+'" data-id="'+esc(it.id)+'">삭제</button><div class="u">'+esc(it.univ||'')+'</div><div class="m">'+esc(it.major||'')+'</div>'+(it.memo?'<div class="memo">'+esc(it.memo)+'</div>':'')+'</div>').join('') : '<div class="jm-empty">후보 없음</div>';
+      return '<div class="jm-gun"><h4><span class="tag">'+gun+'군</span> <span class="jm-muted">'+list.length+'개</span></h4>'+cands+
+        '<div class="jm-add"><input type="text" data-gun="'+gun+'" data-k="univ" placeholder="대학"><input type="text" data-gun="'+gun+'" data-k="major" placeholder="학과/모집단위"><input type="text" data-gun="'+gun+'" data-k="memo" placeholder="메모(선택)"><button data-addgun="'+gun+'">＋ 후보 추가</button></div></div>';
+    }
+    function wireInput(){
+      const sel=document.getElementById('jm-stu'); if(sel) sel.onchange=()=>{ selHak=sel.value; draw(); };
+      document.querySelectorAll('#jm-body input[data-a]').forEach(inp=>{
+        inp.onchange=()=>{
+          const a=inp.dataset.a, f=inp.dataset.f, v=fnum(inp.value);
+          const r=rec(selHak); if(!r.csat[a])r.csat[a]={};
+          if(v==null) delete r.csat[a][f]; else r.csat[a][f]=v;
+          if(!Object.keys(r.csat[a]).length) delete r.csat[a];
+          cleanup(selHak); save();
+          const m=document.getElementById('jm-metric'); if(m) m.innerHTML=metricHTML((data[selHak]||{}).csat||{});
+        };
+      });
+      document.querySelectorAll('#jm-body button[data-addgun]').forEach(btn=>{
+        btn.onclick=()=>{
+          const gun=btn.dataset.addgun;
+          const univ=(document.querySelector('#jm-body input[data-gun="'+gun+'"][data-k="univ"]').value||'').trim();
+          const major=(document.querySelector('#jm-body input[data-gun="'+gun+'"][data-k="major"]').value||'').trim();
+          const memo=(document.querySelector('#jm-body input[data-gun="'+gun+'"][data-k="memo"]').value||'').trim();
+          if(!univ && !major) return;
+          const r=rec(selHak); if(!r.plans[gun]) r.plans[gun]=[];
+          r.plans[gun].push({id:uid(),univ:univ,major:major,memo:memo}); save(); draw();
+        };
+      });
+      document.querySelectorAll('#jm-body .jm-cand .del').forEach(b=>b.onclick=()=>{
+        const gun=b.dataset.gun, id=b.dataset.id; const r=data[selHak];
+        if(r&&r.plans&&r.plans[gun]){ r.plans[gun]=r.plans[gun].filter(x=>x.id!==id); if(!r.plans[gun].length) delete r.plans[gun]; cleanup(selHak); save(); draw(); }
+      });
+    }
+    function cleanup(hak){ const r=data[hak]; if(!r)return; if(r.csat&&!Object.keys(r.csat).length) delete r.csat; if(r.plans&&!Object.keys(r.plans).length) delete r.plans; if(!r.csat&&!r.plans) delete data[hak]; }
+
+    /* ---------- 지원 현황 ---------- */
+    function boardHTML(){
+      if(!roster.length) return '<div class="jm-muted">명렬표에 학생이 없습니다.</div>';
+      const entered=roster.filter(s=>{ const r=data[String(s.hak)]; return r&&((r.csat&&Object.keys(r.csat).length)||(r.plans&&Object.keys(r.plans).length)); }).length;
+      let head='<tr><th>반·번호</th><th>이름</th><th>국·수·탐 백분위</th>'+GUNS.map(g=>'<th>'+g+'군</th>').join('')+'</tr>';
+      let rows=roster.map(s=>{
+        const r=data[String(s.hak)]||{}; const v=avgPct(r.csat||{});
+        const gtd=GUNS.map(g=>{ const list=(r.plans&&r.plans[g])||[]; if(!list.length)return '<td>—</td>'; const first=list[0]; return '<td class="lft">'+esc(first.univ||'')+(first.major?' '+esc(first.major):'')+(list.length>1?' <span class="jm-muted">외 '+(list.length-1)+'</span>':'')+'</td>'; }).join('');
+        return '<tr><td class="lft">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번':''))+'</td><td class="lft">'+esc(s.name||'')+'</td><td>'+(v==null?'—':'<b>'+v+'</b>')+'</td>'+gtd+'</tr>';
+      }).join('');
+      return '<div class="jm-bar"><span class="jm-muted">입력된 학생 '+entered+' / '+roster.length+'명 · 각 군은 1순위 후보(여러 개면 외 N)</span></div>'+
+        '<div class="jm-card"><table class="jm-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div>';
+    }
+    function wireBoard(){}
 
     return { render };
   })();
