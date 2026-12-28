@@ -1460,6 +1460,7 @@ html.dark .mx{
   const WORK_MENU = [
     { key:'grade3',   group:'3학년부', icon:'🎓', items:[
       { id:'dashboard', name:'3학년부 홈', desc:'오늘 한눈에 보는 요약 화면입니다. 다가오는 일정, 야자 결석 주의 학생, 지원·합불 현황, 기초조사서·지원현황 입력 점검을 모아 보여 주고 각 메뉴로 바로 이동합니다.' },
+      { id:'todo', name:'할 일 자동 모음', desc:'챙겨야 할 학생을 자동으로 추립니다. 합격 후 미등록·지원현황 미입력·기초조사서 미작성·야자 결석 주의 학생을 공용 데이터에서 모아 목록으로 보여 주고, 각 항목에서 해당 메뉴로 바로 이동합니다.' },
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
@@ -1603,6 +1604,7 @@ html.dark .mx{
     if(item.id==='gicho-survey'){ GichoSurvey.render(group,item); return; }
     if(item.id==='gicho-form'){ GichoForm.render(group,item); return; }
     if(item.id==='dashboard'){ Dashboard.render(group,item); return; }
+    if(item.id==='todo'){ TodoList.render(group,item); return; }
     if(item.id==='mock-exam'){ MockExam.render(group,item); return; }
     if(item.id==='mock-report'){ MockReport.render(group,item); return; }
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
@@ -5867,6 +5869,133 @@ html.dark .mx{
       '</div>';
       grid.innerHTML=h;
       grid.querySelectorAll('.db-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
+    }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 할 일 자동 모음 — 챙겨야 할 학생을 자동으로 추려 목록화
+     합격 미등록·지원현황 미입력·기초조사서 미작성·야자 결석 주의를
+     공용 데이터에서 자동 집계. 각 항목 바로가기 제공. (읽기 전용)
+     ======================================================== */
+  const TodoList = (function(){
+    const API='/api/calendar';
+    const PASS=['최초합격','충원합격','등록'];
+    const YAJA_THRESH=3;
+    let curGroup=null, curItem=null;
+    let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
+
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function pad2(n){ return String(n).padStart(2,'0'); }
+    function ymd(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+    function goMenu(id){ const b=document.querySelector('.nav-item[data-id="'+id+'"]'); if(b)b.click(); }
+
+    function api(params, body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
+      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
+    }
+    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
+
+    function ensureCss(){
+      if(document.getElementById('td-style'))return;
+      const st=document.createElement('style'); st.id='td-style';
+      st.textContent=`
+      .td{max-width:980px}
+      .td-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:4px 0 14px}
+      .td-seg{display:flex;gap:6px}
+      .td-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .td-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .td-sum{margin-left:auto;font-size:.9rem;color:var(--text-secondary)}
+      .td-sum b{color:var(--text-primary);font-size:1.05rem}
+      .td-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:14px}
+      .td-h{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+      .td-h .td-ic{font-size:1.1rem}
+      .td-h b{font-size:.98rem;color:var(--text-primary)}
+      .td-n{min-width:24px;text-align:center;padding:1px 9px;border-radius:999px;background:var(--panel-border);color:var(--text-secondary);font-size:.82rem;font-weight:700}
+      .td-n.on{background:rgba(229,72,77,.16);color:#e5484d}
+      .td-go{margin-left:auto;font-size:.82rem;font-weight:600;color:var(--accent-primary);background:transparent;border:0;cursor:pointer;font-family:inherit}
+      .td-go:hover{text-decoration:underline}
+      .td-chips{display:flex;flex-wrap:wrap;gap:7px}
+      .td-chip{padding:5px 11px;border-radius:999px;background:var(--accent-soft, rgba(99,102,241,.1));color:var(--text-primary);font-size:.83rem;border:1px solid var(--panel-border)}
+      .td-chip em{font-style:normal;color:var(--text-muted);font-size:.78rem}
+      .td-ok{color:var(--text-muted);font-size:.86rem}
+      .td-lock{color:var(--text-muted);font-size:.86rem;line-height:1.5}
+      .td-muted{color:var(--text-muted);font-size:.86rem}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function render(group,item){
+      curGroup=group; curItem=item; ensureCss();
+      content.classList.remove('frame-mode');
+      content.innerHTML=
+        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
+        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="td">'+
+          '<div class="td-top">'+
+            '<div class="td-seg" id="td-seg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
+            '<div class="td-sum" id="td-sum"></div>'+
+          '</div>'+
+          '<div id="td-body"><div class="td-muted">불러오는 중…</div></div>'+
+        '</div>';
+      markSeg();
+      [...document.querySelectorAll('#td-seg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_s360_grade',grade); markSeg(); load(); });
+      load();
+    }
+    function markSeg(){ [...document.querySelectorAll('#td-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
+
+    function load(){
+      const g=grade;
+      const body=document.getElementById('td-body'); if(body)body.innerHTML='<div class="td-muted">불러오는 중…</div>';
+      Promise.all([
+        Roster.getStudents(g).catch(()=>[]),
+        kvGet('apply_'+g).catch(()=>null),
+        kvGet('yaja_attend_'+g).catch(()=>null)
+      ]).then(([roster,apply,yaja])=>{
+        if(g!==grade)return;
+        let gicho=null; try{ gicho=GichoSurvey.getUnlocked(); }catch(_){ }
+        draw(roster||[], apply||{}, yaja||{}, gicho);
+      });
+    }
+
+    function draw(roster, apply, yaja, gicho){
+      const body=document.getElementById('td-body'); if(!body)return;
+      const byHak={}; roster.forEach(s=>{ byHak[String(s.hak)]=s; });
+      function chip(s, extra){ return '<span class="td-chip">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'(이름없음)'))+(extra?' <em>'+esc(extra)+'</em>':'')+'</span>'; }
+
+      // 1) 합격했는데 미등록
+      const unreg=[];
+      roster.forEach(s=>{ const a=apply[String(s.hak)]; if(!a)return; const es=(a.susi||[]).concat(a.jeongsi||[]); const pass=es.filter(e=>PASS.indexOf(e.result)>=0); const reg=es.some(e=>e.result==='등록'); if(pass.length && !reg) unreg.push({s:s, univs:pass.map(e=>e.univ).filter(Boolean)}); });
+      // 2) 지원현황 미입력
+      const noApply=roster.filter(s=>{ const a=apply[String(s.hak)]; return !(a && (a.susi||[]).concat(a.jeongsi||[]).some(e=>e.univ)); });
+      // 3) 기초조사서 미작성
+      let gichoMissing=null, gichoLocked=(gicho===null);
+      if(!gichoLocked){ const set={}; gicho.forEach(x=>{ set[String(x.hakbun||'')]=1; }); gichoMissing=roster.filter(s=>!set[String(s.hak)]); }
+      // 4) 야자 결석 주의(이번 달)
+      const mon=ymd(new Date()).slice(0,7); const studs=(yaja&&yaja.students)||[]; const att=(yaja&&yaja.att)||{};
+      const badY=studs.map(s=>{ let X=0; Object.keys(att).forEach(ds=>{ if(ds.slice(0,7)===mon && att[ds] && att[ds][s.id]==='X')X++; }); return {s:(byHak[String(s.hak)]||{name:s.name}), X:X}; }).filter(o=>o.X>=YAJA_THRESH).sort((a,b)=>b.X-a.X);
+
+      const total=unreg.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length;
+      const sum=document.getElementById('td-sum'); if(sum) sum.innerHTML=total? ('확인할 일 <b>'+total+'</b>건') : '<b>모두 정리됨</b> 🎉';
+
+      function card(ic,title,count,go,goLabel,inner){ return '<div class="td-card"><div class="td-h"><span class="td-ic">'+ic+'</span><b>'+title+'</b><span class="td-n'+(count?' on':'')+'">'+count+'</span>'+(go?'<button class="td-go" data-go="'+go+'">'+goLabel+' ›</button>':'')+'</div><div class="td-body">'+inner+'</div></div>'; }
+
+      let h='';
+      h+=card('🎓','합격했는데 미등록', unreg.length, 'apply-track', '지원 관리',
+        unreg.length? '<div class="td-chips">'+unreg.map(o=>chip(o.s, o.univs.join('·'))).join('')+'</div>' : '<div class="td-ok">합격 후 미등록 상태인 학생이 없습니다. 👍</div>');
+      h+=card('📋','지원현황 미입력', noApply.length, 'apply-track', '지원 입력',
+        noApply.length? '<div class="td-chips">'+noApply.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 지원현황이 입력되어 있습니다. 👍</div>');
+      h+=card('📝','기초조사서 미작성', gichoLocked?'🔒':gichoMissing.length, 'gicho-survey', '기초 조사서',
+        gichoLocked? '<div class="td-lock">기초조사서가 잠겨 있어 미작성자를 확인할 수 없습니다. 「기초 조사서」에서 비밀번호로 연 뒤 다시 보세요.</div>'
+          : (gichoMissing.length? '<div class="td-chips">'+gichoMissing.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 기초조사서가 작성되어 있습니다. 👍</div>'));
+      h+=card('🌙','야자 결석 주의 (이번 달 '+YAJA_THRESH+'회↑)', badY.length, 'yaja-attend', '야자 출석부',
+        badY.length? '<div class="td-chips">'+badY.map(o=>chip(o.s, '결석 '+o.X)).join('')+'</div>' : '<div class="td-ok">결석 '+YAJA_THRESH+'회 이상 학생이 없습니다. 👍</div>');
+
+      body.innerHTML=h;
+      body.querySelectorAll('.td-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
     }
 
     return { render };
