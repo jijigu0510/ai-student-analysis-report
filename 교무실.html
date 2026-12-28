@@ -63117,9 +63117,8 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
       direct:{ id:'forms', name:'각종 서식 다운받기', desc:'각종 공문·보고·행사 서식 파일(.hwpx·.pdf)을 올려 보관하고, 미리보기와 다운로드를 제공합니다.' } },
   ];
 
-  // 진학: index.html(진학지도 프로그램)을 iframe으로 내장.
+  // 진학: 진학지도 프로그램(index.html) 전체를 이 파일에 srcdoc 으로 내장(window.__ADM_DOC, tools/build_jinhak_inline.py).
   // 왼쪽 메뉴를 누르면 iframe 안의 해당 탭으로 전환됩니다.
-  const ADMISSION_SRC = 'index.html?embed=1';
   const ADMISSION_MENU = [
     { name:'모의서류평가',                   tab:'tab-individual' },
     { name:'학종 합불 사례 분석',             tab:'tab-passfail' },
@@ -65861,42 +65860,78 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
      ======================================================================== */
   const AdmSchedule = (function(){
     const YEAR = '2028학년도';
+    // 각 행: [라벨, 표시문구, ISO날짜(D-day 계산용; 기간은 핵심일, 미정은 null)]
     const PHASES = [
       { name:'대학수학능력시험', color:'#5e6ad2', rows:[
-        ['수능 시험일',            '2027. 11. 18. (목)'],
-        ['성적 통지일',            '2027. 12. 10. (금)'],
+        ['수능 시험일',            '2027. 11. 18. (목)', '2027-11-18'],
+        ['성적 통지일',            '2027. 12. 10. (금)', '2027-12-10'],
       ]},
       { name:'수시모집', color:'#10b981', rows:[
-        ['원서접수',               '2027. 9. 20.(월) ~ 9. 23.(목) 중 3일 이상'],
-        ['전형기간',               '2027. 9. 24.(금) ~ 12. 20.(월)'],
-        ['합격자 발표',            '2027. 12. 21.(화) 까지'],
-        ['미등록 충원 등록 마감',  '2027. 12. 31.(금) 18시 까지'],
+        ['원서접수',               '2027. 9. 20.(월) ~ 9. 23.(목) 중 3일 이상', '2027-09-20'],
+        ['전형기간',               '2027. 9. 24.(금) ~ 12. 20.(월)', '2027-12-20'],
+        ['합격자 발표',            '2027. 12. 21.(화) 까지', '2027-12-21'],
+        ['미등록 충원 등록 마감',  '2027. 12. 31.(금) 18시 까지', '2027-12-31'],
       ]},
       { name:'정시모집', color:'#0ea5e9', rows:[
-        ['원서접수',               '2028. 1. 3.(월) ~ 1. 6.(목) 중 3일 이상'],
-        ['전형기간 · 가군',        '2028. 1. 10.(월) ~ 1. 17.(월)'],
-        ['전형기간 · 나/다군',     '대학별 상이 (지원 대학 공지 확인)'],
-        ['미등록 충원 합격 발표',  '2028. 2. 20.(일) 18시 까지'],
-        ['미등록 충원 등록 마감',  '2028. 2. 21.(월) 18시 까지'],
+        ['원서접수',               '2028. 1. 3.(월) ~ 1. 6.(목) 중 3일 이상', '2028-01-03'],
+        ['전형기간 · 가군',        '2028. 1. 10.(월) ~ 1. 17.(월)', '2028-01-10'],
+        ['전형기간 · 나/다군',     '대학별 상이 (지원 대학 공지 확인)', null],
+        ['미등록 충원 합격 발표',  '2028. 2. 20.(일) 18시 까지', '2028-02-20'],
+        ['미등록 충원 등록 마감',  '2028. 2. 21.(월) 18시 까지', '2028-02-21'],
       ]},
       { name:'추가모집', color:'#f59e0b', rows:[
-        ['추가모집 기간',          '2028. 2. 중 (대학별 공고)'],
+        ['추가모집 기간',          '2028. 2. 중 (대학별 공고)', null],
       ]},
     ];
     const esc = s => String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    function todayMid(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+    function ddays(iso){ if(!iso)return null; const d=new Date(iso+'T00:00'); return Math.round((d-todayMid())/86400000); }
+    function dBadge(n){
+      if(n==null) return '';
+      if(n>0)   return '<span class="adm-dd up">D-'+n+'</span>';
+      if(n===0) return '<span class="adm-dd now">D-DAY</span>';
+      return '<span class="adm-dd past">종료</span>';
+    }
+    function nextEvent(){
+      let best=null;
+      PHASES.forEach(p=>p.rows.forEach(r=>{ const n=ddays(r[2]); if(n!=null && n>=0 && (best==null || n<best.n)) best={n:n, label:p.name+' · '+r[0], val:r[1]}; }));
+      return best;
+    }
+    function ensureCss(){
+      if(document.getElementById('adm-dd-style'))return;
+      const st=document.createElement('style'); st.id='adm-dd-style';
+      st.textContent=`
+      .adm-next{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--accent-primary);background:var(--accent-soft,rgba(99,102,241,.08));border-radius:14px;padding:14px 18px;margin-bottom:18px}
+      .adm-next .nx-dd{font-size:1.6rem;font-weight:800;color:var(--accent-primary);white-space:nowrap;line-height:1}
+      .adm-next .nx-main{font-weight:700;color:var(--text-primary)}
+      .adm-next .nx-sub{color:var(--text-secondary);font-size:.86rem}
+      .adm-next.none{border-style:dashed;border-color:var(--panel-border);background:transparent;color:var(--text-muted)}
+      .adm-dd{margin-left:8px;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+      .adm-dd.up{background:var(--accent-primary);color:#fff}
+      .adm-dd.now{background:#e5484d;color:#fff}
+      .adm-dd.past{background:var(--panel-border);color:var(--text-muted)}
+      .adm-row.is-next{outline:2px solid var(--accent-primary);outline-offset:2px;border-radius:8px}
+      `;
+      document.head.appendChild(st);
+    }
     function render(group, item){
-      content.classList.remove('frame-mode');
+      content.classList.remove('frame-mode'); ensureCss();
+      const nx=nextEvent();
+      const nextHTML = nx
+        ? `<div class="adm-next"><span class="nx-dd">${nx.n===0?'D-DAY':'D-'+nx.n}</span><span><span class="nx-main">다음 일정 · ${esc(nx.label)}</span><br><span class="nx-sub">${esc(nx.val)}</span></span></div>`
+        : `<div class="adm-next none">다가오는 확정 일정이 없습니다. (세부 일정은 지원 대학 공지를 확인하세요.)</div>`;
       const phases = PHASES.map(p=>`
         <section class="adm-phase">
           <div class="adm-phase-head" style="--ap:${p.color}">${esc(p.name)}</div>
-          ${p.rows.map(r=>`<div class="adm-row"><span class="lbl">${esc(r[0])}</span><span class="val">${esc(r[1])}</span></div>`).join('')}
+          ${p.rows.map(r=>{ const n=ddays(r[2]); const isNext=nx&&((p.name+' · '+r[0])===nx.label); return `<div class="adm-row${isNext?' is-next':''}"><span class="lbl">${esc(r[0])}</span><span class="val">${esc(r[1])}${dBadge(n)}</span></div>`; }).join('')}
         </section>`).join('');
       content.innerHTML = `
         <div class="crumb">업무 · ${esc(group.group)}</div>
         <h1 class="page-title">대입 주요일정</h1>
-        <p class="page-desc">${YEAR} 대학입학전형의 수능·수시·정시 주요 일정입니다.</p>
+        <p class="page-desc">${YEAR} 대학입학전형의 수능·수시·정시 주요 일정입니다. (오늘 기준 D-day 표시)</p>
         <div class="adm-wrap">
           <div class="adm-meta"><span class="adm-badge">🎓 ${YEAR}</span></div>
+          ${nextHTML}
           ${phases}
           <p class="adm-note">※ 한국대학교육협의회 「2028학년도 대학입학전형 시행계획」(2026. 4. 29.)과 교육부 수능 일정 기준입니다.
           군별 전형기간·합격자 발표 등 세부 일정은 대학마다 다를 수 있으니, 지원 대학의 모집요강을 반드시 확인하세요.</p>
@@ -67855,7 +67890,7 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
     const API='/api/calendar';
     let curGroup=null, curItem=null;
     let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
-    let roster=[], data={};
+    let roster=[], data={}, notes={};   // notes = 학생360과 공유하는 상담 기록(s360_notes_<g>)
 
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function num(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
@@ -67872,6 +67907,8 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
     }
     function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
     function save(){ return api({},{action:'kv_set',key:'counsel_'+grade,value:JSON.stringify(data)}).catch(()=>{}); }
+    // 상담 기록은 학생360과 동일한 키(s360_notes_<g>)에 저장 → 두 화면 공유 + 백업 자동 포함
+    function saveNotes(){ return api({},{action:'kv_set',key:'s360_notes_'+grade,value:JSON.stringify(notes)}).catch(()=>{}); }
 
     function ensureCss(){
       if(document.getElementById('cs-style'))return;
@@ -67908,6 +67945,22 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
       .cs-chip:hover{border-color:var(--accent-primary)}
       .cs-ok{color:var(--text-muted);font-size:.86rem}
       .cs-muted{color:var(--text-muted);font-size:.86rem}
+      .cs-nrec{font-size:.74rem;color:var(--accent-primary);margin-left:5px;font-weight:600}
+      .cs-row .cs-act button.rec:hover{border-color:var(--accent-primary);color:var(--accent-primary)}
+      .cs-chip.rec-chip{background:rgba(16,185,129,.10)}
+      .cs-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px}
+      .cs-modal{background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:16px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+      .cs-mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}
+      .cs-mh b{font-size:1.05rem;color:var(--text-primary)}
+      .cs-mx{border:none;background:transparent;font-size:1.15rem;cursor:pointer;color:var(--text-muted)}
+      .cs-notelist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+      .cs-note{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--panel-border);border-radius:9px;padding:8px 10px}
+      .cs-note .nd{color:var(--accent-primary);font-weight:700;font-size:.8rem;white-space:nowrap}
+      .cs-note .nt{flex:1;color:var(--text-primary);font-size:.9rem;white-space:pre-wrap;word-break:break-word}
+      .cs-note .nx{border:none;background:transparent;color:var(--text-muted);cursor:pointer;font-size:.9rem}
+      .cs-noteform{display:flex;gap:8px;align-items:flex-end}
+      .cs-noteform textarea{flex:1;min-height:64px;padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;resize:vertical;font-size:.9rem}
+      .cs-noteform button{padding:9px 16px;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-family:inherit;white-space:nowrap}
       @media(max-width:640px){.cs-row{flex-wrap:wrap}.cs-row .cs-p{flex-basis:100%}}
       `;
       document.head.appendChild(st);
@@ -67933,8 +67986,8 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
     function loadAll(){
       const g=grade;
       const body=document.getElementById('cs-body'); if(body)body.innerHTML='<div class="cs-muted">불러오는 중…</div>';
-      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('counsel_'+g).catch(()=>null) ])
-        .then(([list,d])=>{ if(g!==grade)return; roster=list||[]; data=d||{}; draw(); });
+      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('counsel_'+g).catch(()=>null), kvGet('s360_notes_'+g).catch(()=>null) ])
+        .then(([list,d,nt])=>{ if(g!==grade)return; roster=list||[]; data=d||{}; notes=(nt&&typeof nt==='object'&&!Array.isArray(nt))?nt:{}; draw(); });
     }
 
     function stuOf(hak){ return roster.find(s=>String(s.hak)===String(hak)); }
@@ -67971,13 +68024,20 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
       h+='<div class="cs-card"><h3>📅 예정된 상담 <span class="n">'+up.length+'건</span></h3>'+
         (up.length? up.map(o=>{
           const over=o.a.date && o.a.date<today;
-          return '<div class="cs-row"><span class="cs-d'+(over?' over':'')+'">'+esc(fmtD(o.a.date))+(o.a.time?' '+esc(o.a.time):'')+'</span><span class="cs-s">'+esc(nameTag(o.s))+'</span><span class="cs-p">'+esc(o.a.purpose||'')+'</span><span class="cs-act"><button class="done" data-hak="'+esc(o.hak)+'" data-id="'+esc(o.a.id)+'">완료</button><button class="del" data-hak="'+esc(o.hak)+'" data-id="'+esc(o.a.id)+'">삭제</button></span></div>';
+          const nc=(notes[o.hak]||[]).length;
+          return '<div class="cs-row"><span class="cs-d'+(over?' over':'')+'">'+esc(fmtD(o.a.date))+(o.a.time?' '+esc(o.a.time):'')+'</span><span class="cs-s">'+esc(nameTag(o.s))+(nc?'<span class="cs-nrec">🗒️'+nc+'</span>':'')+'</span><span class="cs-p">'+esc(o.a.purpose||'')+'</span><span class="cs-act"><button class="rec" data-hak="'+esc(o.hak)+'">✍ 기록</button><button class="done" data-hak="'+esc(o.hak)+'" data-id="'+esc(o.a.id)+'">완료</button><button class="del" data-hak="'+esc(o.hak)+'" data-id="'+esc(o.a.id)+'">삭제</button></span></div>';
         }).join('') : '<div class="cs-ok">예정된 상담이 없습니다. 위에서 상담을 잡아보세요.</div>')+
       '</div>';
 
       // 미배정 학생
       h+='<div class="cs-card"><h3>🙅 아직 상담 미배정 <span class="n">'+none.length+'명</span></h3>'+
         (none.length? '<div class="cs-chips">'+none.map(s=>'<span class="cs-chip" data-hak="'+esc(s.hak)+'">'+esc(nameTag(s))+'</span>').join('')+'</div><div class="cs-muted" style="margin-top:8px">학생을 누르면 상담 잡기 칸에 선택됩니다.</div>' : '<div class="cs-ok">모든 학생에게 상담이 배정되었습니다. 👍</div>')+
+      '</div>';
+
+      // 상담 완료 학생 — 누르면 상담 기록 작성/열람(학생360과 공유)
+      const doneList=roster.filter(s=>(data[String(s.hak)]||[]).some(x=>x.done)).sort((a,b)=>(num(a.ban)-num(b.ban))||(num(a.no)-num(b.no)));
+      h+='<div class="cs-card"><h3>✅ 상담 완료 학생 <span class="n">'+doneList.length+'명</span></h3>'+
+        (doneList.length? '<div class="cs-chips">'+doneList.map(s=>{ const nc=(notes[String(s.hak)]||[]).length; return '<span class="cs-chip rec-chip" data-hak="'+esc(s.hak)+'">'+esc(nameTag(s))+(nc?' 🗒️'+nc:'')+'</span>'; }).join('')+'</div><div class="cs-muted" style="margin-top:8px">학생을 누르면 상담 기록을 보거나 추가합니다.</div>' : '<div class="cs-ok">아직 상담 완료 처리된 학생이 없습니다. 예정된 상담에서 ‘완료’를 누르면 기록을 남길 수 있습니다.</div>')+
       '</div>';
 
       body.innerHTML=h;
@@ -67988,7 +68048,9 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
       const add=document.getElementById('cs-add'); if(add) add.onclick=addAppt;
       document.querySelectorAll('.cs-row .done').forEach(b=>b.onclick=()=>toggleDone(b.dataset.hak,b.dataset.id));
       document.querySelectorAll('.cs-row .del').forEach(b=>b.onclick=()=>delAppt(b.dataset.hak,b.dataset.id));
-      document.querySelectorAll('.cs-chip[data-hak]').forEach(c=>c.onclick=()=>{ const sel=document.getElementById('cs-stu'); if(sel){ sel.value=c.dataset.hak; sel.focus(); } });
+      document.querySelectorAll('.cs-row .rec').forEach(b=>b.onclick=()=>openNotes(b.dataset.hak));
+      document.querySelectorAll('.cs-chip:not(.rec-chip)[data-hak]').forEach(c=>c.onclick=()=>{ const sel=document.getElementById('cs-stu'); if(sel){ sel.value=c.dataset.hak; sel.focus(); } });
+      document.querySelectorAll('.cs-chip.rec-chip[data-hak]').forEach(c=>c.onclick=()=>openNotes(c.dataset.hak));
     }
 
     function addAppt(){
@@ -68002,8 +68064,35 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
       data[hak].push({ id:uid(), date:date, time:time, purpose:purpose, done:false });
       save(); draw();
     }
-    function toggleDone(hak,id){ const a=(data[hak]||[]).find(x=>x.id===id); if(a){ a.done=!a.done; save(); draw(); } }
+    function toggleDone(hak,id){ const a=(data[hak]||[]).find(x=>x.id===id); if(a){ a.done=!a.done; save(); draw(); if(a.done) openNotes(hak); } }
     function delAppt(hak,id){ if(data[hak]){ data[hak]=data[hak].filter(x=>x.id!==id); if(!data[hak].length) delete data[hak]; save(); draw(); } }
+
+    /* ---- 상담 기록 모달 (학생360과 동일한 s360_notes_<g> 저장소 공유) ---- */
+    function openNotes(hak){
+      const s=stuOf(hak); if(!s)return;
+      let ov=document.getElementById('cs-note-ov');
+      if(!ov){ ov=document.createElement('div'); ov.id='cs-note-ov'; ov.className='cs-ov'; document.body.appendChild(ov); }
+      function paint(){
+        const arr=(notes[hak]||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id||'').localeCompare(a.id||''));
+        ov.innerHTML='<div class="cs-modal"><div class="cs-mh"><b>🗒️ 상담 기록 · '+esc(nameTag(s))+'</b><button class="cs-mx" id="cs-nclose">✕</button></div>'+
+          '<div class="cs-notelist">'+(arr.length? arr.map(n=>'<div class="cs-note"><span class="nd">'+esc(n.date||'')+'</span><span class="nt">'+esc(n.text||'')+'</span><button class="nx" data-id="'+esc(n.id)+'" title="삭제">✕</button></div>').join('') : '<div class="cs-muted">아직 상담 기록이 없습니다. 아래에 입력해 추가하세요.</div>')+'</div>'+
+          '<div class="cs-noteform"><textarea id="cs-note-in" placeholder="상담 내용·결과를 입력하고 ‘기록 추가’를 누르세요"></textarea><button id="cs-note-add">기록 추가</button></div>'+
+          '<div class="cs-muted" style="margin-top:8px">※ 이 기록은 ‘학생 통합(상담) 보기’에도 함께 표시되고, 데이터 백업에 포함됩니다.</div>'+
+          '</div>';
+        document.getElementById('cs-nclose').onclick=closeNotes;
+        document.getElementById('cs-note-add').onclick=()=>{
+          const ta=document.getElementById('cs-note-in'); const text=(ta.value||'').trim(); if(!text)return;
+          if(!notes[hak]) notes[hak]=[];
+          notes[hak].push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), date:todayStr(), text:text});
+          paint(); draw(); saveNotes();
+        };
+        ov.querySelectorAll('.nx').forEach(b=>b.onclick=()=>{ if(!confirm('이 상담 기록을 삭제할까요?'))return; notes[hak]=(notes[hak]||[]).filter(n=>n.id!==b.dataset.id); paint(); draw(); saveNotes(); });
+      }
+      ov.onclick=(e)=>{ if(e.target===ov) closeNotes(); };
+      paint(); ov.style.display='flex';
+      const ta=document.getElementById('cs-note-in'); if(ta) ta.focus();
+    }
+    function closeNotes(){ const ov=document.getElementById('cs-note-ov'); if(ov) ov.style.display='none'; }
 
     return { render };
   })();
@@ -68029,7 +68118,8 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
       {p:'apply',label:'지원현황'},
       {p:'s360_notes',label:'상담기록'},
       {p:'counsel',label:'상담일정'},
-      {p:'naesin',label:'내신성적'}
+      {p:'naesin',label:'내신성적'},
+      {p:'jeongsi_plan',label:'정시 지원'}
     ];
     let pending=null; // 선택된 복원 파일의 파싱 결과
 
