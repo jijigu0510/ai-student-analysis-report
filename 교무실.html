@@ -1466,6 +1466,7 @@ html.dark .mx{
       { id:'gicho-survey', name:'기초 조사서', desc:'학생 기초 상담 조사서를 기록·보관합니다. 개인정보가 많아 접근 비밀번호로 암호화하여 저장합니다(3학년부 공유).' },
       { id:'gicho-form', name:'기초 조사서(설문 응답)', desc:'학생이 구글 폼으로 제출한 「고3 기초 조사서」 응답을 모아 봅니다. 학생을 누르면 상세 카드로, 표 보기·검색·CSV·인쇄를 지원합니다. (앱 비밀번호로 보호)' },
       { id:'mock-exam', name:'모의고사 분석하기', desc:'학년·연도·월·과목을 고르면 EBSi 정답(2021~2026, 141회차)으로 자동 채점하고, 영역별 정답률·취약 영역 처방·회차별 성장 추이를 보여 줍니다.' },
+      { id:'mock-report', name:'모의고사 반/학년 리포트', desc:'학년·연도·월을 고르면 한 시험의 국어·수학·영어·한국사를 한 화면에 모아, 과목 요약·반별 평균 정답률 비교·과목별 등급 분포를 보여 줍니다. 인쇄·PDF 지원.' },
       { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사 성적·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
       { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 인쇄·PDF 지원.' },
@@ -1603,6 +1604,7 @@ html.dark .mx{
     if(item.id==='gicho-form'){ GichoForm.render(group,item); return; }
     if(item.id==='dashboard'){ Dashboard.render(group,item); return; }
     if(item.id==='mock-exam'){ MockExam.render(group,item); return; }
+    if(item.id==='mock-report'){ MockReport.render(group,item); return; }
     if(item.id==='yaja-attend'){ AttendBook.render(group,item); return; }
     if(item.id==='roster'){ Roster.render(group,item); return; }
     if(item.id==='student360'){ Student360.render(group,item); return; }
@@ -5341,6 +5343,172 @@ html.dark .mx{
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
     function gradeName(){ return grade+'학년'; }
+
+    return { render };
+  })();
+
+  /* ========================================================
+     3학년부 · 모의고사 반/학년 리포트 — 한 시험의 반별×과목 종합 비교
+     /api/mock classStats(국어·수학·영어·한국사)를 읽어 과목 요약·반별
+     평균 정답률 매트릭스·과목별 등급 분포를 한 화면에. (읽기 전용)
+     ======================================================== */
+  const MockReport = (function(){
+    // 고3 국어·수학은 선택과목별로 저장되므로 공통('')+선택과목을 모두 조회해 합산
+    const SUBJECTS=[
+      {key:'국어', opts:['','언어와 매체','화법과 작문']},
+      {key:'수학', opts:['','미적분','확률과 통계','기하']},
+      {key:'영어', opts:['']},
+      {key:'한국사', opts:['']}
+    ];
+    let curGroup=null, curItem=null;
+    let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
+    let year=null, month=10;
+
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function banOf(no){ no=String(no==null?'':no); return no.length>=4 ? String(parseInt(no.slice(-4,-2),10)) : '?'; }
+    function rcls(v){ return v==null?'':(v<50?'lo':v<70?'mid':'hi'); }
+    function avg(arr){ const a=arr.filter(v=>v!=null); return a.length? a.reduce((x,y)=>x+y,0)/a.length : null; }
+    function r0(v){ return v==null?'—':Math.round(v); }
+    function r2(v){ return v==null?'—':(Math.round(v*100)/100); }
+
+    function mockApi(params){
+      const qs=new URLSearchParams(params||{}).toString();
+      return fetch('/api/mock'+(qs?('?'+qs):''), {method:'GET'}).then(async r=>{ const t=await r.text(); let j={}; try{ j=JSON.parse(t); }catch(_){ } return j; });
+    }
+
+    function ensureCss(){
+      if(document.getElementById('mr-style'))return;
+      const st=document.createElement('style'); st.id='mr-style';
+      st.textContent=`
+      .mr{max-width:1080px}
+      .mr-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}
+      .mr-seg{display:flex;gap:6px}
+      .mr-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .mr-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .mr-ctrl select{padding:7px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit}
+      .mr-ctrl .sp{margin-left:auto}
+      .mr-print{padding:7px 14px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:8px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .mr-print:hover{background:var(--card-hover);color:var(--text-primary)}
+      .mr-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:16px}
+      .mr-card h3{margin:0 0 12px;font-size:1rem;color:var(--text-primary)}
+      .mr-tbl{width:100%;border-collapse:collapse;font-size:.86rem}
+      .mr-tbl th,.mr-tbl td{padding:8px 10px;border-bottom:1px solid var(--panel-border);text-align:center;color:var(--text-primary)}
+      .mr-tbl th{color:var(--text-muted);font-weight:600}
+      .mr-tbl td.l,.mr-tbl th.l{text-align:left}
+      .mr-tbl tr.tot td{font-weight:700;border-top:2px solid var(--panel-border)}
+      .mr-cell{display:inline-block;min-width:40px;padding:2px 8px;border-radius:6px;font-weight:600}
+      .mr-cell.hi{background:rgba(47,158,68,.16);color:#2f9e44}
+      .mr-cell.mid{background:rgba(245,159,0,.16);color:#d9870a}
+      .mr-cell.lo{background:rgba(229,72,77,.16);color:#e5484d}
+      .mr-dist{margin-bottom:12px}
+      .mr-dist .dh{font-size:.88rem;font-weight:600;color:var(--text-primary);margin-bottom:6px}
+      .mr-bars{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;align-items:end;height:84px}
+      .mr-bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+      .mr-bar i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--accent-primary);min-height:2px}
+      .mr-bar.hi i{background:#2f9e44}.mr-bar.mid i{background:#f59f00}.mr-bar.lo i{background:#e5484d}
+      .mr-bar b{font-size:.72rem;color:var(--text-primary);margin-top:3px}
+      .mr-bar small{font-size:.68rem;color:var(--text-muted)}
+      .mr-empty{padding:40px 20px;text-align:center;color:var(--text-muted);line-height:1.6}
+      .mr-muted{color:var(--text-muted);font-size:.86rem}
+      @media(max-width:720px){.mr-ctrl .sp{margin-left:0}}
+      `;
+      document.head.appendChild(st);
+    }
+
+    function render(group,item){
+      curGroup=group; curItem=item; ensureCss();
+      content.classList.remove('frame-mode');
+      if(!year) year=(new Date()).getFullYear();
+      const years=[]; for(let y=year; y>=year-5; y--) years.push(y);
+      const months=[3,4,6,7,9,10,11];
+      content.innerHTML=
+        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
+        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
+        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="mr">'+
+          '<div class="mr-ctrl">'+
+            '<div class="mr-seg" id="mr-seg"><button data-g="1">고1</button><button data-g="2">고2</button><button data-g="3">고3</button></div>'+
+            '<select id="mr-year">'+years.map(y=>'<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'년</option>').join('')+'</select>'+
+            '<select id="mr-month">'+months.map(m=>'<option value="'+m+'"'+(m===month?' selected':'')+'>'+m+'월</option>').join('')+'</select>'+
+            '<button class="mr-print sp" id="mr-print">🖨️ 인쇄 / PDF</button>'+
+          '</div>'+
+          '<div id="mr-body"><div class="mr-muted">불러오는 중…</div></div>'+
+        '</div>';
+      markSeg();
+      [...document.querySelectorAll('#mr-seg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_s360_grade',grade); markSeg(); load(); });
+      document.getElementById('mr-year').onchange=e=>{ year=+e.target.value; load(); };
+      document.getElementById('mr-month').onchange=e=>{ month=+e.target.value; load(); };
+      document.getElementById('mr-print').onclick=printBody;
+      load();
+    }
+    function markSeg(){ [...document.querySelectorAll('#mr-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
+
+    let lastRes=null;
+    function load(){
+      const g=grade, y=year, m=month;
+      const body=document.getElementById('mr-body'); if(body)body.innerHTML='<div class="mr-muted">불러오는 중…</div>';
+      Promise.all(SUBJECTS.map(sub=>
+        Promise.all(sub.opts.map(op=>mockApi({action:'classStats',grade:'고'+g,year:y,month:m,subject:sub.key,option:op}).then(j=>(j&&j.students)||[]).catch(()=>[])))
+          .then(lists=>{ const seen={}, merged=[]; lists.forEach(l=>l.forEach(s=>{ const k=String(s.no); if(!seen[k]){ seen[k]=1; merged.push(s); } })); return {su:sub.key, students:merged}; })
+      )).then(res=>{ if(g!==grade||y!==year||m!==month)return; lastRes=res; draw(res); });
+    }
+
+    function buildHTML(res){
+      const any=res.some(r=>r.students.length);
+      if(!any) return '<div class="mr-empty">이 시험('+year+'년 '+month+'월, 고'+grade+')의 응시 기록이 없습니다.<br>연도·월을 바꾸거나, 학생들이 「모의고사 분석하기」에서 답안을 제출하면 집계됩니다.</div>';
+      // 과목 요약
+      const sum=res.map(r=>({ su:r.su, n:r.students.length, ar:avg(r.students.map(s=>s.rate)), ag:avg(r.students.map(s=>s.grade5)) }));
+      let h='<div class="mr-card"><h3>📊 과목 요약 <span class="mr-muted" style="font-weight:400">· 고'+grade+' '+year+'년 '+month+'월</span></h3>'+
+        '<table class="mr-tbl"><thead><tr><th class="l">과목</th><th>응시</th><th>평균 정답률</th><th>평균 등급</th></tr></thead><tbody>'+
+        sum.map(s=>'<tr><td class="l">'+esc(s.su)+'</td><td>'+(s.n||'—')+'</td><td>'+(s.ar==null?'—':'<span class="mr-cell '+rcls(s.ar)+'">'+r0(s.ar)+'%</span>')+'</td><td>'+r2(s.ag)+'</td></tr>').join('')+
+        '</tbody></table></div>';
+      // 반별 평균 정답률 매트릭스
+      const banSet={}; res.forEach(r=>r.students.forEach(s=>{ const b=banOf(s.no); if(b!=='?')banSet[b]=1; }));
+      const bans=Object.keys(banSet).sort((a,b)=>(+a)-(+b));
+      if(bans.length){
+        h+='<div class="mr-card"><h3>🏫 반별 평균 정답률</h3><table class="mr-tbl"><thead><tr><th class="l">반</th>'+res.map(r=>'<th>'+esc(r.su)+'</th>').join('')+'<th>응시</th></tr></thead><tbody>';
+        bans.forEach(b=>{
+          const cells=res.map(r=>{ const a=r.students.filter(s=>banOf(s.no)===b).map(s=>s.rate).filter(v=>v!=null); const v=a.length?a.reduce((x,y)=>x+y,0)/a.length:null; return v==null?'<td>—</td>':'<td><span class="mr-cell '+rcls(v)+'">'+r0(v)+'%</span></td>'; }).join('');
+          const cnt=Math.max.apply(null, res.map(r=>r.students.filter(s=>banOf(s.no)===b).length));
+          h+='<tr><td class="l">'+esc(b)+'반</td>'+cells+'<td>'+cnt+'</td></tr>';
+        });
+        const totCells=res.map(r=>{ const v=avg(r.students.map(s=>s.rate)); return v==null?'<td>—</td>':'<td><span class="mr-cell '+rcls(v)+'">'+r0(v)+'%</span></td>'; }).join('');
+        const totN=Math.max.apply(null, res.map(r=>r.students.length));
+        h+='<tr class="tot"><td class="l">학년 평균</td>'+totCells+'<td>'+totN+'</td></tr>';
+        h+='</tbody></table></div>';
+      }
+      // 과목별 등급 분포
+      let dist='';
+      res.forEach(r=>{
+        const g5=r.students.map(s=>s.grade5).filter(v=>v!=null);
+        if(!g5.length)return;
+        const cnt={}; g5.forEach(v=>{ v=Math.round(v); cnt[v]=(cnt[v]||0)+1; });
+        const maxc=Math.max.apply(null, Object.keys(cnt).map(k=>cnt[k]));
+        let bars='';
+        for(let g=1; g<=9; g++){ const c=cnt[g]||0; const hc=g<=3?'hi':g<=5?'mid':'lo'; bars+='<div class="mr-bar '+hc+'"><small>'+(c||'')+'</small><i style="height:'+(maxc?Math.round(c/maxc*64):0)+'px"></i><b>'+g+'</b></div>'; }
+        dist+='<div class="mr-dist"><div class="dh">'+esc(r.su)+' <span class="mr-muted" style="font-weight:400">· '+g5.length+'명</span></div><div class="mr-bars">'+bars+'</div></div>';
+      });
+      if(dist) h+='<div class="mr-card"><h3>📈 과목별 등급 분포 <span class="mr-muted" style="font-weight:400">· 1등급(왼쪽)~9등급</span></h3>'+dist+'</div>';
+      return h;
+    }
+    function draw(res){ const body=document.getElementById('mr-body'); if(body)body.innerHTML=buildHTML(res); }
+
+    function printBody(){
+      if(!lastRes)return;
+      const title='모의고사 반/학년 리포트 — 고'+grade+' '+year+'년 '+month+'월';
+      const PRINT_CSS='body{font-family:system-ui,"Malgun Gothic",sans-serif;color:#1a1a1a;margin:24px}h1{font-size:18px;margin:0 0 4px}.sub{color:#666;font-size:12px;margin:0 0 16px}'+
+        '.mr-card{border:1px solid #ddd;border-radius:10px;padding:12px 14px;margin-bottom:14px;page-break-inside:avoid}.mr-card h3{margin:0 0 10px;font-size:14px}'+
+        'table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid #e5e5e5;text-align:center}th{color:#666}td.l,th.l{text-align:left}tr.tot td{font-weight:700;border-top:2px solid #ccc}'+
+        '.mr-cell{padding:1px 6px;border-radius:4px;font-weight:600}.mr-cell.hi{background:#e7f4ea;color:#2f7a3f}.mr-cell.mid{background:#fdf0d9;color:#9a6a0a}.mr-cell.lo{background:#fbe4e5;color:#b23a3e}'+
+        '.mr-dist{margin-bottom:10px}.dh{font-size:12px;font-weight:600;margin-bottom:4px}.mr-bars{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;align-items:end;height:72px}'+
+        '.mr-bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.mr-bar i{display:block;width:100%;border-radius:3px 3px 0 0;background:#4a7;min-height:2px}.mr-bar.hi i{background:#2f9e44}.mr-bar.mid i{background:#f59f00}.mr-bar.lo i{background:#e5484d}.mr-bar b{font-size:10px;margin-top:2px}.mr-bar small{font-size:9px;color:#888}.mr-muted{color:#888}';
+      const html='<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+PRINT_CSS+'</style></head><body><h1>'+esc(title)+'</h1><div class="sub">부안고등학교 3학년부 · 야자/방과후 제외, 전국연합학력평가 기준</div>'+buildHTML(lastRes)+'</body></html>';
+      const f=document.createElement('iframe'); f.setAttribute('aria-hidden','true'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0';
+      document.body.appendChild(f);
+      const doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
+      setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+      setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
+    }
 
     return { render };
   })();
