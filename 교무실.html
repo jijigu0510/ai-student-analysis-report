@@ -6570,6 +6570,213 @@ html.dark .mx{
     let roster=[], data={}, selHak='', view='input';
     const AREAS=[{k:'kor',n:'국어'},{k:'math',n:'수학'},{k:'eng',n:'영어'},{k:'t1',n:'탐구1'},{k:'t2',n:'탐구2'},{k:'hist',n:'한국사'}];
     const GUNS=['가','나','다'];
+    // 2026 정시 영역반영비율(이미지 전사·참고용) + 2027 정시 선택과목 지정/가산점 요약
+    // [대학(계열), 국, 수, 영, 탐, 탐구수, 기타/가산, 영어방식]  — 국/수/영/탐은 숫자(비율) 또는 '감점'·'가산점'·'-'·'40/30'
+    const JM_RATIO=[
+['서울대',33.3,40,'감점',26.7,2,'','감점'],
+['연세대(인문)',37.5,25,12.5,25,2,'사탐 3% 가산','반영'],
+['연세대(자연)',22.2,33.3,11.1,33.3,2,'과탐 3% 가산','반영'],
+['연세대(통합)',33,33,16.5,16.5,2,'','반영'],
+['고려대(인문)',35.7,35.7,'감점',28.6,2,'','감점'],
+['고려대(자연)',31.25,37.5,'감점',31.25,2,'과탐 3% 가산','감점'],
+['서강대','36.7/43.3','43.3/36.7','가산점',20,2,'','가산'],
+['성균관대(가-인문)','40/30','30/40','10/10','20/20',2,'','변표'],
+['성균관대(나-인문)','40/30','30/40','10/10','20/20',2,'백분위','변표'],
+['성균관대(다-인문)','40/30','30/40','10/10','20/20',1,'','변표'],
+['성균관대(가-자연)','20/30','40/40','10/10','30/20',2,'과탐 0~5% 가산','변표'],
+['성균관대(나-자연)','20/30','40/40','10/10','30/20',2,'백분위·과탐 0~5% 가산','변표'],
+['성균관대(다-자연)','40/30','30/40','10/10','20/20',1,'과탐 0~5% 가산','변표'],
+['한양대(인문)',35,30,10,25,2,'가산점 미정','반영'],
+['한양대(상경)',35,35,10,20,2,'가산점 미정','반영'],
+['한양대(자연)',25,40,10,25,2,'가산점 미정','반영'],
+['중앙대(인문)',35,30,'가산점',35,2,'','가산'],
+['중앙대(사회과학·경영·간호)',30,40,'가산점',30,2,'','가산'],
+['중앙대(자연)',30,35,'가산점',35,2,'','가산'],
+['경희대(인문)',40,25,'감점',35,2,'','감점'],
+['경희대(사회)',35,35,'감점',30,2,'','감점'],
+['경희대(자연)',25,40,'감점',35,2,'과탐 4점 가산','감점'],
+['경희대(예체능)',60,'-','감점',40,1,'','감점'],
+['이화여대(인문)',30,30,20,20,2,'','반영'],
+['이화여대(자연)',25,30,20,25,2,'과탐 6% 가산','반영'],
+['이화여대(공통)','30/25','30/30','20/20','20/25',2,'과탐 6% 가산','반영'],
+['서울시립대(인문1)',30,30,15,20,2,'사탐 2과목 선택 3% 가산','반영'],
+['서울시립대(인문2)',35,40,15,10,2,'사탐 2과목 선택 3% 가산','반영'],
+['서울시립대(인문3)',35,25,25,15,2,'사탐 2과목 선택 3% 가산','반영'],
+['서울시립대(자연1)',20,40,10,30,2,'과탐 2과목 선택 3% 가산','반영'],
+['서울시립대(자연2)',20,35,10,35,2,'과탐 2과목 선택 3% 가산','반영'],
+['서울시립대(자연3)',20,35,10,35,2,'과탐 2과목 선택 3% 가산','반영'],
+['한국외대(인문1)',30,30,20,20,2,'','반영'],
+['한국외대(인문2)',30,35,15,20,2,'상경·정외 등','반영'],
+['한국외대(자연)',20,35,15,30,2,'','반영'],
+['건국대(언어)',40,30,10,20,2,'','반영'],
+['건국대(수리)',30,40,10,20,2,'','반영'],
+['건국대(자전)','40/30','30/40','10/10','20/20',2,'','반영'],
+['동국대(인문)',35,25,15,25,2,'','반영'],
+['동국대(컴퓨터AI인문)',25,35,15,25,2,'사탐 3% 가산','반영'],
+['동국대(자연1)',25,35,15,25,2,'미/기 3% 가산','반영'],
+['동국대(자연2)',25,35,15,25,2,'과탐 3% 가산','반영'],
+['동국대(자연3)',25,35,15,25,2,'미/기 3%, 과탐 3% 가산','반영'],
+['홍익대(인문)',30,30,15,25,2,'','반영'],
+['홍익대(자연)',20,35,15,30,2,'미/기 3%, 과탐 3% 가산','반영'],
+['숙명여대(인문)',35,25,15,25,2,'사탐 3% 가산','반영'],
+['숙명여대(자연)',25,35,15,25,2,'과탐 3% 가산','반영'],
+['숙명여대(자전)',30,30,15,25,2,'','반영'],
+['숭실대(인문)',35,20,20,25,2,'사탐 2.5% 가산','반영'],
+['숭실대(경상)',25,30,20,25,2,'사탐 2.5% 가산','반영'],
+['숭실대(자전인문)',30,25,20,25,2,'사탐 2.5% 가산','반영'],
+['숭실대(자연1)',20,35,20,25,2,'미/기 7%, 과탐 2.5% 가산','반영'],
+['숭실대(자연2·자유전공)',20,35,20,25,2,'미/기 5%, 과탐 2.5% 가산','반영'],
+['서울과기대(인문)',30,25,20,25,2,'','반영'],
+['서울과기대(자연)',20,35,20,25,2,'과탐 7% 가산','반영'],
+['서울과기대(기술경영)',25,30,20,25,2,'자전·기술경영대','반영'],
+['서울과기대(문예창작)',40,'-',30,'-',2,'수·탐 택1 30','반영'],
+['서울과기대(스포츠과학)',30,20,25,25,2,'','반영'],
+['서울과기대(산업디자인)',30,25,25,20,2,'','반영'],
+['아주대(경영·간호)',25,40,15,20,2,'','반영'],
+['아주대(인문)',35,25,15,25,2,'','반영'],
+['아주대(자연)',20,35,15,30,2,'미/기 3%, 과탐 3% 가산','반영'],
+['아주대(의학/국방)',20,40,10,30,2,'미/기 3%, 과탐 3% 가산','반영'],
+['국민대(인문)',30,30,20,20,2,'','반영'],
+['국민대(자연)',20,30,20,30,2,'미/기 3%, 과탐 3% 가산','반영'],
+['국민대(자유전공A)',40,30,10,20,2,'','반영'],
+['국민대(자유전공B)',30,40,10,20,2,'미/기 5%, 과탐 5% 가산','반영'],
+['국민대(미래융합A)',40,30,10,20,2,'','반영'],
+['국민대(미래융합B)',30,40,10,20,2,'미/기 5%, 과탐 5% 가산','반영'],
+['국민대(미래융합C)',50,'-',20,30,2,'','반영'],
+['국민대(연극영화비실기)',33.3,'-',33.3,33.3,2,'','반영'],
+['국민대(스포츠건강비실기)',30,'-',50,20,2,'','반영'],
+['세종대(인문)',30,30,20,20,2,'','반영'],
+['세종대(자연1)',20,35,20,25,2,'미/기 5%, 과탐 5% 가산','반영'],
+['세종대(자연2)',20,35,20,25,2,'미/기 5%, 과탐 3% 가산','반영'],
+['세종대(자유전공)',35,35,20,10,2,'','반영'],
+['세종대(창의소프트)',35,35,20,10,2,'','반영'],
+['인하대(인문)',35,25,15,25,2,'사탐 3% 가산','반영'],
+['인하대(경영·사회과학·인문융합)','35/30',30,10,'25/30',2,'사탐 3% 가산','반영'],
+['인하대(자연)',25,35,10,30,2,'미/기 3%, 과탐 3% 가산','반영'],
+['인하대(공학·자연융합)','25/25','40/35','10/10','25/30',2,'과탐 3% 가산','반영'],
+['인하대(자전-인문)','35/30','30/30','10/10','25/30',2,'','반영'],
+['인하대(자전-자연)','25/25','40/35','10/10','25/30',2,'','반영'],
+['단국대(자전)',30,30,20,20,2,'백분위','반영'],
+['단국대(인문)',35,25,20,20,2,'백분위','반영'],
+['단국대(상경)',25,35,20,20,2,'백분위','반영'],
+['단국대(자연)',20,35,15,30,2,'백분위·미/기 5%, 과탐 5% 가산','반영'],
+['단국대(자연건축)',35,25,20,20,2,'백분위','반영'],
+['광운대(인문)',30,25,20,25,2,'','반영'],
+['광운대(상경)',30,30,20,20,2,'','반영'],
+['광운대(자연)',20,35,20,25,2,'미/기 3%, 과탐 3% 가산','반영'],
+['성신여대(인문1)',30,20,30,20,2,'백분위','반영'],
+['성신여대(인문2)',30,25,20,25,2,'백분위','반영'],
+['성신여대(사범)',30,30,20,20,2,'백분위','반영'],
+['성신여대(자연)',20,30,20,30,2,'백분위·과탐 한과목 10% 가산','반영'],
+['성신여대(자유전공)',30,30,20,20,2,'백분위','반영'],
+['성신여대(첨단분야)',20,30,20,30,2,'백분위','반영'],
+['성신여대(AI융합)',10,35,30,25,2,'백분위·과탐 한과목 10% 가산','반영'],
+['성신여대(간호인문)',20,30,20,30,2,'백분위·사탐 1개 필수','반영'],
+['성신여대(간호자연)',20,30,20,30,2,'백분위·과탐 필수','반영'],
+['한국항공대(자연)',20,35,20,25,1,'탐구 한과목 반영','반영'],
+['한국항공대(인문·자연)','25/30','30/25',20,25,1,'탐구 한과목 반영','반영'],
+['한양대ERICA(인문)',30,30,15,25,2,'사탐 3% 가산','반영'],
+['한양대ERICA(상경)',25,35,15,25,2,'','반영'],
+['한양대ERICA(자연1)',25,35,15,25,2,'과탐 3% 가산','반영'],
+['한양대ERICA(자연2)',25,35,15,25,2,'과탐 3% 가산','반영'],
+['한양대ERICA(보험계리)',25,35,15,25,2,'과탐 3% 가산','반영'],
+['한양대ERICA(자율전공)',30,35,10,25,2,'','반영'],
+['명지대(인문)',35,25,20,20,1,'백분위','반영'],
+['명지대(상경)',30,30,20,20,1,'백분위','반영'],
+['명지대(자연)',25,35,20,20,1,'백분위·과탐 10% 가산','반영'],
+['상명대(인문)',35,25,20,20,1,'백분위','반영'],
+['상명대(자연)',25,35,20,20,1,'백분위·미/기 10%, 과탐 5% 가산','반영'],
+['상명대(애니메이션)',25,35,20,20,1,'백분위','반영'],
+['가천대(인문일반1)','-','-','-',20,1,'우수한 영역 순(35,25,20)','반영'],
+['가천대(인문일반2)','-','-','-','-',1,'우수한 3개영역(50,30,20)·변표','변표'],
+['가천대(자연일반1)','-','-','-',20,1,'우수한 영역 순(35,25,20)','반영'],
+['가천대(자연일반2)','-','-','-','-',1,'우수한 3개영역(50,30,20)·변표','변표'],
+['가천대(클라우드)',25,30,20,20,2,'미/기·과탐 필수','반영'],
+['가천대(의약)',25,30,20,25,2,'미/기·과탐 필수','반영'],
+['가천대(한의예)',25,30,20,25,2,'미/기·과탐 필수','반영'],
+['가톨릭대(의약학)',30,40,'감점',30,2,'과탐 3% 가산','감점'],
+['가톨릭대(인문)',30,30,20,20,1,'백분위','반영'],
+['가톨릭대(자연)',30,30,20,20,1,'백분위','반영'],
+['가톨릭대(간호)',30,40,'감점',30,2,'','감점'],
+['가톨릭대(자전/계열모집)','-','-','감점',50,1,'계열모집','감점'],
+['서울여대','-','-','-','-',1,'우수한 영역 순(35,30,20,15)','반영'],
+['서울여대(수학)','-','-','-','-',1,'우수한 영역 순(35,30,20,15)·미/기 20%','반영'],
+['동덕여대(인문)','-','-',20,20,1,'우수한 영역 순(35,25)','반영'],
+['동덕여대(자연)','-','-',20,20,1,'우수한 영역 순(35,25)·수학>국어면 미/기 5%','반영'],
+['동덕여대(자율전공)','-','-',20,20,1,'우수한 영역 순(35,25)','반영'],
+['동덕여대(약학)',25,35,20,20,2,'미/기·과탐 필수','반영'],
+['동덕여대(앙트러프러너십)',20,'-',50,10,1,'','반영'],
+['동덕여대(커뮤·문화예술)','33.3','33.3',33.3,33.3,1,'국·수 택1','반영'],
+['덕성여대','-','-','-','-',1,'우수한 영역 순(35,35,20,10)','반영'],
+['덕성여대(약학)',25,30,20,25,2,'과탐 필수','반영'],
+['인천대(인문)',35,30,10,25,2,'','반영'],
+['인천대(패션)',35,30,10,25,2,'','반영'],
+['인천대(자연)',25,35,10,30,2,'','반영'],
+['경기대(인문)',35,30,20,15,1,'백분위','반영'],
+['경기대(인문2)',30,35,20,15,1,'백분위','반영'],
+['경기대(자연)',30,35,20,15,1,'백분위','반영'],
+['경기대(자유전공)','30/35','35/30',20,15,1,'백분위','반영'],
+['한성대(인문)',35,25,20,20,1,'백분위','반영'],
+['한성대(자연)',25,35,20,20,1,'백분위','반영'],
+['한성대(자율전공)','-','-','-','-',1,'우수한 영역 순(40,30,20,10)','반영'],
+['삼육대(인문)','-','-','-','-',1,'우수한 영역 순(35,25,25,15)·미/기 3% 가산','반영'],
+['삼육대(자연)','-','-','-','-',1,'우수한 영역 순(35,25,25,15)·미/기 3% 가산','반영'],
+['삼육대(약학)',35,30,25,20,2,'미/기 5%·과탐 2과목 선택시 3%','반영'],
+['서경대','-','-',20,'-',2,'국·수·탐 2과목(40,40)+영 20','반영'],
+['부산대(인문)',30,25,20,25,2,'','반영'],
+['부산대(자유전공)',30,30,20,20,2,'','반영'],
+['부산대(자연1)',20,30,20,30,2,'미/기·과탐 필수','반영'],
+['부산대(자연2)',20,30,20,30,2,'과탐 필수','반영'],
+['부산대(자연3)',20,30,20,30,2,'통계·신공·IT응용 등 과탐 2과목 응시 5% 가산','반영'],
+['부산대(자연3-의치)',20,30,20,30,2,'의치약 과탐 2과목 응시 5% 가산','반영'],
+['경북대(인문)',37.5,25,12.5,25,2,'','반영'],
+['경북대(자연)',25,37.5,12.5,25,2,'과탐 5% 가산','반영'],
+['경북대(모바일공학)',25,37.5,12.5,25,2,'미/기·과탐 필수','반영'],
+['경북대(자율전공)',31.3,31.3,12.5,25,2,'','반영'],
+['경북대(자연2)','-',50,12.5,25,2,'상주캠','반영'],
+['충남대(인문)',45,25,'감점',30,2,'','감점'],
+['충남대(자연)',25,45,'감점',30,2,'과탐 가산점 상이','감점'],
+['충남대(자유전공)',35,35,'감점',30,2,'','감점'],
+['충북대(인문)',30,20,20,30,2,'','반영'],
+['충북대(자연)',20,30,20,30,2,'','반영'],
+['전남대(인문)',32,24,20,24,2,'','반영'],
+['전남대(자연)',24,32,20,24,2,'','반영'],
+['전남대(자율)',32,24,20,24,2,'','반영'],
+['전북대(인문)',40,30,'가산점',30,2,'','가산'],
+['전북대(자연)',30,40,'가산점',30,2,'과탐 10% 가산','가산'],
+['전북대(수학교육)',30,50,'가산점',20,2,'미/기 필수','가산'],
+['전북대(과학교육)',20,40,'가산점',40,2,'과탐 필수','가산'],
+['전북대(메디컬)',30,40,'가산점',30,2,'미/기·과탐 필수','가산'],
+['강원대(인문)',15,20,30,20,2,'','반영'],
+['강원대(자연1)',20,30,20,30,2,'','반영'],
+['강원대(자연2)',20,30,20,30,2,'과탐 필수','반영'],
+['강원대(삼척·도계)','-','-','-','-',2,'우수한 영역 2개(50,50)','반영'],
+['제주대(인문)',30,20,20,30,2,'','반영'],
+['제주대(자연)',20,30,20,30,2,'미/기 10% 가산·과탐 2과목 선택시 10% 가산','반영'],
+['제주대(자유전공)',25,25,25,25,2,'','반영'],
+['제주대(수학교육)',20,30,20,30,2,'미/기 필수·과탐 2과목 선택시 10% 가산','반영'],
+    ];
+    const JM_SEL={'서울대':'미/기·과탐: 자연 지정','연세대':'과탐 변표 3% 가산','고려대':'과탐 변표 3% 가산','성균관대':'과탐 5% 가산','이화여대':'과목당 변표 6% 가산','중앙대':'과탐 5% 가산','경희대':'과목당 변표 4점','서울시립대':'2과목 선택시 변표 7%','동국대':'과탐 3% / 과목별 변표 3%','홍익대':'미/기 3%, 과탐 3%','숙명여대':'과탐 3%','숭실대':'미/기 5~7%, 과탐 3%','국민대':'과탐 과목당 3%','광운대':'미/기 3%, 과탐 3%','세종대':'계열별 5% / 3%','서울과기대':'7%','상명대':'미/기 10%','서울여대':'수학과 20%','덕성여대':'약학 과탐 지정','동덕여대':'약학 미/기·과탐 지정','삼육대':'약학 미/기·과탐 지정','가천대':'의약 미/기·과탐 지정','가톨릭대':'의약 미/기·과탐 지정','충남대':'의약수·수학·수교·정보통계 지정','단국대':'의치약 미/기·과탐 지정','전북대':'의치약수·수교·과학교육 지정·변표 10%','전남대':'의치약 등 미/기·과탐 지정','부산대':'자연(일부 제외) 미/기·과탐 지정','경북대':'자연(일부 제외) 미/기·과탐 지정','제주대':'의약학·수교 미/기·과탐 지정','강원대':'의예·약학 지정','충북대':'의약·수학·수교·정보통계 지정'};
+    function ratioNum(x){ if(typeof x==='number')return x; if(typeof x==='string'){ const m=x.match(/^\d+(\.\d+)?/); if(m)return parseFloat(m[0]); } return null; }
+    function selNote(label){ const base=String(label).replace(/\(.*$/,''); return JM_SEL[base]||''; }
+    // 국·수·탐 가중 백분위(영어·가산 제외 간이): 대학 반영비율 행 기준
+    function weightedPct(c, row){
+      if(!c||!row)return null;
+      const k=ratioNum(row[1]), m=ratioNum(row[2]), t=ratioNum(row[4]);
+      if(k==null||m==null||t==null)return null;
+      const kp=c.kor&&c.kor.pct, mp=c.math&&c.math.pct;
+      const tArr=[c.t1&&c.t1.pct, c.t2&&c.t2.pct].filter(v=>v!=null);
+      const tp=tArr.length?tArr.reduce((a,b)=>a+b,0)/tArr.length:null;
+      if(kp==null||mp==null||tp==null)return null;
+      const sum=k+m+t; if(!sum)return null;
+      return Math.round((kp*k+mp*m+tp*t)/sum*10)/10;
+    }
+    // 후보 판정 기준 백분위: 반영비율 대학(rk) 선택 시 가중, 아니면 국·수·탐 단순평균
+    function candScore(c, it){
+      if(it && it.rk!=null && JM_RATIO[it.rk]){ const w=weightedPct(c, JM_RATIO[it.rk]); if(w!=null) return {v:w, weighted:true}; }
+      const a=avgPct(c); return {v:a, weighted:false};
+    }
+    function ratioOptsHTML(sel){ return '<option value="">반영비율 대학 선택(가중 판정)</option>'+JM_RATIO.map((r,i)=>'<option value="'+i+'"'+(String(i)===String(sel)?' selected':'')+'>'+esc(r[0])+'</option>').join(''); }
 
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function numi(x){ const n=parseInt(x,10); return isNaN(n)?99999:n; }
@@ -6616,6 +6823,7 @@ html.dark .mx{
       .jm-cand .del:hover{border-color:#e5484d;color:#e5484d}
       .jm-cand .cutrow{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.8rem;color:var(--text-muted);flex-wrap:wrap}
       .jm-cand .cutrow input{width:66px;padding:4px 6px;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);text-align:center;font-family:inherit;font-size:.82rem}
+      .jm-cand .cutrow select.rsel{max-width:150px;padding:4px 6px;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;font-size:.8rem}
       .jm-jdg{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.76rem;font-weight:700;white-space:nowrap}
       .jm-jdg.safe{background:rgba(48,164,108,.16);color:#2b9d63}
       .jm-jdg.fit{background:rgba(62,99,221,.16);color:#3e63dd}
@@ -6640,7 +6848,7 @@ html.dark .mx{
         '<p class="page-desc">'+esc(item.desc||'학생별 수능 성적(표준점수·백분위·등급)을 입력하고, 가·나·다군 지원 후보를 정리·비교합니다. 정시 상담용 기록(합격 예측이 아닙니다). 3학년부 공유.')+'</p>'+
         '<div class="jm">'+
           '<div class="jm-seg" id="jm-gseg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
-          '<div class="jm-seg" id="jm-vseg"><button data-v="input">학생별 입력</button><button data-v="board">지원 현황</button></div>'+
+          '<div class="jm-seg" id="jm-vseg"><button data-v="input">학생별 입력</button><button data-v="board">지원 현황</button><button data-v="ratio">대학 반영비율</button></div>'+
           '<div id="jm-body"><div class="jm-muted">불러오는 중…</div></div>'+
         '</div>';
       markSeg();
@@ -6686,8 +6894,8 @@ html.dark .mx{
 
     function draw(){
       const body=document.getElementById('jm-body'); if(!body)return;
-      body.innerHTML = (view==='board') ? boardHTML() : inputHTML();
-      if(view==='board') wireBoard(); else wireInput();
+      body.innerHTML = (view==='board') ? boardHTML() : (view==='ratio') ? ratioHTML() : inputHTML();
+      if(view==='board') wireBoard(); else if(view==='ratio') wireRatio(); else wireInput();
     }
 
     /* ---------- 학생별 입력 ---------- */
@@ -6706,20 +6914,22 @@ html.dark .mx{
       '</div>';
       const S=avgPct(c);
       h+='<div class="jm-card"><h3>🏫 군별 지원 후보</h3>'+
-        '<div class="jm-muted" style="margin:-6px 0 10px;font-size:.82rem">기준 백분위는 배치표(이투스에듀 등)를 <b>참고해 직접 입력</b> → 학생 국·수·탐 백분위('+(S==null?'—':S)+')와 비교해 <span class="jm-jdg safe">안정</span> <span class="jm-jdg fit">적정</span> <span class="jm-jdg reach">상향</span> <span class="jm-jdg hard">도전</span>으로 참고 표시(합격 예측 아님).</div>'+
-        '<div class="jm-guns">'+GUNS.map(g=>gunHTML(g,plans[g]||[],S)).join('')+'</div></div>';
+        '<div class="jm-muted" style="margin:-6px 0 10px;font-size:.82rem">기준 백분위는 배치표(이투스에듀 등)를 <b>참고해 직접 입력</b> → 학생 백분위와 비교해 <span class="jm-jdg safe">안정</span> <span class="jm-jdg fit">적정</span> <span class="jm-jdg reach">상향</span> <span class="jm-jdg hard">도전</span> 표시(합격 예측 아님). <b>반영비율 대학</b>을 고르면 그 대학 국·수·탐 반영비율로 <b>가중 백분위</b>를 계산해 판정합니다(미선택 시 단순평균 '+(S==null?'—':S)+').</div>'+
+        '<div class="jm-guns">'+GUNS.map(g=>gunHTML(g,plans[g]||[],S,c)).join('')+'</div></div>';
       return h;
     }
     function metricHTML(c){
       const v=avgPct(c);
       return '<span class="jm-metric"><small>국·수·탐 백분위 평균</small><b>'+(v==null?'—':v)+'</b></span>';
     }
-    function gunHTML(gun, list, S){
-      const cands=list.length? list.map(it=>'<div class="jm-cand"><button class="del" data-gun="'+gun+'" data-id="'+esc(it.id)+'">삭제</button>'+
-        '<div class="u">'+esc(it.univ||'')+' '+jdgHTML(S, it.cut!=null?it.cut:null)+'</div>'+
+    function gunHTML(gun, list, S, c){
+      const cands=list.length? list.map(it=>{ const sc=candScore(c,it); const basis=sc.weighted?('가중 '+sc.v):(sc.v==null?'':('단순 '+sc.v));
+        return '<div class="jm-cand"><button class="del" data-gun="'+gun+'" data-id="'+esc(it.id)+'">삭제</button>'+
+        '<div class="u">'+esc(it.univ||'')+' '+jdgHTML(sc.v, it.cut!=null?it.cut:null)+'</div>'+
         '<div class="m">'+esc(it.major||'')+'</div>'+
+        '<div class="cutrow"><select class="rsel" data-rkgun="'+gun+'" data-id="'+esc(it.id)+'">'+ratioOptsHTML(it.rk)+'</select>'+(basis?'<span class="jm-muted">'+basis+'</span>':'')+'</div>'+
         '<div class="cutrow">기준 백분위 <input type="number" step="0.1" min="0" max="100" data-cutgun="'+gun+'" data-id="'+esc(it.id)+'" value="'+(it.cut!=null?it.cut:'')+'" placeholder="배치표"></div>'+
-        (it.memo?'<div class="memo">'+esc(it.memo)+'</div>':'')+'</div>').join('') : '<div class="jm-empty">후보 없음</div>';
+        (it.memo?'<div class="memo">'+esc(it.memo)+'</div>':'')+'</div>'; }).join('') : '<div class="jm-empty">후보 없음</div>';
       return '<div class="jm-gun"><h4><span class="tag">'+gun+'군</span> <span class="jm-muted">'+list.length+'개</span></h4>'+cands+
         '<div class="jm-add"><input type="text" data-gun="'+gun+'" data-k="univ" placeholder="대학"><input type="text" data-gun="'+gun+'" data-k="major" placeholder="학과/모집단위"><input type="number" step="0.1" min="0" max="100" data-gun="'+gun+'" data-k="cut" placeholder="기준 백분위(선택)"><input type="text" data-gun="'+gun+'" data-k="memo" placeholder="메모(선택)"><button data-addgun="'+gun+'">＋ 후보 추가</button></div></div>';
     }
@@ -6757,6 +6967,15 @@ html.dark .mx{
           save(); draw();
         };
       });
+      document.querySelectorAll('#jm-body select[data-rkgun]').forEach(sl=>{
+        sl.onchange=()=>{
+          const gun=sl.dataset.rkgun, id=sl.dataset.id, v=sl.value;
+          const r=data[selHak]; if(!r||!r.plans||!r.plans[gun])return;
+          const it=r.plans[gun].find(x=>x.id===id); if(!it)return;
+          if(v==='') delete it.rk; else it.rk=parseInt(v,10);
+          save(); draw();
+        };
+      });
       document.querySelectorAll('#jm-body .jm-cand .del').forEach(b=>b.onclick=()=>{
         const gun=b.dataset.gun, id=b.dataset.id; const r=data[selHak];
         if(r&&r.plans&&r.plans[gun]){ r.plans[gun]=r.plans[gun].filter(x=>x.id!==id); if(!r.plans[gun].length) delete r.plans[gun]; cleanup(selHak); save(); draw(); }
@@ -6771,13 +6990,42 @@ html.dark .mx{
       let head='<tr><th>반·번호</th><th>이름</th><th>국·수·탐 백분위</th>'+GUNS.map(g=>'<th>'+g+'군</th>').join('')+'</tr>';
       let rows=roster.map(s=>{
         const r=data[String(s.hak)]||{}; const v=avgPct(r.csat||{});
-        const gtd=GUNS.map(g=>{ const list=(r.plans&&r.plans[g])||[]; if(!list.length)return '<td>—</td>'; const first=list[0]; const jb=jdgHTML(v, first.cut!=null?first.cut:null); return '<td class="lft">'+esc(first.univ||'')+(first.major?' '+esc(first.major):'')+(jb?' '+jb:'')+(list.length>1?' <span class="jm-muted">외 '+(list.length-1)+'</span>':'')+'</td>'; }).join('');
+        const gtd=GUNS.map(g=>{ const list=(r.plans&&r.plans[g])||[]; if(!list.length)return '<td>—</td>'; const first=list[0]; const sc=candScore(r.csat||{},first); const jb=jdgHTML(sc.v, first.cut!=null?first.cut:null); return '<td class="lft">'+esc(first.univ||'')+(first.major?' '+esc(first.major):'')+(jb?' '+jb:'')+(list.length>1?' <span class="jm-muted">외 '+(list.length-1)+'</span>':'')+'</td>'; }).join('');
         return '<tr><td class="lft">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번':''))+'</td><td class="lft">'+esc(s.name||'')+'</td><td>'+(v==null?'—':'<b>'+v+'</b>')+'</td>'+gtd+'</tr>';
       }).join('');
       return '<div class="jm-bar"><span class="jm-muted">입력된 학생 '+entered+' / '+roster.length+'명 · 각 군은 1순위 후보(여러 개면 외 N)</span></div>'+
         '<div class="jm-card"><table class="jm-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div>';
     }
     function wireBoard(){}
+
+    /* ---------- 대학 반영비율 조회 ---------- */
+    function ratioCell(x){ return (x===''||x==null)?'—':esc(String(x)); }
+    function ratioHTML(){
+      const stu=roster.find(s=>String(s.hak)===selHak);
+      const c=(data[selHak]||{}).csat||{};
+      const opts=roster.length?roster.map(s=>'<option value="'+esc(s.hak)+'"'+(String(s.hak)===selHak?' selected':'')+'>'+esc(nameTag(s))+'</option>').join(''):'';
+      const rows=JM_RATIO.map((r,i)=>{
+        const w=weightedPct(c,r);
+        const note=selNote(r[0]);
+        return '<tr data-name="'+esc(r[0])+'">'+
+          '<td class="lft">'+esc(r[0])+'</td>'+
+          '<td>'+ratioCell(r[1])+'</td><td>'+ratioCell(r[2])+'</td><td>'+ratioCell(r[3])+'</td><td>'+ratioCell(r[4])+'</td>'+
+          '<td>'+ratioCell(r[5])+'</td><td>'+ratioCell(r[7])+'</td>'+
+          '<td class="lft jm-muted" style="white-space:normal">'+(esc(r[6]||'')+(note?('<br><span style="color:var(--accent-primary)">선택과목: '+esc(note)+'</span>'):''))+'</td>'+
+          '<td>'+(w==null?'—':'<b>'+w+'</b>')+'</td></tr>';
+      }).join('');
+      return '<div class="jm-card">'+
+        '<div class="jm-muted" style="margin-bottom:8px;font-size:.82rem">⚠ 2026 정시 영역반영비율(국·수·영·탐)·탐구 반영수·가산점·영어 반영방식과 2027 정시 선택과목 지정 요약입니다. <b>이미지 자료를 옮긴 참고용</b>이니 실제 지원 전 각 대학 모집요강·배포 원자료로 꼭 대조하세요. 영어 등급별 환산점수·세부 점수계산은 원자료를 참고하세요.</div>'+
+        '<div class="jm-bar"><input type="search" id="jm-rq" placeholder="🔎 대학 검색 (예: 전북대, 자연)" style="flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit">'+
+          (roster.length?'<span class="jm-muted">가중 백분위 기준 학생</span><select id="jm-rstu">'+opts+'</select>':'')+'</div>'+
+        '<div style="overflow-x:auto"><table class="jm-t"><thead><tr><th>대학(계열)</th><th>국어</th><th>수학</th><th>영어</th><th>탐구</th><th>탐구수</th><th>영어방식</th><th class="lft">가산점·선택과목</th><th>'+(stu?esc(stu.name)+' 가중<br>백분위':'가중<br>백분위')+'</th></tr></thead><tbody id="jm-rbody">'+rows+'</tbody></table></div>'+
+      '</div>';
+    }
+    function wireRatio(){
+      const q=document.getElementById('jm-rq');
+      if(q) q.oninput=()=>{ const v=q.value.trim().toLowerCase(); document.querySelectorAll('#jm-rbody tr').forEach(tr=>{ tr.style.display = (!v||tr.getAttribute('data-name').toLowerCase().indexOf(v)>=0)?'':'none'; }); };
+      const rs=document.getElementById('jm-rstu'); if(rs) rs.onchange=()=>{ selHak=rs.value; draw(); };
+    }
 
     return { render };
   })();
