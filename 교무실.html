@@ -1415,6 +1415,10 @@ html.dark .mx{
       <div class="brand-title">부안고등학교 <span class="accent">학년부 온라인 교무실</span></div>
     </div>
     <div class="topbar-spacer"></div>
+    <div class="gsearch" id="gsearch">
+      <input id="gsearch-input" type="search" autocomplete="off" placeholder="🔎 학생 검색 (이름·학번)">
+      <div class="gsearch-results" id="gsearch-results"></div>
+    </div>
     <div class="segment" id="segment">
       <button data-seg="work" class="active">업무</button>
       <button data-seg="admission">진학</button>
@@ -4717,7 +4721,7 @@ html.dark .mx{
     const API='/api/calendar';
     let curGroup=null, curItem=null;
     let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
-    let roster=[], selHak=null, q='';
+    let roster=[], selHak=null, q='', pendingHak=null;
     let mockCache={}, mockSel={}, yajaCache={}, asCache={}, notesCache={};
 
     const SUBJECT_ORDER=['국어','수학','영어','한국사','통합사회','통합과학','생활과 윤리','윤리와 사상','한국지리','세계지리','동아시아사','세계사','정치와 법','경제','사회·문화','물리학Ⅰ','화학Ⅰ','생명과학Ⅰ','지구과학Ⅰ','물리학Ⅱ','화학Ⅱ','생명과학Ⅱ','지구과학Ⅱ'];
@@ -4823,9 +4827,9 @@ html.dark .mx{
     function switchGrade(g){ if(g===grade)return; grade=g; store.set('bago_s360_grade',g); selHak=null; markSeg(); loadRoster(); renderDetail(); }
 
     function loadRoster(){
-      roster=[]; selHak=null;
+      roster=[]; if(!pendingHak) selHak=null;
       const g=grade;
-      Roster.getStudents(g).then(list=>{ if(g!==grade)return; roster=list||[]; drawRoster(); }).catch(()=>{ if(g!==grade)return; roster=[]; drawRoster(); });
+      Roster.getStudents(g).then(list=>{ if(g!==grade)return; roster=list||[]; if(pendingHak){ if(roster.some(s=>String(s.hak)===pendingHak)) selHak=pendingHak; pendingHak=null; } drawRoster(); renderDetail(); }).catch(()=>{ if(g!==grade)return; roster=[]; pendingHak=null; drawRoster(); });
     }
     function filtered(){
       let a=roster.slice();
@@ -5076,7 +5080,74 @@ html.dark .mx{
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
 
-    return { render };
+    function openStudent(hak){
+      if(!hak) return; hak=String(hak);
+      var g=hak.charAt(0); if(g==='1'||g==='2'||g==='3') grade=g;
+      pendingHak=hak; goMenu('student360');
+    }
+
+    return { render, openStudent };
+  })();
+
+  /* ========================================================
+     전역 학생 검색 — 상단바에서 이름·학번으로 찾아 통합(상담) 보기 열기
+     헤더의 #gsearch-input 에 연결, Roster(1·2·3) 전체에서 검색
+     ======================================================== */
+  const GlobalSearch = (function(){
+    var input=document.getElementById('gsearch-input');
+    var box=document.getElementById('gsearch-results');
+    if(!input||!box) return {};
+    var all=null, loading=null, cur=[], hl=-1;
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+    function ensureCss(){
+      if(document.getElementById('gsearch-style'))return;
+      var st=document.createElement('style'); st.id='gsearch-style';
+      st.textContent=`
+      .gsearch{position:relative;margin:0 14px;flex:0 1 300px;max-width:300px}
+      .gsearch input{width:100%;padding:8px 13px;border:1px solid var(--panel-border);border-radius:999px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;box-sizing:border-box;font-size:.88rem}
+      .gsearch input:focus{outline:none;border-color:var(--accent-primary)}
+      .gsearch-results{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);max-height:360px;overflow:auto;z-index:1300;display:none}
+      .gsearch-results.open{display:block}
+      .gsearch-item{display:block;width:100%;text-align:left;padding:9px 13px;border:0;border-bottom:1px solid var(--panel-border);background:transparent;cursor:pointer;color:var(--text-primary);font-family:inherit}
+      .gsearch-item:last-child{border-bottom:0}
+      .gsearch-item:hover,.gsearch-item.hl{background:var(--card-hover)}
+      .gsearch-item b{font-weight:600;font-size:.9rem}
+      .gsearch-item small{color:var(--text-muted);font-size:.76rem;margin-left:8px}
+      .gsearch-empty{padding:12px 13px;color:var(--text-muted);font-size:.84rem}
+      @media(max-width:860px){.gsearch{display:none}}
+      `;
+      document.head.appendChild(st);
+    }
+    function load(){ if(all)return Promise.resolve(all); if(loading)return loading;
+      loading=Promise.all([1,2,3].map(function(g){ return Roster.getStudents(g).then(function(l){ return (l||[]).map(function(s){ var o={}; for(var k in s)o[k]=s[k]; o._g=g; return o; }); }).catch(function(){ return []; }); })).then(function(rs){ all=[].concat.apply([],rs); return all; });
+      return loading;
+    }
+    function close(){ box.classList.remove('open'); box.innerHTML=''; cur=[]; hl=-1; }
+    function draw(list){ cur=list; hl=-1;
+      if(!input.value.trim()){ close(); return; }
+      if(!list.length){ box.innerHTML='<div class="gsearch-empty">검색 결과가 없습니다.</div>'; box.classList.add('open'); return; }
+      box.innerHTML=list.map(function(s){ return '<button class="gsearch-item" data-hak="'+esc(s.hak)+'"><b>'+esc(s.name||'(이름없음)')+'</b><small>'+esc(s._g+'학년 '+(s.ban?s.ban+'반 ':'')+(s.no?s.no+'번':'')+(s.hak?' · '+s.hak:''))+'</small></button>'; }).join('');
+      box.classList.add('open');
+      [].forEach.call(box.querySelectorAll('.gsearch-item'),function(b){ b.onclick=function(){ pick(b.getAttribute('data-hak')); }; });
+    }
+    function doSearch(){ var v=input.value.trim().toLowerCase(); if(!v){ close(); return; }
+      load().then(function(){ if(input.value.trim().toLowerCase()!==v)return; var r=(all||[]).filter(function(s){ return (String(s.name||'')+String(s.hak||'')+(s._g+'학년')+String(s.ban||'')+'반').toLowerCase().indexOf(v)>=0; }).slice(0,20); draw(r); });
+    }
+    function pick(hak){ if(!hak)return; input.value=''; close();
+      var seg=document.querySelector('#segment [data-seg="work"]'); if(seg && !seg.classList.contains('active')) seg.click();
+      var tries=0; (function go(){ if(document.querySelector('.nav-item[data-id="student360"]')){ Student360.openStudent(hak); } else if(tries++<25){ setTimeout(go,30); } })();
+    }
+    function mark(){ [].forEach.call(box.querySelectorAll('.gsearch-item'),function(b,i){ b.classList.toggle('hl',i===hl); }); var el=box.querySelector('.gsearch-item.hl'); if(el)el.scrollIntoView({block:'nearest'}); }
+    ensureCss();
+    input.addEventListener('input',doSearch);
+    input.addEventListener('focus',function(){ if(input.value.trim())doSearch(); });
+    input.addEventListener('keydown',function(e){ if(e.key==='Escape'){ close(); input.blur(); return; } if(!cur.length)return;
+      if(e.key==='ArrowDown'){ hl=Math.min(hl+1,cur.length-1); mark(); e.preventDefault(); }
+      else if(e.key==='ArrowUp'){ hl=Math.max(hl-1,0); mark(); e.preventDefault(); }
+      else if(e.key==='Enter'){ var t=(hl>=0?cur[hl]:cur[0]); if(t)pick(t.hak); }
+    });
+    document.addEventListener('click',function(e){ if(!e.target.closest('#gsearch')) box.classList.remove('open'); });
+    return { pick };
   })();
 
   /* ========================================================
