@@ -89,6 +89,25 @@
         ], jeongsi:[{gun:'나',univ:'경찰대',major:'치안학과',result:'지원'}]}
       });
 
+      // 상담 일정(예정/완료 섞어서) — 날짜는 오늘 기준 상대값
+      kv['counsel_3']=JSON.stringify({
+        '30101':[
+          {id:'cs1',date:ymd(addDays(TODAY,-3)),time:'15:30',purpose:'수시 지원 상담',done:true},
+          {id:'cs2',date:ymd(addDays(TODAY,2)),time:'14:00',purpose:'정시 대비 상담',done:false}
+        ],
+        '30102':[ {id:'cs3',date:ymd(addDays(TODAY,3)),time:'16:00',purpose:'진로 상담(교직 적성)',done:false} ],
+        '30103':[ {id:'cs4',date:ymd(addDays(TODAY,-6)),time:'13:00',purpose:'등록 안내',done:true} ],
+        '30201':[ {id:'cs5',date:ymd(addDays(TODAY,1)),time:'13:30',purpose:'면접 준비',done:false} ]
+      });
+
+      // 내신 성적(학기별 평균등급) — 향상/하락 추이가 보이도록
+      kv['naesin_3']=JSON.stringify({
+        '30101':{'1-1':{all:3.5,major:3.8},'1-2':{all:3.2,major:3.4},'2-1':{all:2.8,major:3.0},'2-2':{all:2.5,major:2.6},'3-1':{all:2.3,major:2.4}},
+        '30102':{'1-1':{all:4.5},'1-2':{all:4.2},'2-1':{all:4.0},'2-2':{all:3.8},'3-1':{all:3.9}},
+        '30103':{'1-1':{all:2.1,major:2.0},'1-2':{all:1.9,major:1.8},'2-1':{all:1.8,major:1.7},'2-2':{all:1.8,major:1.6},'3-1':{all:1.6,major:1.5}},
+        '30201':{'1-1':{all:3.0},'1-2':{all:3.1},'2-1':{all:3.0},'2-2':{all:3.3},'3-1':{all:3.2}}
+      });
+
       var events=[
         {id:'d1',date:ymd(addDays(TODAY,-4)),cat:'학사',place:'3학년 교실',time:'08:40',content:'전국연합학력평가'},
         {id:'d2',date:ymd(addDays(TODAY,-1)),cat:'상담',place:'상담실',time:'',content:'3학년 진학 상담주간'},
@@ -126,12 +145,12 @@
       function evSave(a){ try{ localStorage.setItem(EV, JSON.stringify(a)); }catch(e){} }
       (function seed(){
         try{
-          var verChanged = localStorage.getItem('bago_demo_seeded')!=='5';
+          var verChanged = localStorage.getItem('bago_demo_seeded')!=='6';
           if(verChanged){
             var cur=kvAll(); Object.keys(kv).forEach(function(k){ if(cur[k]==null) cur[k]=kv[k]; }); kvSave(cur);
             if(!evAll()) evSave(events);
             ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade','bago_apply_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
-            localStorage.setItem('bago_demo_seeded','5');
+            localStorage.setItem('bago_demo_seeded','6');
           }
           /* 날짜 민감 데이터(일정·야자·방과후 출결)는 달이 바뀌면 오늘 기준으로 새로 고침 → 데모가 항상 '현재'로 보이게 */
           if(verChanged || localStorage.getItem('bago_demo_month')!==MON){
