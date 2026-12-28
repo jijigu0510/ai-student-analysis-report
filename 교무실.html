@@ -36,6 +36,9 @@
     if(ON){ try{
       /* ---------- 가상 데이터 생성 ---------- */
       function pad2(n){ return String(n).padStart(2,'0'); }
+      function ymd(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+      function addDays(d,n){ var x=new Date(d); x.setDate(x.getDate()+n); return x; }
+      var TODAY=new Date(); var MON=ymd(TODAY).slice(0,7);
       function R(g, arr){
         var students=arr.map(function(a,i){ return {id:i+1, ban:String(a[0]), no:String(a[1]), hak:''+g+pad2(a[0])+pad2(a[1]), name:a[2], sex:a[3]}; });
         return JSON.stringify({v:1, seq:arr.length+1, updated:new Date().toISOString(), by:'데모', students:students});
@@ -47,12 +50,19 @@
       kv['roster_3']=R(3,g3);
       var g3objs=g3.map(function(a,i){ return {id:i+1, hak:'3'+pad2(a[0])+pad2(a[1]), name:a[2]}; });
 
-      var ydates=['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12'];
-      var yatt={}; ydates.forEach(function(ds,di){ var o={}; g3objs.forEach(function(s,si){ o[s.id]=((si+di)%9===0)?'X':'O'; }); yatt[ds]=o; });
+      // 야자 출결: 이번 달 1일부터 오늘까지의 평일(최근 15일), 일부 학생은 결석 누적
+      var ydates=[]; var _d=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
+      while(_d<=TODAY){ var _w=_d.getDay(); if(_w>=1&&_w<=5) ydates.push(ymd(_d)); _d=addDays(_d,1); }
+      if(ydates.length>15) ydates=ydates.slice(-15);
+      var yatt={}; ydates.forEach(function(ds,di){ var o={}; g3objs.forEach(function(s,si){
+        var absent=(si===0 && di%2===0) || (si===1 && di%3===0) || ((si+di)%7===0);
+        o[s.id]=absent?'X':'O';
+      }); yatt[ds]=o; });
       kv['yaja_attend_3']=JSON.stringify({v:2, seq:g3objs.length+1, students:g3objs.map(function(s){return {id:s.id,hak:s.hak,name:s.name};}), att:yatt, dates:[], sign:{}});
 
+      var cdates=ydates.slice(-2); if(!cdates.length) cdates=[ymd(TODAY)];
       function mkatt(studs){ var o={}; studs.forEach(function(s,i){ o[s.id]=(i%5===0)?'X':'O'; }); return o; }
-      function course(name,teacher,room,idxs){ var studs=idxs.map(function(i){ return {id:g3objs[i].id, hak:g3objs[i].hak, name:g3objs[i].name}; }); return {name:name,teacher:teacher,room:room,seq:studs.length+1,students:studs,att:{'2026-12-02':mkatt(studs),'2026-12-09':mkatt(studs)},dates:[]}; }
+      function course(name,teacher,room,idxs){ var studs=idxs.map(function(i){ return {id:g3objs[i].id, hak:g3objs[i].hak, name:g3objs[i].name}; }); var att={}; cdates.forEach(function(ds){ att[ds]=mkatt(studs); }); return {name:name,teacher:teacher,room:room,seq:studs.length+1,students:studs,att:att,dates:[]}; }
       var classes={}; classes['월|8']=course('수학 심화반','김수학','3-1',[0,1,2,3]); classes['수|9']=course('영어 독해','이영어','',[1,2,4,5]); classes['화|8']=course('국어 논술','박국어','',[0,3,6]);
       kv['as_tt_3']=JSON.stringify({v:1, classes:classes});
 
@@ -80,20 +90,20 @@
       });
 
       var events=[
-        {id:'d1',date:'2026-12-05',cat:'학사',place:'3학년 교실',time:'08:40',content:'12월 전국연합학력평가'},
-        {id:'d2',date:'2026-12-11',cat:'상담',place:'상담실',time:'',content:'3학년 2학기 진학 상담주간(~15일)'},
-        {id:'d3',date:'2026-12-18',cat:'행사',place:'본관',time:'10:00',content:'수능 성적통지표 배부'},
-        {id:'d4',date:'2026-12-24',cat:'학사',place:'체육관',time:'09:00',content:'겨울방학식'},
-        {id:'d5',date:'2026-12-27',cat:'기타',place:'',time:'',content:'(데모) 오늘 — 체험용 일정'}
+        {id:'d1',date:ymd(addDays(TODAY,-4)),cat:'학사',place:'3학년 교실',time:'08:40',content:'전국연합학력평가'},
+        {id:'d2',date:ymd(addDays(TODAY,-1)),cat:'상담',place:'상담실',time:'',content:'3학년 진학 상담주간'},
+        {id:'d3',date:ymd(TODAY),cat:'기타',place:'',time:'',content:'(데모) 오늘 — 체험용 일정'},
+        {id:'d4',date:ymd(addDays(TODAY,2)),cat:'행사',place:'본관',time:'10:00',content:'수시 최종 등록 안내'},
+        {id:'d5',date:ymd(addDays(TODAY,5)),cat:'학사',place:'체육관',time:'09:00',content:'학부모 상담주간 시작'}
       ];
 
       var form={ count:4, formUrl:'', sheetUrl:'',
         headers:['타임스탬프','학번','이름','진로 희망','지원 희망 대학','선생님께 하고 싶은 말'],
         rows:[
-          ['2026-12-01 09:12','30101','김하늘','컴퓨터공학자','서울대/KAIST/고려대','수학 미적분이 약해서 보충이 필요해요'],
-          ['2026-12-01 09:20','30102','이준서','교사','전북대 사범대','진로가 아직 확실하지 않습니다'],
-          ['2026-12-01 10:05','30103','박서연','간호사','전북대/원광대 간호','기숙사 생활 상담받고 싶어요'],
-          ['2026-12-01 10:31','30201','강도윤','경찰','경찰대/동국대 경찰행정','체력은 자신 있는데 내신이 걱정돼요']
+          [ymd(addDays(TODAY,-6))+' 09:12','30101','김하늘','컴퓨터공학자','서울대/KAIST/고려대','수학 미적분이 약해서 보충이 필요해요'],
+          [ymd(addDays(TODAY,-6))+' 09:20','30102','이준서','교사','전북대 사범대','진로가 아직 확실하지 않습니다'],
+          [ymd(addDays(TODAY,-5))+' 10:05','30103','박서연','간호사','전북대/원광대 간호','기숙사 생활 상담받고 싶어요'],
+          [ymd(addDays(TODAY,-5))+' 10:31','30201','강도윤','경찰','경찰대/동국대 경찰행정','체력은 자신 있는데 내신이 걱정돼요']
         ]};
 
       var subs=[['국어','언어와 매체',100],['수학','미적분',100],['영어','',100],['한국사','',50],['생명과학Ⅰ','',50],['지구과학Ⅰ','',50]];
@@ -116,11 +126,18 @@
       function evSave(a){ try{ localStorage.setItem(EV, JSON.stringify(a)); }catch(e){} }
       (function seed(){
         try{
-          if(localStorage.getItem('bago_demo_seeded')!=='4'){
+          var verChanged = localStorage.getItem('bago_demo_seeded')!=='5';
+          if(verChanged){
             var cur=kvAll(); Object.keys(kv).forEach(function(k){ if(cur[k]==null) cur[k]=kv[k]; }); kvSave(cur);
             if(!evAll()) evSave(events);
             ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade','bago_apply_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
-            localStorage.setItem('bago_demo_seeded','4');
+            localStorage.setItem('bago_demo_seeded','5');
+          }
+          /* 날짜 민감 데이터(일정·야자·방과후 출결)는 달이 바뀌면 오늘 기준으로 새로 고침 → 데모가 항상 '현재'로 보이게 */
+          if(verChanged || localStorage.getItem('bago_demo_month')!==MON){
+            var cur2=kvAll(); cur2['yaja_attend_3']=kv['yaja_attend_3']; cur2['as_tt_3']=kv['as_tt_3']; kvSave(cur2);
+            evSave(events);
+            localStorage.setItem('bago_demo_month', MON);
           }
         }catch(e){}
       })();
