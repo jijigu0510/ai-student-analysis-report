@@ -390,6 +390,18 @@
 
     .topbar-spacer{flex:1;}
     .topbar-date{color:var(--text-muted);font-size:.82rem;white-space:nowrap;}
+    /* 교무실 접속자 수 pill (진학 프로그램 카운터를 허브 레벨로 분리) */
+    .visit-pill{display:inline-flex;align-items:center;gap:.55rem;padding:.28rem .72rem;
+      background:var(--glass-bg);border:1px solid var(--panel-border);border-radius:999px;
+      font-variant-numeric:tabular-nums;white-space:nowrap;}
+    .visit-pill[hidden]{display:none;}
+    .visit-pill .vp-item{display:inline-flex;align-items:baseline;gap:.3rem;}
+    .visit-pill .vp-item b{font-size:.9rem;font-weight:700;color:var(--text-primary);}
+    .visit-pill .vp-item i{font-style:normal;font-size:.7rem;color:var(--text-muted);}
+    .visit-pill .vp-sep{width:1px;height:.95rem;background:var(--panel-border);align-self:center;}
+    .visit-pill .vp-dot{width:7px;height:7px;border-radius:50%;background:#10b981;
+      box-shadow:0 0 0 3px rgba(16,185,129,.18);align-self:center;flex:none;}
+    @media(max-width:980px){.visit-pill{display:none;}}
     .menu-toggle{
       display:none;border:1px solid var(--panel-border);background:var(--glass-bg);
       color:var(--text-primary);width:38px;height:38px;border-radius:8px;
@@ -62950,11 +62962,21 @@ window.firebaseMockDelete = deleteMockExamData;
 window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
 
 // ── 실행 ─────────────────────────────────────────────────
+// 교무실.html 에 srcdoc(iframe)으로 내장된 경우: 방문자 집계·실시간 접속자 표시는
+// 상위 창(허브)이 전담한다. 중복 카운트를 막기 위해 기록/집계/온라인추적을 건너뛰고
+// 진학 헤더의 접속자 카운터도 숨긴다. (단독 index.html 사용 시엔 그대로 동작)
+const EMBEDDED = (window.top !== window.self);
+if (EMBEDDED) {
+  const vc = document.getElementById('visitor-counter');
+  if (vc) vc.style.display = 'none';
+}
 (async () => {
   try {
-    await recordVisit();
-    await updateVisitorCounts();
-    trackOnlineUsers();
+    if (!EMBEDDED) {
+      await recordVisit();
+      await updateVisitorCounts();
+      trackOnlineUsers();
+    }
     await loadAllMockData();
     await loadGasUrls();
   } catch (e) {
@@ -63037,6 +63059,13 @@ window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
     <div class="gsearch" id="gsearch">
       <input id="gsearch-input" type="search" autocomplete="off" placeholder="🔎 학생 검색 (이름·학번)">
       <div class="gsearch-results" id="gsearch-results"></div>
+    </div>
+    <div class="visit-pill" id="visitPill" title="교무실 접속자 수" hidden>
+      <span class="vp-item"><span class="vp-dot"></span><b id="hub-vc-online">—</b><i>접속</i></span>
+      <span class="vp-sep"></span>
+      <span class="vp-item"><b id="hub-vc-today">—</b><i>오늘</i></span>
+      <span class="vp-sep"></span>
+      <span class="vp-item"><b id="hub-vc-total">—</b><i>누적</i></span>
     </div>
     <div class="segment" id="segment">
       <button data-seg="work" class="active">업무</button>
@@ -71113,6 +71142,64 @@ return { render: open };
   /* ---------- 초기화 ---------- */
   applyTheme(currentTheme);   // iframe 생성 전에 themeMode 를 먼저 맞춰 둠
   setSegment(currentSeg);
+  </script>
+
+  <!-- 교무실 접속자 수 (Firebase) — 진학 프로그램의 카운터를 허브(이 웹앱) 레벨로 분리 -->
+  <!-- 진학 iframe 내부 카운터는 firebase-visitors.js 의 EMBEDDED 가드로 꺼짐(중복 방지) -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getFirestore, collection, addDoc, getCountFromServer, query, where, serverTimestamp }
+      from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import { getDatabase, ref, set, onValue, onDisconnect, serverTimestamp as dbStamp }
+      from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+
+    // 공개 웹 설정(비밀 아님) — firebase-config.js 와 동일
+    const firebaseConfig = {
+      apiKey: "AIzaSyDrTUVO1VE4-S1Wdb-ipTuGfUEbW_mGXrM",
+      authDomain: "project-ebb7c.firebaseapp.com",
+      projectId: "project-ebb7c",
+      storageBucket: "project-ebb7c.firebasestorage.app",
+      messagingSenderId: "159657456954",
+      appId: "1:159657456954:web:28b71d705137f06fc18c03",
+      databaseURL: "https://project-ebb7c-default-rtdb.firebaseio.com/"
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const db   = getFirestore(app);
+    const rtdb = getDatabase(app);
+    const today = new Date().toISOString().slice(0, 10);
+    const pill  = document.getElementById('visitPill');
+    const uid   = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+    const show  = () => { if (pill) pill.hidden = false; };
+    const put   = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = Number(v).toLocaleString('ko-KR'); };
+
+    // 방문 기록(세션당 1회) — 진학 프로그램과 동일한 visitors 컬렉션(누적 수치 연속)
+    async function recordVisit() {
+      const K = 'bago_hub_visit';
+      if (sessionStorage.getItem(K)) return;
+      const sid = uid();
+      sessionStorage.setItem(K, sid);
+      await addDoc(collection(db, 'visitors'), { date: today, timestamp: serverTimestamp(), sessionId: sid, app: 'gyomusil' });
+    }
+    async function updateCounts() {
+      const t = await getCountFromServer(query(collection(db, 'visitors'), where('date', '==', today)));
+      put('hub-vc-today', t.data().count); show();
+      const a = await getCountFromServer(collection(db, 'visitors'));
+      put('hub-vc-total', a.data().count); show();
+    }
+    function trackOnline() {
+      const connected = ref(rtdb, '.info/connected');
+      const onlineRef = ref(rtdb, 'onlineUsers');
+      let k = sessionStorage.getItem('bago_hub_rtdb');
+      if (!k) { k = uid(); sessionStorage.setItem('bago_hub_rtdb', k); }
+      const me = ref(rtdb, 'onlineUsers/' + k);
+      onValue(connected, async (s) => { if (s.val() !== true) return; onDisconnect(me).remove(); await set(me, { connectedAt: dbStamp() }); });
+      onValue(onlineRef, (s) => { const n = s.exists() ? Object.keys(s.val()).length : 0; put('hub-vc-online', n); show(); });
+    }
+    (async () => {
+      try { await recordVisit(); await updateCounts(); trackOnline(); }
+      catch (e) { console.warn('[Firebase] 교무실 접속자 집계 오류:', e.message); if (pill) pill.hidden = true; }
+    })();
   </script>
 </body>
 </html>

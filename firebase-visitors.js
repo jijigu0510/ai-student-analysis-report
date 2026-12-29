@@ -168,11 +168,21 @@ window.firebaseMockDelete = deleteMockExamData;
 window.firebaseGasSave    = saveGasUrls; // saveGasUrls(grade, urls)
 
 // ── 실행 ─────────────────────────────────────────────────
+// 교무실.html 에 srcdoc(iframe)으로 내장된 경우: 방문자 집계·실시간 접속자 표시는
+// 상위 창(허브)이 전담한다. 중복 카운트를 막기 위해 기록/집계/온라인추적을 건너뛰고
+// 진학 헤더의 접속자 카운터도 숨긴다. (단독 index.html 사용 시엔 그대로 동작)
+const EMBEDDED = (window.top !== window.self);
+if (EMBEDDED) {
+  const vc = document.getElementById('visitor-counter');
+  if (vc) vc.style.display = 'none';
+}
 (async () => {
   try {
-    await recordVisit();
-    await updateVisitorCounts();
-    trackOnlineUsers();
+    if (!EMBEDDED) {
+      await recordVisit();
+      await updateVisitorCounts();
+      trackOnlineUsers();
+    }
     await loadAllMockData();
     await loadGasUrls();
   } catch (e) {
