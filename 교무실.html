@@ -1219,9 +1219,11 @@
     .theme-switch button.active{background:var(--accent-primary);color:#fff;box-shadow:0 2px 10px rgba(94,106,210,.4);}
 
     @media(max-width:860px){
-      :root{--sidebar-w:250px;}
+      :root{--sidebar-w:250px;--topbar-h:92px;}   /* 접속자 한 줄을 위해 상단바 2줄 높이 */
       .menu-toggle{display:flex;align-items:center;justify-content:center;}
-      .topbar{padding:0 .9rem;gap:.55rem;}
+      .topbar{padding:.4rem .9rem;gap:.55rem;flex-wrap:wrap;align-content:center;row-gap:.35rem;}
+      /* 접속자 수: 좁은 화면에선 헤더 아래 한 줄로(헤더 요소는 그대로) */
+      .visit-pill{display:inline-flex;order:5;flex-basis:100%;justify-content:center;border-radius:10px;padding:.24rem .7rem;}
       .brand{overflow:hidden;}
       .brand-title{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .topbar-date{display:none;}
