@@ -222,7 +222,10 @@
         ban.textContent='🧪 체험(데모) 모드입니다 — 화면의 모든 데이터는 가상이며, 이 브라우저에만 저장됩니다.';
         ban.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9997;background:#f59e0b;color:#1a1300;font:600 12px/1.4 system-ui,sans-serif;text-align:center;padding:5px 12px';
         document.body.appendChild(ban);
-        document.body.style.paddingTop='26px';
+        // 배너는 fixed(top:0)라 상단바와 겹친다 → 실제 배너 높이를 --demo-h 로 주어
+        // 상단바·사이드바·콘텐츠를 그만큼 내린다(모바일 2줄 배너=44px 등, 리사이즈 대응).
+        var setDemoH=function(){ document.documentElement.style.setProperty('--demo-h', ban.offsetHeight+'px'); };
+        setDemoH(); window.addEventListener('resize', setDemoH);
       } else {
         pill.textContent='🧪 체험판 둘러보기';
         pill.style.background='var(--accent-primary,#5e6ad2)'; pill.style.color='#fff';
@@ -314,6 +317,7 @@
       /* ===== 레이아웃/폰트 (공통) ===== */
       --sidebar-w:264px;
       --topbar-h:60px;
+      --demo-h:0px;   /* 체험(데모) 배너 높이만큼 상단바를 내림(배너 없으면 0) */
       --radius:10px;
       --font-serif:"Noto Serif KR",serif;
       --font-sans:"Inter","Noto Serif KR",-apple-system,BlinkMacSystemFont,sans-serif;
@@ -354,7 +358,7 @@
 
     /* ===== 상단 바 ===== */
     .topbar{
-      position:fixed;top:0;left:0;right:0;height:var(--topbar-h);z-index:30;
+      position:fixed;top:var(--demo-h);left:0;right:0;height:var(--topbar-h);z-index:30;
       display:flex;align-items:center;gap:1rem;
       padding:0 1.4rem;
       background:var(--topbar-bg);
@@ -409,12 +413,12 @@
     }
 
     /* ===== 레이아웃 ===== */
-    .shell{position:relative;z-index:10;display:flex;height:100%;padding-top:var(--topbar-h);}
+    .shell{position:relative;z-index:10;display:flex;height:100%;padding-top:calc(var(--topbar-h) + var(--demo-h));}
 
     /* 사이드바 */
     .sidebar{
-      width:var(--sidebar-w);flex:none;height:calc(100% - var(--topbar-h));
-      position:fixed;top:var(--topbar-h);left:0;z-index:25;
+      width:var(--sidebar-w);flex:none;height:calc(100% - var(--topbar-h) - var(--demo-h));
+      position:fixed;top:calc(var(--topbar-h) + var(--demo-h));left:0;z-index:25;
       background:var(--sidebar-bg);border-right:1px solid var(--panel-border);
       overflow-y:auto;padding:1rem .8rem 2rem;
       transition:transform .22s ease;
@@ -470,7 +474,7 @@
 
     /* ===== 콘텐츠 ===== */
     .content{
-      margin-left:var(--sidebar-w);flex:1;height:calc(100% - var(--topbar-h));
+      margin-left:var(--sidebar-w);flex:1;height:calc(100% - var(--topbar-h) - var(--demo-h));
       overflow-y:auto;padding:2.2rem 2.4rem 3rem;
     }
     .content::-webkit-scrollbar{width:10px;}
@@ -529,7 +533,7 @@
     .mini-card .mc-name{font-size:.9rem;font-weight:500;}
 
     /* 백드롭 */
-    .backdrop{display:none;position:fixed;inset:0;top:var(--topbar-h);background:rgba(0,0,0,.5);z-index:19;}
+    .backdrop{display:none;position:fixed;inset:0;top:calc(var(--topbar-h) + var(--demo-h));background:rgba(0,0,0,.5);z-index:19;}
 
     /* ===== 학생별 교육과정 확인하기 ===== */
     .feat-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.4rem;}
@@ -67266,7 +67270,7 @@ if (EMBEDDED) {
       .ng-bar .sp{flex:1}
       .ng-bar select{padding:8px 12px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;min-width:160px}
       .ng-bar button.pr{padding:8px 14px;border:1px solid var(--panel-border);background:var(--panel-bg);color:var(--text-primary);border-radius:8px;cursor:pointer;font-weight:600;font-family:inherit}
-      .ng-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:16px}
+      .ng-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:16px;overflow-x:auto}
       .ng-card h3{margin:0 0 12px;font-size:1rem;color:var(--text-primary)}
       table.ng-t{width:100%;border-collapse:collapse;font-size:.88rem}
       table.ng-t th,table.ng-t td{border:1px solid var(--panel-border);padding:7px 9px;text-align:center;color:var(--text-primary)}
