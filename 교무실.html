@@ -63346,7 +63346,7 @@ if (EMBEDDED) {
       { id:'counsel', name:'상담 일정·예약 관리', desc:'학생별 상담 날짜·시간을 잡고 완료를 체크합니다. 예정된 상담 목록, 아직 상담을 배정하지 않은 학생, 상담 완료 현황을 한눈에 봅니다(3학년부 공유).' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
       { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 면접·발표·등록 마감일과 예비번호를 넣으면 홈과 할 일에 D-day로 알려 줍니다. 인쇄·PDF 지원.' },
-      { id:'backup', name:'데이터 백업·복원', desc:'지금까지 입력한 모든 공용 데이터(명렬표·출결·지원·상담·내신 등)를 파일 하나로 내보내고, 필요할 때 그 파일로 되돌립니다. 서버 사고·실수에 대비한 안전장치입니다.' },
+      { id:'backup', name:'데이터 백업·복원', desc:'지금까지 입력한 모든 공용 데이터(명렬표·출결·지원·상담·내신·학년부 일정 등)를 파일 하나로 내보내고, 필요할 때 그 파일에서 원하는 항목만 되돌립니다. 매일 새벽 자동 백업의 상태도 볼 수 있습니다. 서버 사고·실수에 대비한 안전장치입니다.' },
       { id:'new-year', name:'새 학년도 전환', desc:'한 해가 끝나면 올해 자료를 연도별로 보관하고, 1·2학년 명렬표와 내신을 한 학년씩 올린 뒤 새 학년도를 시작합니다. 지난해 자료도 여기서 봅니다.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
@@ -69222,6 +69222,19 @@ if (EMBEDDED) {
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function pad2(n){ return String(n).padStart(2,'0'); }
     function today(){ const t=new Date(); return t.getFullYear()+'-'+pad2(t.getMonth()+1)+'-'+pad2(t.getDate()); }
+    /* ---- 학년부 공유 일정 ---- */
+    const EVF=['date','cat','place','time','content'];
+    const evNorm=e=>{ const o={id:String((e&&e.id)||'')}; EVF.forEach(f=>o[f]=String((e&&e[f])==null?'':e[f])); return o; };
+    const evSig=e=>JSON.stringify(EVF.map(f=>e[f]));
+    function evList(){ return api({action:'list'}).then(r=>{ if(!r||!Array.isArray(r.events))throw new Error('일정 응답에 데이터가 없습니다.'); return r.events.map(evNorm); }); }
+    // 백업 일정과 지금 일정을 견줘 할 일을 정한다. 백업 뒤에 새로 넣은 일정은 건드리지 않는다.
+    function evPlan(saved,now){
+      const byId={}, left={}; now.forEach(e=>{ byId[e.id]=e; left[evSig(e)]=(left[evSig(e)]||0)+1; });
+      const add=[], update=[], rest=[];
+      saved.map(evNorm).filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&e.content).forEach(e=>{ const c=byId[e.id]; if(!c)rest.push(e); else if(evSig(c)===evSig(e))left[evSig(e)]--; else update.push(e); });
+      rest.forEach(e=>{ if(left[evSig(e)]>0)left[evSig(e)]--; else add.push(e); });   // 이미 다시 넣은 일정은 또 넣지 않는다
+      return {add:add,update:update};
+    }
     let archived=[];   // 지난 학년도 보관 자료 키(백업할 때 채운다)
     function allKeys(){ const a=GLOBALK.map(o=>({k:o.k,label:o.label})).concat({k:'school_year',label:'학년도 정보'},archived); ['1','2','3'].forEach(g=>PERGRADE.forEach(o=>a.push({k:o.p+'_'+g,label:g+'학년 '+o.label}))); return a; }
     function kib(n){ return n<1024?n+' B':(Math.round(n/102.4)/10)+' KB'; }
@@ -69268,28 +69281,45 @@ if (EMBEDDED) {
         '<div class="br">'+
           '<div class="br-card">'+
             '<h3>💾 백업 — 파일로 내보내기</h3>'+
-            '<p>지금까지 입력한 <b>모든 공용 데이터</b>(명렬표·야자/방과후 출결·지원현황·상담기록·상담일정·내신·기초조사서·대입 주요일정·교육과정)를 파일 하나로 내려받습니다. 안전한 곳(개인 드라이브 등)에 보관하세요.</p>'+
+            '<p>지금까지 입력한 <b>모든 공용 데이터</b>(명렬표·야자/방과후 출결·지원현황·상담기록·상담일정·내신·기초조사서·대입 주요일정·교육과정)와 <b>학년부 일정</b>을 파일 하나로 내려받습니다. 안전한 곳(개인 드라이브 등)에 보관하세요.</p>'+
             '<button class="br-btn" id="br-export">📥 백업 파일 내려받기</button>'+
             '<div class="br-msg" id="br-exmsg"></div>'+
           '</div>'+
+          '<div class="br-card"><h3>🕒 자동 백업</h3><div id="br-auto" class="br-msg" style="margin-top:4px">상태를 확인하는 중…</div></div>'+
           '<div class="br-card">'+
             '<h3>♻️ 복원 — 파일에서 되돌리기</h3>'+
-            '<div class="br-warn">⚠ 복원하면 백업 파일에 들어 있는 항목이 <b>현재 데이터를 덮어씁니다.</b> 되돌릴 수 없으니, 복원 전에 먼저 지금 상태를 한 번 백업해 두시길 권합니다.</div>'+
+            '<div class="br-warn">⚠ 복원하면 아래에서 <b>체크한 항목이 현재 데이터를 덮어씁니다.</b> 일부만 되돌리려면 그 항목만 체크하세요. 되돌릴 수 없으니, 복원 전에 먼저 지금 상태를 한 번 백업해 두시길 권합니다.</div>'+
             '<input type="file" accept="application/json,.json" class="br-file" id="br-file">'+
             '<div id="br-preview"></div>'+
             '<button class="br-btn danger" id="br-import" disabled>선택한 파일로 복원 (덮어쓰기)</button>'+
             '<div class="br-msg" id="br-immsg"></div>'+
           '</div>'+
-          '<div class="br-note">※ 공유 일정(학년부 월간 캘린더)은 별도 저장이라 이 백업에는 포함되지 않습니다. 체험(데모) 모드에서는 이 브라우저 안의 가상 데이터만 백업·복원됩니다.</div>'+
+          '<div class="br-note">※ 구글 폼으로 받은 기초 조사서 응답과 모의고사 성적은 각각의 구글 시트에 따로 저장되어 이 백업에 들어 있지 않습니다. 체험(데모) 모드에서는 이 브라우저 안의 가상 데이터만 백업·복원됩니다.</div>'+
         '</div>';
       document.getElementById('br-export').onclick=doExport;
       const fi=document.getElementById('br-file'); if(fi) fi.onchange=onFile;
       document.getElementById('br-import').onclick=doImport;
+      loadAuto();
+    }
+    const when=t=>{ const d=new Date(t); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()); };
+    function loadAuto(){
+      const box=document.getElementById('br-auto'); if(!box)return;
+      const set=(cls,html)=>{ if(box.isConnected){ box.className='br-msg'+(cls?' '+cls:''); box.innerHTML=html; } };
+      if(window.__DEMO){ set('','체험 모드에서는 자동 백업을 하지 않습니다. 실제 모드에서는 매일 새벽 구글 드라이브에 백업한 상태가 여기에 나옵니다.'); return; }
+      api({action:'backup_status'}).then(s=>{
+        const L=s.last, folder=L&&/^https:\/\/drive\.google\.com\//.test(L.folderUrl||'')?'<div class="br-note"><a href="'+esc(L.folderUrl)+'" target="_blank" rel="noopener">백업 폴더 열기</a> (스크립트를 설치한 구글 계정만 열 수 있습니다). 파일을 내려받아 아래 복원에서 고르면 됩니다.</div>':'';
+        const info=L?'마지막 백업 '+when(L.at)+' · 항목 '+esc(L.keys)+'개, 일정 '+esc(L.events)+'개, '+kib(+L.size||0):'아직 만든 백업이 없습니다.';
+        if(!s.on) set('','자동 백업이 꺼져 있습니다. Apps Script 편집기에서 <b>setupAutoBackup</b>을 한 번 실행하면 매일 새벽 백업합니다.'+(L?'<br>'+info:'')+folder);
+        else if(s.err) set('err','⚠ 최근 자동 백업에 문제가 있었습니다('+when(s.err.at)+'): '+esc(s.err.error)+'<br>'+info+folder);
+        else if(!L||Date.now()-L.at>2*86400000) set('err','⚠ 이틀 넘게 자동 백업이 되지 않았습니다. '+info+folder);
+        else set('ok','✅ 매일 새벽 자동으로 백업합니다. '+info+folder);
+      }).catch(e=>{ const m=String((e&&e.message)||e);
+        set('',/알 수 없는 action/.test(m)?'자동 백업이 아직 설치되지 않았습니다. 일정용 Apps Script를 새 코드로 바꾸고 <b>setupAutoBackup</b>을 실행한 뒤 새 버전으로 배포해 주세요.':'자동 백업 상태를 확인하지 못했습니다: '+esc(m)); });
     }
 
     // data({키:원문}) → 백업 파일 내려받기(복원 화면에서 그대로 읽을 수 있는 형식)
-    function download(data,tag){
-      const text=JSON.stringify({ app:APPID, title:'부안고 교무실 백업', version:1, exportedAt:new Date().toISOString(), keys:Object.keys(data).length, data:data });
+    function download(data,tag,events){
+      const text=JSON.stringify({ app:APPID, title:'부안고 교무실 백업', version:1, exportedAt:new Date().toISOString(), keys:Object.keys(data).length, data:data, events:events });
       const url=URL.createObjectURL(new Blob([text],{type:'application/json'})), a=document.createElement('a');
       a.href=url; a.download='부안고_교무실_백업_'+today()+tag+'.json'; document.body.appendChild(a); a.click();
       setTimeout(()=>{ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(_){ } }, 4000);
@@ -69304,11 +69334,12 @@ if (EMBEDDED) {
         catch(e){ msg.className='br-msg err'; msg.textContent='백업하지 못했습니다: '+(e&&e.message||e)+' 잠시 후 다시 시도해 주세요.'; btn.disabled=false; return; }
         const keys=allKeys();
         for(const o of keys){ try{ const v=await kvRaw(o.k).catch(()=>kvRaw(o.k)); if(v){ out[o.k]=v; got.push(o.label); } }catch(_){ miss.push(o.label); } }
+        let evs=null; try{ evs=await evList().catch(()=>evList()); got.push('학년부 일정 '+evs.length+'개'); }catch(_){ miss.push('학년부 일정'); }
         if(miss.length){ msg.className='br-msg err'; msg.textContent='백업하지 못했습니다 — 읽지 못한 항목: '+miss.join(', ')+'. 빠진 파일이 만들어지지 않도록 중단했습니다. 잠시 후 다시 시도해 주세요.'; btn.disabled=false; return; }
         try{
-          const text=download(out,'');
+          const text=download(out,'',evs);
           msg.className='br-msg ok';
-          msg.innerHTML='✅ 백업 완료 — '+Object.keys(out).length+'개 항목, '+kib(text.length)+'. 내려받은 파일을 안전한 곳에 보관하세요.'+
+          msg.innerHTML='✅ 백업 완료 — '+Object.keys(out).length+'개 항목과 학년부 일정 '+evs.length+'개, '+kib(text.length)+'. 내려받은 파일을 안전한 곳에 보관하세요.'+
             '<div class="br-list">'+got.map(l=>'<span class="br-chip">'+esc(l)+'</span>').join('')+'</div>';
         }catch(e){ msg.className='br-msg err'; msg.textContent='백업 파일 생성 실패: '+(e&&e.message||e); }
         btn.disabled=false;
@@ -69323,14 +69354,21 @@ if (EMBEDDED) {
         let p; try{ p=JSON.parse(t); }catch(_){ prev.innerHTML='<div class="br-msg err">JSON 파일을 읽을 수 없습니다.</div>'; return; }
         if(!p||!p.data||typeof p.data!=='object'||Array.isArray(p.data)){ prev.innerHTML='<div class="br-msg err">이 앱의 백업 파일 형식이 아닙니다.</div>'; return; }
         const labelOf={}; allKeys().forEach(o=>labelOf[o.k]=o.label);
-        const keys=Object.keys(p.data); const labels=keys.map(k=>labelOf[k]||k);
+        const keys=Object.keys(p.data), nameOf=k=>{ const m=/^arch_(\d{4})_(.+)$/.exec(k); return m?m[1]+'학년도 보관 '+(labelOf[m[2]]||m[2]):(labelOf[k]||k); };
+        const evs=Array.isArray(p.events)?p.events:null;
         pending=p;
-        prev.innerHTML='<div class="br-msg">이 파일에는 <b>'+keys.length+'개 항목</b>이 있습니다'+(p.exportedAt?(' (백업 시각: '+esc(String(p.exportedAt).slice(0,19).replace('T',' '))+')'):'')+'.<div class="br-list">'+labels.map(l=>'<span class="br-chip">'+esc(l)+'</span>').join('')+'</div></div>';
+        prev.innerHTML='<div class="br-msg">이 파일에는 <b>'+keys.length+'개 항목</b>'+(evs?'과 <b>학년부 일정 '+evs.length+'개</b>가':'이')+' 있습니다'+(p.exportedAt?(' (백업 시각: '+esc(isNaN(new Date(p.exportedAt))?p.exportedAt:when(p.exportedAt))+')'):'')+'. 되돌릴 항목만 체크하세요. <button class="br-btn sec" id="br-all" style="padding:4px 12px;font-size:.82rem">전체 선택/해제</button><div class="br-list">'+
+          keys.map(k=>'<label class="br-chip"><input type="checkbox" data-k="'+esc(k)+'" checked> '+esc(nameOf(k))+'</label>').join('')+
+          (evs?'<label class="br-chip"><input type="checkbox" id="br-ev" checked> 학년부 일정 '+evs.length+'개</label>':'')+'</div>'+
+          (evs?'<div class="br-note">학년부 일정은 지워진 일정을 다시 넣고 내용이 바뀐 일정을 백업 때로 되돌립니다. 백업 뒤에 새로 넣은 일정은 그대로 둡니다.</div>':'<div class="br-note">이 파일에는 학년부 일정이 들어 있지 않습니다. 지금 일정은 바뀌지 않습니다.</div>')+'</div>';
+        const boxes=()=>[...prev.querySelectorAll('input[type=checkbox]')], sync=()=>{ imp.disabled=!prev.dataset.ready||!boxes().some(b=>b.checked); };
+        delete prev.dataset.ready; prev.onchange=sync;
+        document.getElementById('br-all').onclick=()=>{ const on=!boxes().every(b=>b.checked); boxes().forEach(b=>b.checked=on); sync(); };
         // 학년도가 다른 백업이면 학생이 뒤섞일 수 있음을 알린다
         const yearOf=raw=>{ try{ return (JSON.parse(raw||'null')||{}).year||null; }catch(_){ return null; } };
         return kvRaw('school_year').then(cur=>{ if(pending!==p)return; const a=yearOf(p.data.school_year), b=yearOf(cur);
           if(a!==b) prev.insertAdjacentHTML('beforeend','<div class="br-warn" style="margin-top:10px">⚠ 이 백업은 <b>학년도 전환 '+(b&&(!a||a<b)?'이전':'이후')+'</b>에 만든 파일입니다. 복원하면 지금 학년도의 학생 자료가 바뀝니다. 전환을 취소하려는 것이라면 복원 대신 [새 학년도 전환 → 전환 되돌리기]를 쓰세요.</div>');
-          imp.disabled=false; });
+          prev.dataset.ready='1'; sync(); });
       }).catch(()=>{ prev.innerHTML='<div class="br-msg err">파일을 읽는 중 오류가 났습니다.</div>'; });
     }
 
@@ -69338,20 +69376,31 @@ if (EMBEDDED) {
       if(!pending||!pending.data)return;
       const imp=document.getElementById('br-import'), msg=document.getElementById('br-immsg');
       imp.disabled=true; msg.className='br-msg'; msg.textContent='복원하는 중…';
-      const keys=Object.keys(pending.data);
+      const file=pending, prev=document.getElementById('br-preview');
+      const keys=[...prev.querySelectorAll('input[data-k]:checked')].map(b=>b.dataset.k), evBox=document.getElementById('br-ev'), doEv=!!(evBox&&evBox.checked);
+      const lock=on=>{ prev.querySelectorAll('input,button').forEach(x=>x.disabled=on); const f=document.getElementById('br-file'); if(f)f.disabled=on; };
+      lock(true);
       (async()=>{
-        let ok=0, fail=0;
-        for(const k of keys){ try{ await kvPut(k, pending.data[k]); ok++; }catch(_){ fail++; } }
-        if(fail){ msg.className='br-msg err'; msg.textContent='복원 일부 실패 — 성공 '+ok+'개, 실패 '+fail+'개. 다시 시도해 주세요.'; imp.disabled=false; }
+        let ok=0, fail=0, evMsg='';
+        for(const k of keys){ msg.textContent='복원하는 중… '+(ok+fail+1)+' / '+keys.length; try{ await kvPut(k, file.data[k]); ok++; }catch(_){ fail++; } }
+        if(doEv){
+          try{
+            const plan=evPlan(file.events, await evList()), jobs=plan.add.map(e=>['add',e]).concat(plan.update.map(e=>['update',e])); let n=0, bad=0;
+            for(const [a,e] of jobs){ msg.textContent='학년부 일정 복원 중… '+(++n)+' / '+jobs.length; const b={action:a}; EVF.forEach(f=>b[f]=e[f]); if(a==='update')b.id=e.id; try{ await api({},b); }catch(_){ bad++; } }
+            fail+=bad; evMsg=' 학년부 일정: '+(jobs.length?'다시 넣음 '+plan.add.length+'개, 되돌림 '+plan.update.length+'개'+(bad?' 중 실패 '+bad+'개':''):'바뀐 것 없음')+'.';
+          }catch(_){ fail++; evMsg=' 학년부 일정을 복원하지 못했습니다.'; }
+        }
+        lock(false);
+        if(fail){ msg.className='br-msg err'; msg.textContent='복원 일부 실패 — 성공 '+ok+'개, 실패 '+fail+'개.'+evMsg+' 다시 시도해 주세요.'; imp.disabled=false; }
         else {
           msg.className='br-msg ok';
-          msg.innerHTML='✅ 복원 완료 — '+ok+'개 항목을 되돌렸습니다. <button class="br-btn sec" id="br-reload" style="margin-left:8px">새로고침하기</button>';
+          msg.innerHTML='✅ 복원 완료 — '+ok+'개 항목을 되돌렸습니다.'+evMsg+' <button class="br-btn sec" id="br-reload" style="margin-left:8px">새로고침하기</button>';
           const rb=document.getElementById('br-reload'); if(rb) rb.onclick=()=>location.reload();
         }
       })();
     }
 
-    return { render, PERGRADE, download };
+    return { render, PERGRADE, download, evPlan };
   })();
 
   /* ========================================================
