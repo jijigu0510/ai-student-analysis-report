@@ -71,22 +71,22 @@
           {univ:'서울대',major:'컴퓨터공학부',type:'종합',result:'1단계합격'},
           {univ:'KAIST',major:'전산학부',type:'종합',result:'최초합격'},
           {univ:'고려대',major:'컴퓨터학과',type:'종합',result:'불합격'},
-          {univ:'성균관대',major:'소프트웨어학과',type:'논술',result:'지원'},
+          {univ:'성균관대',major:'소프트웨어학과',type:'논술',result:'지원',an:ymd(addDays(TODAY,-1))},
           {univ:'한양대',major:'컴퓨터소프트웨어학부',type:'교과',result:'충원합격'}
         ], jeongsi:[]},
         '30102':{susi:[
-          {univ:'전북대',major:'수학교육과',type:'교과',result:'최초합격'},
+          {univ:'전북대',major:'수학교육과',type:'교과',result:'최초합격',rg:ymd(addDays(TODAY,2)),nt:'16시까지'},
           {univ:'공주대',major:'수학교육과',type:'교과',result:'충원합격'},
-          {univ:'충북대',major:'수학교육과',type:'종합',result:'불합격'}
+          {univ:'충북대',major:'수학교육과',type:'종합',result:'불합격',wt:'7'}
         ], jeongsi:[]},
         '30103':{susi:[
           {univ:'전북대',major:'간호학과',type:'종합',result:'등록'},
           {univ:'원광대',major:'간호학과',type:'교과',result:'최초합격'}
         ], jeongsi:[]},
         '30201':{susi:[
-          {univ:'동국대',major:'경찰행정학부',type:'종합',result:'1단계합격'},
+          {univ:'동국대',major:'경찰행정학부',type:'종합',result:'1단계합격',iv:ymd(addDays(TODAY,3)),an:ymd(addDays(TODAY,10))},
           {univ:'원광대',major:'경찰행정학과',type:'교과',result:'지원'}
-        ], jeongsi:[{gun:'나',univ:'경찰대',major:'치안학과',result:'지원'}]}
+        ], jeongsi:[{gun:'나',univ:'경찰대',major:'치안학과',result:'지원',an:ymd(addDays(TODAY,6))}]}
       });
 
       // 상담 일정(예정/완료 섞어서) — 날짜는 오늘 기준 상대값
@@ -63177,7 +63177,12 @@ if (EMBEDDED) {
         const sorted=mine.every((x,i)=>!i||mine[i-1]<=x);
         return sorted?out.sort((a,b)=>a<b?-1:a>b?1:0):out;
       }
-      const f=keyField(lists); if(!f)return mine;
+      const f=keyField(lists);
+      if(!f){   // 구별 키가 없는 목록(지원 대학 등): 세 쪽의 같은 자리가 모두 같은 대학·학과일 때만 칸별로 합친다
+        const same=x=>isObj(x)?[x.univ,x.major,x.type,x.gun].map(v=>v||'').join('|'):null;
+        const ok=base.length===mine.length&&base.length===theirs.length&&base.every((x,i)=>isObj(x)&&x.univ&&same(x)===same(mine[i])&&same(x)===same(theirs[i]));
+        return ok?mine.map((x,i)=>merge(base[i],x,theirs[i])):mine;
+      }
       const map=l=>{ const m=new Map(); l.forEach(x=>m.set(String(x[f]),x)); return m; };
       const B=map(base), M=map(mine), T=map(theirs), out=[];
       mine.forEach(x=>{ const k=String(x[f]), b=B.get(k), t=T.get(k);
@@ -63340,7 +63345,7 @@ if (EMBEDDED) {
       { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사·내신·지원과 합불·정시·챌린지·상담 일정·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
       { id:'counsel', name:'상담 일정·예약 관리', desc:'학생별 상담 날짜·시간을 잡고 완료를 체크합니다. 예정된 상담 목록, 아직 상담을 배정하지 않은 학생, 상담 완료 현황을 한눈에 봅니다(3학년부 공유).' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
-      { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 인쇄·PDF 지원.' },
+      { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 면접·발표·등록 마감일과 예비번호를 넣으면 홈과 할 일에 D-day로 알려 줍니다. 인쇄·PDF 지원.' },
       { id:'backup', name:'데이터 백업·복원', desc:'지금까지 입력한 모든 공용 데이터(명렬표·출결·지원·상담·내신 등)를 파일 하나로 내보내고, 필요할 때 그 파일로 되돌립니다. 서버 사고·실수에 대비한 안전장치입니다.' },
       { id:'new-year', name:'새 학년도 전환', desc:'한 해가 끝나면 올해 자료를 연도별로 보관하고, 1·2학년 명렬표와 내신을 한 학년씩 올린 뒤 새 학년도를 시작합니다. 지난해 자료도 여기서 봅니다.' },
     ]},
@@ -66997,7 +67002,7 @@ if (EMBEDDED) {
       const res=x=>{ const t=x.result||'미정'; return '<span class="'+(PASSED.includes(t)?'s360-good':t==='불합격'?'s360-bad':'')+'">'+esc(t)+'</span>'; };
       const reg=all.filter(x=>x.result==='등록').map(x=>x.univ);
       return '<div>'+stat(su.length,'수시 지원')+stat(je.length,'정시 지원')+stat(all.filter(x=>PASSED.includes(x.result)).length,'합격')+stat(reg.length?esc(reg.join(', ')):'—','등록')+'</div>'+
-        tbl(['대학','모집단위','구분','결과'],su.map(x=>[esc(x.univ),esc(x.major||'—'),'수시'+(x.type?' · '+esc(x.type):''),res(x)]).concat(je.map(x=>[esc(x.univ),esc(x.major||'—'),'정시'+(x.gun?' · '+esc(x.gun)+'군':''),res(x)])));
+        tbl(['대학','모집단위','구분','결과','일정'],su.map(x=>[esc(x.univ),esc(x.major||'—'),'수시'+(x.type?' · '+esc(x.type):''),res(x),esc(ApplyDates.brief(x)||'—')]).concat(je.map(x=>[esc(x.univ),esc(x.major||'—'),'정시'+(x.gun?' · '+esc(x.gun)+'군':''),res(x),esc(ApplyDates.brief(x)||'—')])));
     }
     function jeongsiView(d,hak){
       const r=d[hak]||{}, c=r.csat||{}, J=JeongsiManage, ar=J.AREAS.filter(a=>c[a.k]&&['std','pct','grade'].some(f=>c[a.k][f]!=null));
@@ -68320,6 +68325,42 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
+     지원 일정 공용 계산 — 지원 관리·홈·할 일·학생 통합 보기에서 함께 사용
+     지원 한 건의 일정 칸: iv 면접일, an 발표일, rg 등록 마감일, wt 예비번호, nt 메모
+     ======================================================== */
+  const ApplyDates = (function(){
+    const PASS=['최초합격','충원합격','등록'], OPEN=['미정','지원','1단계합격'];
+    const FIELDS=[['iv','면접'],['an','발표'],['rg','등록 마감']];
+    const pad=n=>String(n).padStart(2,'0');
+    const today=()=>{ const t=new Date(); return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate()); };
+    const day=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||''); return m?Date.UTC(+m[1],+m[2]-1,+m[3])/86400000:null; };
+    const diff=(d,t)=>{ const a=day(d); return a==null?null:a-day(t||today()); };
+    const dd=n=>n==null?'':n===0?'D-Day':n>0?'D-'+n:Math.abs(n)+'일 지남';
+    const md=s=>{ const m=/^\d{4}-(\d{2})-(\d{2})$/.exec(s||''); return m?(+m[1])+'/'+(+m[2])+'('+'일월화수목금토'[new Date(s+'T00:00:00').getDay()]+')':''; };
+    const entries=a=>((a&&a.susi)||[]).map((x,i)=>({x:x,kind:'수시',i:i})).concat(((a&&a.jeongsi)||[]).map((x,i)=>({x:x,kind:'정시',i:i}))).filter(e=>e.x&&e.x.univ);
+    // → {events:[{date,n,k,label,s,x,kind,over}], waits:[{s,x,kind}]}  (날짜순)
+    function collect(roster,apply,t){
+      t=t||today(); const events=[], waits=[];
+      (roster||[]).forEach(s=>{
+        const es=entries((apply||{})[String(s.hak)]), reg=es.some(e=>e.x.result==='등록');
+        es.forEach(({x,kind})=>{
+          const res=x.result||'미정', open=OPEN.includes(res), add=(k,label,over)=>{ const n=diff(x[k],t); if(n!=null)events.push({date:x[k],n:n,k:k,label:label,s:s,x:x,kind:kind,over:!!over}); };
+          const n=k=>diff(x[k],t);
+          if(open&&n('iv')>=0&&n('iv')!=null)add('iv','면접');
+          if(open&&n('an')!=null){ if(n('an')>=0)add('an','발표'); else if(!x.wt&&!reg)add('an','결과 입력 필요',true); }
+          if(!reg&&PASS.includes(res)&&n('rg')!=null){ if(n('rg')>=0)add('rg','등록 마감'); else add('rg','등록 여부 확인',true); }
+          if(x.wt&&!PASS.includes(res)&&!reg)waits.push({s:s,x:x,kind:kind});
+        });
+      });
+      events.sort((a,b)=>a.date.localeCompare(b.date)||a.k.localeCompare(b.k)||(parseInt(a.s.ban)||0)-(parseInt(b.s.ban)||0)||(parseInt(a.s.no)||0)-(parseInt(b.s.no)||0));
+      return {events:events,waits:waits};
+    }
+    // 한 건의 일정을 짧은 글로
+    const brief=x=>FIELDS.filter(f=>day(x[f[0]])!=null).map(f=>f[1]+' '+md(x[f[0]])).concat(x.wt?['예비 '+x.wt+'번']:[],x.nt?[x.nt]:[]).join(' · ');
+    return { FIELDS, collect, entries, diff, dd, md, brief, today };
+  })();
+
+  /* ========================================================
      3학년부 · 지원 대학 관리 · 합불 추적
      학생별 수시(6)/정시(가·나·다) 지원·결과 입력 + 학년 현황판
      공용 kv(apply_<g>)에 저장(선생님 공유, 백엔드 변경 없음)
@@ -68374,7 +68415,18 @@ if (EMBEDDED) {
       .ap-editbar select{padding:7px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit}
       .ap-status{font-size:.84rem;color:var(--text-muted);margin-left:8px}
       .ap-status.ok{color:#2f9e44}.ap-status.err{color:#e5484d}
-      .ap-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+      .ap-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+      .ap-dates{flex:1 1 100%;font-size:.82rem;color:var(--text-secondary)}
+      .ap-dates summary{cursor:pointer;color:var(--accent-primary);font-weight:600}
+      .ap-dts{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:6px 0 4px}
+      .ap-dts label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+      .ap-dts input,.ap-dts select{padding:6px 8px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit;font-size:.83rem}
+      .ap-dts .w{width:64px}.ap-dts .nt{min-width:150px;flex:1}
+      .ap-ev{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;width:100%;text-align:left;padding:8px 4px;border:0;border-bottom:1px solid var(--panel-border);background:transparent;color:var(--text-primary);font-family:inherit;font-size:.88rem;cursor:pointer}
+      .ap-ev:hover{background:var(--card-hover)}.ap-ev:last-child{border-bottom:0}
+      .ap-ev .dt{min-width:64px;font-weight:700}.ap-ev .sub{color:var(--text-muted);font-size:.82rem}
+      .ap-dd{display:inline-block;min-width:52px;text-align:center;padding:1px 8px;border-radius:999px;font-size:.76rem;font-weight:700;background:var(--accent-soft);color:var(--accent-primary)}
+      .ap-dd.hot{background:rgba(229,72,77,.14);color:#e5484d}
       .ap-row input,.ap-row select{padding:7px 9px;border:1px solid var(--panel-border);border-radius:8px;background:transparent;color:var(--text-primary);font-family:inherit;font-size:.85rem}
       .ap-row .u{flex:1.3;min-width:90px}.ap-row .m{flex:1.6;min-width:110px}.ap-row .t{flex:.9}.ap-row .r{flex:1}
       .ap-row .ap-gun{font-weight:700;color:var(--text-secondary);min-width:34px;font-size:.85rem}
@@ -68401,7 +68453,7 @@ if (EMBEDDED) {
         '<div class="ap">'+
           '<div class="ap-bar">'+
             '<div class="ap-seg" id="ap-gseg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
-            '<div class="ap-seg" id="ap-mseg" style="margin-left:6px"><button data-m="board">현황판</button><button data-m="edit">학생별 입력</button></div>'+
+            '<div class="ap-seg" id="ap-mseg" style="margin-left:6px"><button data-m="board">현황판</button><button data-m="edit">학생별 입력</button><button data-m="sched">지원 일정</button></div>'+
             '<button class="ap-print" id="ap-print">🖨️ 현황판 인쇄 / PDF</button>'+
           '</div>'+
           '<div id="ap-body"><div class="ap-muted">불러오는 중…</div></div>'+
@@ -68423,7 +68475,7 @@ if (EMBEDDED) {
         .then(([list, ap])=>{ if(grade!==g)return; roster=list||[]; data=(ap&&typeof ap==='object'&&!Array.isArray(ap))?ap:{}; ready=true; drawMode(); })
         .catch(e=>{ if(grade===g)KvSafe.fail('ap-body',e,loadAll); });
     }
-    function drawMode(){ if(!ready)return; if(mode==='edit') renderEdit(); else renderBoard(); }
+    function drawMode(){ if(!ready)return; if(mode==='edit') renderEdit(); else if(mode==='sched') renderSched(); else renderBoard(); }
 
     /* ---- 집계 ---- */
     function agg(){
@@ -68473,8 +68525,15 @@ if (EMBEDDED) {
     /* ---- 입력 ---- */
     function resOpts(sel){ return RESULTS.map(r=>'<option'+(r===sel?' selected':'')+'>'+r+'</option>').join(''); }
     function typeOpts(sel){ return SUSI_TYPES.map(t=>'<option value="'+esc(t)+'"'+(t===(sel||'')?' selected':'')+'>'+(t===''?'전형':t)+'</option>').join(''); }
-    function susiRow(e){ e=e||{}; return '<div class="ap-row"><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="t">'+typeOpts(e.type)+'</select><select class="r">'+resOpts(e.result||'미정')+'</select><button class="ap-del" title="삭제">✕</button></div>'; }
-    function jeongsiRow(gun,e){ e=e||{}; return '<div class="ap-row" data-gun="'+gun+'"><span class="ap-gun">'+gun+'군</span><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="r">'+resOpts(e.result||'미정')+'</select></div>'; }
+    function datesHTML(e,open){
+      const has=['iv','an','rg','wt','nt'].some(k=>e[k]);
+      return '<details class="ap-dates"'+(has||open?' open':'')+'><summary>📅 면접·발표·등록 마감·예비번호</summary><div class="ap-dts">'+
+        ApplyDates.FIELDS.map(f=>'<label>'+f[1]+' <input type="date" data-k="'+f[0]+'" value="'+esc(e[f[0]]||'')+'"></label>').join('')+
+        '<label>예비번호 <input class="w" data-k="wt" inputmode="numeric" value="'+esc(e.wt||'')+'"></label><input class="nt" data-k="nt" placeholder="메모(시간·장소 등)" value="'+esc(e.nt||'')+'"></div></details>';
+    }
+    function readDates(row,o){ row.querySelectorAll('[data-k]').forEach(i=>{ const v=i.value.trim(); if(v)o[i.dataset.k]=v; }); return o; }
+    function susiRow(e){ e=e||{}; return '<div class="ap-row"><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="t">'+typeOpts(e.type)+'</select><select class="r">'+resOpts(e.result||'미정')+'</select><button class="ap-del" title="삭제">✕</button>'+datesHTML(e)+'</div>'; }
+    function jeongsiRow(gun,e){ e=e||{}; return '<div class="ap-row" data-gun="'+gun+'"><span class="ap-gun">'+gun+'군</span><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="r">'+resOpts(e.result||'미정')+'</select>'+datesHTML(e,!!e.univ)+'</div>'; }
     function renderEdit(){
       const body=document.getElementById('ap-body'); if(!body)return;
       if(!roster.length){ body.innerHTML='<div class="ap-muted">명렬표에 학생이 없습니다. 교무학사 › 명렬표에서 먼저 등록하세요.</div>'; return; }
@@ -68496,8 +68555,8 @@ if (EMBEDDED) {
     }
     function bindDel(){ document.querySelectorAll('#ap-susi .ap-del').forEach(b=>b.onclick=function(){ const rows=document.querySelectorAll('#ap-susi .ap-row'); const row=this.closest('.ap-row'); if(rows.length<=1){ row.querySelectorAll('input').forEach(i=>i.value=''); return; } row.remove(); }); }
     function collectForm(){
-      const susi=[...document.querySelectorAll('#ap-susi .ap-row')].map(r=>({univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), type:r.querySelector('.t').value, result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
-      const jeongsi=[...document.querySelectorAll('#ap-jeongsi .ap-row')].map(r=>({gun:r.dataset.gun, univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
+      const susi=[...document.querySelectorAll('#ap-susi .ap-row')].map(r=>readDates(r,{univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), type:r.querySelector('.t').value, result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
+      const jeongsi=[...document.querySelectorAll('#ap-jeongsi .ap-row')].map(r=>readDates(r,{gun:r.dataset.gun, univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
       return {susi:susi, jeongsi:jeongsi};
     }
     function save(){
@@ -68509,6 +68568,43 @@ if (EMBEDDED) {
       sv(g).save(data)
         .then(()=>{ if(grade===g){ const s=document.getElementById('ap-status'); if(s){ s.textContent='저장됨 ✓'; s.className='ap-status ok'; } const b=document.getElementById('ap-save'); if(b)b.disabled=false; } })
         .catch(e=>{ const s=document.getElementById('ap-status'); if(s){ s.textContent='저장 실패: '+((e&&e.message)||e); s.className='ap-status err'; } const b=document.getElementById('ap-save'); if(b)b.disabled=false; });
+    }
+
+    /* ---- 지원 일정 ---- */
+    let groupKey='';
+    const stuTag=s=>(banNo(s)+' '+(s.name||'')).trim();
+    function groups(){   // 구분·대학·전형이 같은 지원 건 묶음
+      const m=new Map(); roster.slice().sort(sortStu).forEach(s=>ApplyDates.entries(data[String(s.hak)]).forEach(e=>{ const k=[e.kind,e.x.univ,e.kind==='수시'?(e.x.type||''):(e.x.gun||'')].join('|'); if(!m.has(k))m.set(k,{k:k,label:e.x.univ+' · '+e.kind+(e.kind==='수시'?(e.x.type?' '+e.x.type:''):(e.x.gun?' '+e.x.gun+'군':'')),list:[]}); m.get(k).list.push(Object.assign({s:s},e)); }));
+      return [...m.values()].sort((a,b)=>a.label.localeCompare(b.label,'ko'));
+    }
+    function renderSched(msg){
+      const body=document.getElementById('ap-body'); if(!body)return;
+      const c=ApplyDates.collect(roster,data), gs=groups(), over=c.events.filter(e=>e.over), up=c.events.filter(e=>!e.over);
+      const line=e=>'<button class="ap-ev" data-hak="'+esc(e.s.hak)+'">'+(e.date?'<span class="dt">'+ApplyDates.md(e.date)+'</span><span class="ap-dd'+(e.over||e.n<=3?' hot':'')+'">'+ApplyDates.dd(e.n)+'</span><b>'+esc(e.label)+'</b>':'<span class="ap-dd">예비 '+esc(e.x.wt)+'</span>')+'<span>'+esc(stuTag(e.s))+'</span><span>'+esc(e.x.univ+(e.x.major?' '+e.x.major:''))+'</span><span class="sub">'+esc(e.kind+(e.x.result&&e.x.result!=='미정'?' · '+e.x.result:'')+(e.x.nt?' · '+e.x.nt:''))+'</span></button>';
+      let h='';
+      if(over.length)h+='<div class="ap-card"><h3>⚠️ 확인 필요 <small>날짜가 지났는데 결과나 등록이 입력되지 않음</small></h3>'+over.map(line).join('')+'</div>';
+      h+='<div class="ap-card"><h3>📅 다가오는 일정 <small>'+up.length+'건 · 누르면 학생 입력으로 이동</small></h3>'+(up.length?up.map(line).join(''):'<div class="ap-muted">입력된 일정이 없습니다. 아래에서 대학별로 한꺼번에 넣거나, ‘학생별 입력’에서 넣어 주세요.</div>')+'</div>';
+      if(c.waits.length)h+='<div class="ap-card"><h3>⏳ 예비번호 대기 <small>'+c.waits.length+'건</small></h3>'+c.waits.map(line).join('')+'</div>';
+      h+='<div class="ap-card"><h3>🏫 대학별로 한꺼번에 입력 <small>같은 대학 지원 학생에게 같은 날짜를 넣습니다</small></h3>'+
+        (gs.length?'<div class="ap-dts"><select id="ap-gsel"><option value="">대학 선택</option>'+gs.map(g=>'<option value="'+esc(g.k)+'"'+(g.k===groupKey?' selected':'')+'>'+esc(g.label)+' ('+g.list.length+'명)</option>').join('')+'</select></div><div id="ap-gbox"></div>':'<div class="ap-muted">지원 대학이 아직 없습니다.</div>')+'<div class="ap-status ok" id="ap-gmsg" role="status">'+esc(msg||'')+'</div></div>';
+      body.innerHTML=h;
+      body.querySelectorAll('.ap-ev').forEach(b=>b.onclick=()=>{ curHak=roster.find(s=>String(s.hak)===b.dataset.hak).hak; mode='edit'; markMode(); drawMode(); });
+      const sel=document.getElementById('ap-gsel'); if(sel){ sel.onchange=()=>{ groupKey=sel.value; document.getElementById('ap-gmsg').textContent=''; drawGroup(gs); }; drawGroup(gs); }
+    }
+    function drawGroup(gs){
+      const box=document.getElementById('ap-gbox'), g=gs.find(x=>x.k===groupKey); if(!box)return; if(!g){ box.innerHTML=''; return; }
+      box.innerHTML='<div class="ap-dts">'+ApplyDates.FIELDS.map(f=>'<label>'+f[1]+' <input type="date" data-b="'+f[0]+'"></label>').join('')+'</div>'+
+        '<div class="ap-muted" style="padding:2px">날짜를 넣은 칸만 바뀝니다. 학과마다 날짜가 다르면 해당 학생만 체크하세요.</div>'+
+        g.list.map((e,i)=>'<div class="ap-dts"><label><input type="checkbox" data-i="'+i+'" checked> '+esc(stuTag(e.s))+' · '+esc(e.x.major||'')+'</label><span class="ap-res-n">'+esc(ApplyDates.brief(e.x)||'일정 없음')+'</span></div>').join('')+
+        '<div class="ap-savebar"><button class="ap-save" id="ap-gsave">체크한 학생에게 넣기</button></div>';
+      document.getElementById('ap-gsave').onclick=function(){
+        const v={}; box.querySelectorAll('[data-b]').forEach(i=>{ if(i.value)v[i.dataset.b]=i.value; });
+        const picked=[...box.querySelectorAll('[data-i]:checked')].map(c=>g.list[+c.dataset.i]), m=document.getElementById('ap-gmsg');
+        if(!Object.keys(v).length||!picked.length){ m.className='ap-status err'; m.textContent=picked.length?'넣을 날짜를 선택해 주세요.':'학생을 체크해 주세요.'; return; }
+        const gr=grade; this.disabled=true; m.className='ap-status'; m.textContent='저장 중…';
+        picked.forEach(e=>Object.assign(e.x,v));
+        sv(gr).save(data).then(()=>{ if(gr===grade&&mode==='sched')renderSched(picked.length+'명에게 넣었습니다.'); }).catch(e=>{ m.className='ap-status err'; m.textContent='저장 실패: '+((e&&e.message)||e); this.disabled=false; });
+      };
     }
 
     /* ---- 인쇄 / PDF (현황판) ---- */
@@ -68537,7 +68633,9 @@ if (EMBEDDED) {
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
 
-    return { render };
+    // 홈·할 일에서 지원 일정을 바로 연다
+    function openSchedule(g){ grade=String(g); store.set('bago_apply_grade',grade); curHak=null; mode='sched'; const b=document.querySelector('.nav-item[data-id="apply-track"]'); if(b)b.click(); }
+    return { render, openSchedule };
   })();
 
   /* ========================================================
@@ -68691,6 +68789,13 @@ if (EMBEDDED) {
         (up.length? up.map(e=>'<div class="db-ev"><span class="d">'+mmdd(e.date)+'</span><span class="c">'+esc(e.content||'(제목 없음)')+'</span>'+(e.time?'<span class="t">'+esc(e.time)+'</span>':'')+'</div>').join('')
           : '<div class="db-muted">앞으로 7일간 등록된 공유 일정이 없습니다.</div>')+
       '</div>';
+      // 카드: 지원 일정(지난 것 중 확인 필요 + 앞으로 14일)
+      const ad=ApplyDates.collect(roster,apply), ae=ad.events.filter(e=>e.over||e.n<=14), ao=ae.filter(e=>e.over).length;
+      h+='<div class="db-card"><h3>⏰ 지원 일정 <small>앞으로 14일</small> <button class="db-go" data-sched="1">지원 일정 ›</button></h3>'+
+        (ae.length? ae.slice(0,8).map(e=>'<div class="db-ev"><span class="d"'+(e.over||e.n<=3?' style="color:#e5484d"':'')+'>'+ApplyDates.dd(e.n)+'</span><span class="c">'+esc(e.s.name+' · '+e.x.univ+' '+e.label)+'</span><span class="t">'+ApplyDates.md(e.date)+'</span></div>').join('')+(ae.length>8?'<div class="db-muted" style="margin-top:6px">외 '+(ae.length-8)+'건'+(ao?' · 확인 필요 '+ao+'건':'')+'</div>':'')
+          : '<div class="db-muted">14일 안에 면접·발표·등록 마감이 없습니다.</div>')+
+        (ad.waits.length?'<div class="db-muted" style="margin-top:6px">⏳ 예비번호 대기 '+ad.waits.length+'건</div>':'')+
+      '</div>';
       // 카드2: 야자 결석 주의
       h+='<div class="db-card"><h3>🌙 야자 결석 주의 <button class="db-go" data-go="yaja-attend">야자 출석부 ›</button></h3>'+
         '<div class="db-minis"><div class="db-mini'+(bad.length?' warn':'')+'"><b>'+bad.length+'</b><small>이번 달 결석 '+YAJA_THRESH+'회↑</small></div><div class="db-mini"><b>'+students.length+'</b><small>야자 대상</small></div></div>'+
@@ -68718,6 +68823,7 @@ if (EMBEDDED) {
       }).join('');
       h+='<div class="db-card"><h3>🏆 챌린지 현황 <small>'+grade+'학년</small></h3>'+chalRows+'</div>';
       grid.innerHTML=h;
+      grid.querySelector('[data-sched]').onclick=()=>ApplyTrack.openSchedule(grade);
       grid.querySelectorAll('.db-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
     }
 
@@ -68822,7 +68928,10 @@ if (EMBEDDED) {
 
       // 1) 합격했는데 미등록
       const unreg=[];
-      roster.forEach(s=>{ const a=apply[String(s.hak)]; if(!a)return; const es=(a.susi||[]).concat(a.jeongsi||[]); const pass=es.filter(e=>PASS.indexOf(e.result)>=0); const reg=es.some(e=>e.result==='등록'); if(pass.length && !reg) unreg.push({s:s, univs:pass.map(e=>e.univ).filter(Boolean)}); });
+      roster.forEach(s=>{ const a=apply[String(s.hak)]; if(!a)return; const es=(a.susi||[]).concat(a.jeongsi||[]); const pass=es.filter(e=>PASS.indexOf(e.result)>=0); const reg=es.some(e=>e.result==='등록'); if(pass.length && !reg) unreg.push({s:s, univs:pass.filter(e=>e.univ).map(e=>{ const n=ApplyDates.diff(e.rg); return e.univ+(n==null?'':'(마감 '+ApplyDates.dd(n)+')'); }), due:Math.min(...pass.map(e=>{ const n=ApplyDates.diff(e.rg); return n==null?9999:n; }))}); });
+      unreg.sort((a,b)=>a.due-b.due);   // 등록 마감이 급한 학생부터
+      // 면접·발표 3일 이내이거나, 발표일이 지났는데 결과가 없는 지원(등록 마감은 위 항목에 표시)
+      const soon=ApplyDates.collect(roster,apply).events.filter(e=>e.k!=='rg'&&(e.over||e.n<=3));
       // 2) 지원현황 미입력
       const noApply=roster.filter(s=>{ const a=apply[String(s.hak)]; return !(a && (a.susi||[]).concat(a.jeongsi||[]).some(e=>e.univ)); });
       // 3) 기초조사서 미작성
@@ -68837,7 +68946,7 @@ if (EMBEDDED) {
       ChallengeStats.DEFS.forEach(d=>{ const st=ChallengeStats.statsOf(chal[d.key]); st.per.forEach(p=>{ if(p.nDates>0 && p.absent>=CHAL_ABSENT){ const s=byHak[String(p.hak)]||{name:p.name,ban:p.ban,no:p.no}; chalBad.push({s:s, label:d.label, menu:d.menu, absent:p.absent}); } }); });
       chalBad.sort((a,b)=>b.absent-a.absent);
 
-      const total=unreg.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length+chalBad.length;
+      const total=unreg.length+soon.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length+chalBad.length;
       const sum=document.getElementById('td-sum'); if(sum) sum.innerHTML=total? ('확인할 일 <b>'+total+'</b>건') : '<b>모두 정리됨</b> 🎉';
 
       function card(ic,title,count,go,goLabel,inner){ return '<div class="td-card"><div class="td-h"><span class="td-ic">'+ic+'</span><b>'+title+'</b><span class="td-n'+(count?' on':'')+'">'+count+'</span>'+(go?'<button class="td-go" data-go="'+go+'">'+goLabel+' ›</button>':'')+'</div><div class="td-body">'+inner+'</div></div>'; }
@@ -68845,6 +68954,8 @@ if (EMBEDDED) {
       let h='';
       h+=card('🎓','합격했는데 미등록', unreg.length, 'apply-track', '지원 관리',
         unreg.length? '<div class="td-chips">'+unreg.map(o=>chip(o.s, o.univs.join('·'))).join('')+'</div>' : '<div class="td-ok">합격 후 미등록 상태인 학생이 없습니다. 👍</div>');
+      h+=card('⏰','면접·발표 임박 / 결과 미입력', soon.length, '__sched', '지원 일정',
+        soon.length? '<div class="td-chips">'+soon.map(e=>chip(e.s, e.x.univ+' '+e.label+' '+ApplyDates.dd(e.n))).join('')+'</div>' : '<div class="td-ok">3일 안의 면접·발표와 결과 미입력이 없습니다. 👍</div>');
       h+=card('📋','지원현황 미입력', noApply.length, 'apply-track', '지원 입력',
         noApply.length? '<div class="td-chips">'+noApply.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 지원현황이 입력되어 있습니다. 👍</div>');
       h+=card('📝','기초조사서 미작성', gichoLocked?'🔒':gichoMissing.length, 'gicho-survey', '기초 조사서',
@@ -68856,7 +68967,7 @@ if (EMBEDDED) {
         chalBad.length? '<div class="td-chips">'+chalBad.map(o=>chip(o.s, o.label+' 결석 '+o.absent)).join('')+'</div>' : '<div class="td-ok">챌린지에서 '+CHAL_ABSENT+'회 이상 결석으로 입력된 학생이 없습니다. 👍</div>');
 
       body.innerHTML=h;
-      body.querySelectorAll('.td-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
+      body.querySelectorAll('.td-go[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='__sched'?ApplyTrack.openSchedule(grade):goMenu(b.dataset.go));
     }
 
     return { render };
@@ -69619,7 +69730,7 @@ if (EMBEDDED) {
     }
     function drawPastOne(r){
       const li=a=>a.length?'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="ny-muted">기록 없음</p>';
-      const app=x=>esc([x.univ,x.major||x.dept,x.type||x.jeonhyeong,x.result].filter(Boolean).join(' · ')), pl=r.jp.plans||{};
+      const app=x=>esc([x.univ,x.major||x.dept,x.type||x.jeonhyeong,x.result,ApplyDates.brief(x)].filter(Boolean).join(' · ')), pl=r.jp.plans||{};
       $('ny-pd').innerHTML='<div class="ny-card"><h3>'+esc(r.s.name+' ('+r.k+', '+py+'학년도 '+pg+'학년)')+'</h3><b>내신</b>'+li(SEM.filter(k=>r.na[k]).map(k=>esc(k+'학기: 전과목 '+(r.na[k].all??'—')+' · 주요교과 '+(r.na[k].major??'—'))))+'<b>수시 지원</b>'+li(r.susi.map(app))+'<b>정시 지원</b>'+li(r.jeong.map(app))+'<b>정시 후보</b>'+li([].concat(...Object.keys(pl).map(k=>(pl[k]||[]).map(x=>esc(k+'군 · '+[x.univ,x.major,x.memo].filter(Boolean).join(' · '))))))+'<b>상담 기록</b>'+li(r.notes.map(n=>esc((n.date||'')+' '+(n.text||''))))+'<b>상담 일정</b>'+li(r.cs.map(c=>esc([c.date,c.time,c.purpose,c.done?'완료':'미완료'].filter(Boolean).join(' '))))+'</div>';
       $('ny-pd').scrollIntoView({behavior:'smooth',block:'nearest'});
     }
