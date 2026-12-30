@@ -1,4 +1,46 @@
+// ── 비밀번호를 확인하는 서버(Vercel)만 부를 수 있게 하는 검사 ──
+// [프로젝트 설정 > 스크립트 속성]의 ACCESS_TOKEN 값과 비교합니다. 값은 코드에 적지 마세요.
+function checkToken_(e) {
+  var required = PropertiesService.getScriptProperties().getProperty('ACCESS_TOKEN');
+  var given = (e && e.parameter && e.parameter.token) || '';
+  if (required && given === required) return null;
+  return ContentService
+    .createTextOutput(JSON.stringify({ error: required ? '접근 권한이 없습니다.' : '스크립트 속성 ACCESS_TOKEN이 없습니다.' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// '3학년 모의고사 성적', '2025-3학년 모의고사 성적'처럼 이름이 맞는 시트를 모두 돌려준다.
+function getMockSheets() {
+  var out = {};
+  SpreadsheetApp.openById('1JbgXRiCB02XFeZnNR9pswLhihYY7wObCpjWreTYTe7s').getSheets().forEach(function (sh) {
+    if (!/^(\d{4}-)?[123]학년 모의고사 성적$/.test(sh.getName())) return;
+    var last = sh.getLastRow();
+    out[sh.getName()] = !last ? [] : sh.getRange(1, 1, last, Math.min(30, sh.getMaxColumns())).getValues()
+      .filter(function (r) { return Number(r[0]) && r[5]; });   // 제목 줄·빈 줄 제외
+  });
+  return { sheets: out };
+}
+
+// 편집기에서 실행해 보는 점검용: 시트별 줄 수만 기록하고 성적은 출력하지 않는다.
+function checkMockSheets() {
+  var s = getMockSheets().sheets;
+  Object.keys(s).forEach(function (k) { Logger.log(k + ': ' + s[k].length + '줄'); });
+}
+
 function doGet(e) {
+  var denied = checkToken_(e);
+  if (denied) return denied;
+
+  if (e && e.parameter && e.parameter.action === 'getMockSheets') {
+    try {
+      return ContentService.createTextOutput(JSON.stringify(getMockSheets()))
+        .setMimeType(ContentService.MimeType.JSON);
+    } catch (err) {
+      return ContentService.createTextOutput(JSON.stringify({ error: err.message }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
   // 외부 연동(로컬 파일 등)을 위해 파라미터에 따라 JSON 데이터 반환
   if (e && e.parameter && e.parameter.action === 'getStudentData') {
     try {

@@ -15724,9 +15724,6 @@ ${univPromptSupplement}
   // 기본 내장 GAS URL (변경 시 여기를 수정)
   const DEFAULT_GPA_GAS_URL = '/api/gas?t=gpa';
 
-  // 모의고사 성적 구글 시트 ID
-  const GPA_MOCK_SHEET_ID = '1JbgXRiCB02XFeZnNR9pswLhihYY7wObCpjWreTYTe7s';
-
   // 로컬 실행을 위한 GAS URL 설정 로직
   const compareGasUrlInput = document.getElementById('compareGasUrl');
   const compareGasUrlSaveBtn = document.getElementById('compareGasUrlSaveBtn');
@@ -15751,41 +15748,41 @@ ${univPromptSupplement}
   if (compareLoadDataBtn) {
     compareLoadDataBtn.addEventListener('click', () => {
       isCompareInitialized = false;
+      window.__loadMockSheets(true).catch(() => {});   // 새로 읽는다
       initGpaMockCompare();
     });
   }
 
-  async function fetchGpaMockJsonp(url, params) {
-    await window.__ensureAppKey();   // 비밀번호가 필요하면 먼저 받는다
-    return new Promise((resolve, reject) => {
-      const cbName = '__gpaMockJsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-      const script = document.createElement('script');
+  // 학교 모의고사 성적 시트는 비공개다. 비밀번호를 확인하는 서버(/api/gas)를 거쳐서만 읽는다.
+  // 결과: { '3학년 모의고사 성적': [[연도,회차,학년,반,번호,이름,...30칸], ...], ... }
+  let _mockSheetsPromise = null;
+  window.__loadMockSheets = function (force) {
+    if (force) _mockSheetsPromise = null;
+    if (!_mockSheetsPromise) {
+      const p = _mockSheetsPromise = (async () => {
+        const ask = async (action) => {
+          const res = await fetch(DEFAULT_GPA_GAS_URL + '&action=' + action);
+          const text = await res.text();
+          let j = null; try { j = JSON.parse(text); } catch (e) { /* 옛 Apps Script는 웹페이지를 돌려준다 */ }
+          if (!res.ok) throw new Error((j && j.error) || ('HTTP ' + res.status));
+          return j;
+        };
+        const j = await ask('getMockSheets');
+        if (j && j.sheets) return j.sheets;
+        // Apps Script를 새 버전으로 배포하기 전: 3학년 성적만 읽을 수 있다
+        const old = (j && Array.isArray(j.mock)) ? j : await ask('getStudentData');
+        if (!old || !Array.isArray(old.mock)) throw new Error((old && old.error) || '성적 서버(Apps Script)의 응답을 읽을 수 없습니다.');
+        const only3 = { '3학년 모의고사 성적': old.mock.map(m => m && m.rawRow).filter(Array.isArray) };
+        Object.defineProperty(only3, '__old', { value: true });
+        return only3;
+      })();
+      p.catch(() => { if (_mockSheetsPromise === p) _mockSheetsPromise = null; });
+    }
+    return _mockSheetsPromise;
+  };
 
-      const timer = setTimeout(() => {
-        cleanup();
-        reject(new Error('데이터 로딩 시간 초과 (구글 서버 응답 없음)'));
-      }, 15000);
-
-      function cleanup() {
-        clearTimeout(timer);
-        delete window[cbName];
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-
-      window[cbName] = function (data) { cleanup(); resolve(data); };
-      script.onerror = function () {
-        cleanup();
-        reject(new Error('네트워크 연결 오류 또는 보안 정책(CORS) 제한'));
-      };
-
-      const qs = new URLSearchParams(params);
-      qs.set('callback', cbName);
-      script.src = window.__withAppKey(url + (url.includes('?') ? '&' : '?') + qs.toString());
-      document.head.appendChild(script);
-    });
-  }
-
-  async function fetchMockDataViaGviz() {
+  async function fetchSchoolMockData(force) {
+    const sheets = await window.__loadMockSheets(force);
     const sheetConfigs = [
       { name: '3학년 모의고사 성적', grade: 3 },
       { name: '2학년 모의고사 성적', grade: 2 },
@@ -15797,27 +15794,10 @@ ${univPromptSupplement}
     const years = new Set();
 
     for (const config of sheetConfigs) {
-      const url = `https://docs.google.com/spreadsheets/d/${GPA_MOCK_SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(config.name)}`;
-      let json;
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const text = await res.text();
-        const jsonStr = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
-        json = JSON.parse(jsonStr);
-      } catch (e) {
-        console.warn(`[gviz] ${config.name} 로드 실패:`, e);
-        continue;
-      }
-
-      if (!json.table || !json.table.rows) continue;
-
-      json.table.rows.forEach(row => {
-        const cells = row.c || [];
+      (sheets[config.name] || []).forEach(cells => {
         const get = (i) => {
-          const cell = cells[i];
-          if (!cell || cell.v === null || cell.v === undefined) return '';
-          return cell.v;
+          const v = cells[i];
+          return v === null || v === undefined ? '' : v;
         };
         const toN = (v) => {
           if (v === '' || v === null || v === undefined) return null;
@@ -15834,7 +15814,7 @@ ${univPromptSupplement}
         const name = get(5);
 
         if (!name || name === '') return;
-        if (!year) return;
+        if (!Number(year)) return;   // 제목 줄 거르기
 
         mockData.push({
           grade: config.grade,
@@ -15878,7 +15858,7 @@ ${univPromptSupplement}
       });
     }
 
-    if (mockData.length === 0) throw new Error('모든 시트에서 데이터를 불러오지 못했습니다.');
+    if (mockData.length === 0) throw new Error('성적 시트에 읽을 수 있는 성적이 없습니다.');
 
     return {
       mock: mockData,
@@ -15887,6 +15867,17 @@ ${univPromptSupplement}
     };
   }
 
+  // 수능 최저 자동 점검(csat-check.js)이 쓰는 모의고사 등급. 한 번 읽은 자료를 다시 쓴다.
+  let _mockScoresPromise = null;
+  window.__loadMockScores = function (force) {
+    if (!force && compareGlobalData && compareGlobalData.mock && compareGlobalData.mock.length) return Promise.resolve(compareGlobalData.mock);
+    if (force || !_mockScoresPromise) {
+      _mockScoresPromise = fetchSchoolMockData(force).then(d => d.mock);
+      _mockScoresPromise.catch(() => { _mockScoresPromise = null; });
+    }
+    return _mockScoresPromise;
+  };
+
   async function initGpaMockCompare() {
     if (isCompareInitialized) return;
 
@@ -15894,96 +15885,41 @@ ${univPromptSupplement}
     if (loader) loader.classList.remove('hidden');
 
     try {
-      const data = await fetchMockDataViaGviz();
+      const data = await fetchSchoolMockData();
       handleCompareData(data);
       const status = document.getElementById('compareGasStatus');
       if (status) {
-        status.innerText = "⚡ 데이터 연동 성공";
-        setTimeout(() => { status.innerText = ""; }, 3000);
+        const only3 = (await window.__loadMockSheets()).__old;
+        status.innerText = only3 ? "⚠️ 3학년 성적만 불러왔습니다. 1·2학년은 Apps Script를 새 버전으로 배포해야 보입니다." : "⚡ 데이터 연동 성공";
+        if (!only3) setTimeout(() => { if (status.innerText.startsWith("⚡")) status.innerText = ""; }, 3000);
       }
     } catch (error) {
-      console.error("gviz 로드 실패, GAS fallback 시도:", error);
-      const gasUrl = (function(){var v=localStorage.getItem('gpaMockGasUrl'); return (v && !window.__isDirectGasUrl(v)) ? v : DEFAULT_GPA_GAS_URL;})();
-      try {
-        let data;
-        if (typeof google !== 'undefined' && google.script && google.script.run) {
-          data = await new Promise((res, rej) => {
-            google.script.run.withSuccessHandler(res).withFailureHandler(rej).getStudentData();
-          });
-        } else {
-          data = await fetchGpaMockJsonp(gasUrl, { action: 'getStudentData' });
-        }
-        if (data && data.error) throw new Error(data.error);
-        handleCompareData(data);
-      } catch (gasError) {
-        console.error("GAS fallback 실패:", gasError);
-        showGasUrlWarning(gasUrl, gasError.message);
-      }
+      console.error("모의고사 성적 로드 실패:", error);
+      showMockLoadError(error.message);
     } finally {
       if (loader) loader.classList.add('hidden');
     }
   }
 
-  function showGasUrlWarning(failedUrl, reason) {
-    // 기존 경고 모달 제거 후 재생성
+  function showMockLoadError(reason) {
     const existing = document.getElementById('gasUrlWarningModal');
     if (existing) existing.remove();
-
     const modal = document.createElement('div');
     modal.id = 'gasUrlWarningModal';
-    modal.style.cssText = `
-      position:fixed; inset:0; z-index:9999;
-      background:rgba(0,0,0,0.6); backdrop-filter:blur(4px);
-      display:flex; align-items:center; justify-content:center;
-    `;
+    modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;';
     modal.innerHTML = `
-      <div style="
-        background:var(--panel-bg,#1a1b2e); border:1px solid rgba(255,100,100,0.4);
-        border-radius:16px; padding:2rem; max-width:480px; width:90%; color:var(--text-primary,#f8f9fa);
-        box-shadow:0 8px 32px rgba(0,0,0,0.5);
-      ">
-        <div style="font-size:2rem; margin-bottom:0.75rem;">⚠️</div>
-        <h3 style="margin-bottom:0.5rem; color:#ff6b6b;">앱스크립트 연결 실패</h3>
-        <p style="font-size:0.9rem; color:var(--text-secondary,#adb5bd); margin-bottom:1rem;">
-          내장된 GAS URL로 데이터를 불러오는 데 실패했습니다.<br>
-          URL이 변경되었거나 배포가 해제된 경우 아래에서 새 URL을 입력해 주세요.
-        </p>
-        <p style="font-size:0.75rem; word-break:break-all; color:rgba(255,107,107,0.7); margin-bottom:1.25rem;">
-          실패 URL: ${failedUrl}<br>오류: ${reason}
-        </p>
-        <input id="gasUrlWarningInput" type="text" placeholder="새 앱스크립트 URL 붙여넣기..."
-          style="width:100%; padding:0.65rem 0.9rem; border-radius:8px; border:1px solid rgba(255,255,255,0.2);
-                 background:rgba(0,0,0,0.3); color:inherit; font-size:0.9rem; margin-bottom:0.75rem;">
-        <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
-          <button id="gasUrlWarningClose" style="
-            padding:0.5rem 1.1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.2);
-            background:transparent; color:var(--text-secondary,#adb5bd); cursor:pointer; font-size:0.9rem;">
-            닫기
-          </button>
-          <button id="gasUrlWarningSave" style="
-            padding:0.5rem 1.25rem; border-radius:8px; border:none;
-            background:linear-gradient(135deg,#7c83fd,#96baff); color:#fff; cursor:pointer; font-weight:600; font-size:0.9rem;">
-            저장 후 재시도
-          </button>
+      <div style="background:var(--bg-color,#1a1b2e);border:1px solid var(--panel-border);border-radius:16px;padding:1.6rem;max-width:440px;width:90%;color:var(--text-primary);">
+        <h3 style="margin-bottom:.6rem;">모의고사 성적을 불러오지 못했습니다</h3>
+        <p data-reason style="font-size:.9rem;color:var(--text-secondary);margin-bottom:1.2rem;word-break:break-word;"></p>
+        <div style="display:flex;gap:.6rem;justify-content:flex-end;">
+          <button type="button" data-close style="padding:.5rem 1.1rem;border-radius:8px;border:1px solid var(--panel-border);background:transparent;color:inherit;cursor:pointer;">닫기</button>
+          <button type="button" data-retry style="padding:.5rem 1.1rem;border-radius:8px;border:none;background:var(--accent-primary);color:#fff;cursor:pointer;">다시 시도</button>
         </div>
-      </div>
-    `;
+      </div>`;
+    modal.querySelector('[data-reason]').textContent = reason;
+    modal.querySelector('[data-close]').onclick = () => modal.remove();
+    modal.querySelector('[data-retry]').onclick = () => { modal.remove(); isCompareInitialized = false; initGpaMockCompare(); };
     document.body.appendChild(modal);
-
-    document.getElementById('gasUrlWarningClose').onclick = () => modal.remove();
-    document.getElementById('gasUrlWarningSave').onclick = () => {
-      const newUrl = document.getElementById('gasUrlWarningInput').value.trim();
-      if (!newUrl.startsWith('https://script.google.com/')) {
-        alert('올바른 Google Apps Script URL을 입력해 주세요.');
-        return;
-      }
-      localStorage.setItem('gpaMockGasUrl', newUrl);
-      if (compareGasUrlInput) compareGasUrlInput.value = newUrl;
-      modal.remove();
-      isCompareInitialized = false;
-      initGpaMockCompare();
-    };
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
   }
 
   function handleCompareData(data) {
@@ -16606,22 +16542,23 @@ ${univPromptSupplement}
   let isSchoolMockInitialized = false;
 
   async function initSchoolMockStatus() {
-    if (isSchoolMockInitialized && compareGlobalData) {
+    const hasMock = () => !!(compareGlobalData && compareGlobalData.mock && compareGlobalData.mock.length);
+    if (isSchoolMockInitialized && hasMock()) {
       updateSchoolMockDropdowns();
       renderSchoolMockStatus();
       return;
     }
 
     // compareGlobalData가 없으면 fetch (initGpaMockCompare 로직 재사용)
-    if (!compareGlobalData) {
+    if (!hasMock()) {
       const loader = document.getElementById('compareChartLoader');
       if (loader) loader.classList.remove('hidden');
       await initGpaMockCompare();
       if (loader) loader.classList.add('hidden');
     }
 
-    if (compareGlobalData) {
-      setupSchoolMockListeners();
+    if (hasMock()) {
+      if (!isSchoolMockInitialized) setupSchoolMockListeners();
       updateSchoolMockDropdowns();
       renderSchoolMockStatus();
       isSchoolMockInitialized = true;
@@ -16648,6 +16585,7 @@ ${univPromptSupplement}
     if (refreshBtn) {
       refreshBtn.addEventListener('click', async () => {
         isCompareInitialized = false;
+        window.__loadMockSheets(true).catch(() => {});   // 새로 읽는다
         const loader = document.getElementById('compareChartLoader');
         if (loader) loader.classList.remove('hidden');
         await initGpaMockCompare();
