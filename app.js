@@ -16073,10 +16073,11 @@ ${univPromptSupplement}
       const matchClass = classVal === 'all' || String(m.classNum) === classVal;
 
       if (matchGrade && matchYear && matchRound && matchClass) {
-        const existing = studentMap.get(m.name);
+        const id = cohortOf(m) + '|' + m.name;   // 기수가 다른 동명이인을 구분한다
+        const existing = studentMap.get(id);
         // 가장 최근 회차의 studentNum을 표시용으로 사용
         if (!existing || m.year > existing.year || (m.year === existing.year && String(m.round) > String(existing.round))) {
-          studentMap.set(m.name, { name: m.name, num: m.studentNum, year: m.year, round: m.round });
+          studentMap.set(id, { id, name: m.name, num: m.studentNum, year: m.year, round: m.round });
         }
       }
     });
@@ -16087,11 +16088,34 @@ ${univPromptSupplement}
       return (String(a.name) || "").localeCompare(String(b.name) || "");
     }).forEach(s => {
       const opt = document.createElement('option');
-      opt.value = s.name;
+      opt.value = s.id;
       opt.text = `${s.num}번 ${s.name}`;
-      if (s.name === prevStudent) opt.selected = true;
+      if (s.id === prevStudent) opt.selected = true;
       studentSelect.appendChild(opt);
     });
+  }
+
+  // 입학 기수(연도-학년). 2026년 3학년과 2025년 2학년은 같은 기수다.
+  const cohortOf = m => Number(m.year) - Number(m.grade);
+  // 올린 내신 파일이 어느 기수인지 이름이 가장 많이 겹치는 기수로 찾는다. 우연히 이름만 같은 경우는 인정하지 않는다.
+  function gpaCohort() {
+    const names = new Set(compareGlobalData.gpa.map(g => g.name)), hit = new Map();
+    compareGlobalData.mock.forEach(m => {
+      if (!names.has(m.name)) return;
+      const c = cohortOf(m); if (!hit.has(c)) hit.set(c, new Set()); hit.get(c).add(m.name);
+    });
+    const best = [...hit.entries()].sort((a, b) => b[1].size - a[1].size || a[0] - b[0])[0];
+    return best && best[1].size >= names.size * 0.3 ? best[0] : null;
+  }
+  function setCompareNotice(text) {
+    const view = document.getElementById('compareChartView');
+    let el = document.getElementById('compareNotice');
+    if (!el) {
+      el = document.createElement('p'); el.id = 'compareNotice';
+      el.style.cssText = 'margin:0 0 .8rem;font-size:.86rem;line-height:1.6;color:var(--text-secondary);';
+      view.insertBefore(el, view.firstChild);
+    }
+    el.textContent = text; el.style.display = text ? '' : 'none';
   }
 
   function updateCompareChart() {
@@ -16120,14 +16144,12 @@ ${univPromptSupplement}
 
     const chartData = [];
     const mockMap = new Map();
-    compareGlobalData.mock.filter(m => {
+    const picked = compareGlobalData.mock.filter(m => {
       const matchYear = yearVal === 'all' || String(m.year) === yearVal;
       const matchRound = roundVal === 'all' || m.round === roundVal;
       const matchGrade = gradeVal === 'all' || String(m.grade) === gradeVal;
       const matchClass = classVal === 'all' || String(m.classNum) === classVal;
       return matchYear && matchRound && matchGrade && matchClass;
-    }).forEach(m => {
-      mockMap.set(m.name, m);
     });
 
     // state.students가 최신 내신 데이터를 가지고 있으면 동기화
@@ -16141,7 +16163,16 @@ ${univPromptSupplement}
     }
 
     // 내신 데이터 없으면 모의고사만으로 차트 구성
-    const hasgpa = compareGlobalData.gpa.length > 0;
+    const uploaded = compareGlobalData.gpa.length > 0, cohort = uploaded ? gpaCohort() : null;
+    const joined = cohort === null ? [] : picked.filter(m => cohortOf(m) === cohort);
+    const hasgpa = joined.length > 0;
+    // 같은 학생이 여러 번 나오면 가장 최근 시험을 쓴다
+    (hasgpa ? joined : picked).slice()
+      .sort((a, b) => a.year - b.year || (parseInt(a.round) || 0) - (parseInt(b.round) || 0))
+      .forEach(m => mockMap.set(hasgpa ? m.name : cohortOf(m) + '|' + m.name, m));
+    setCompareNotice(!uploaded || !picked.length ? '' : !hasgpa
+      ? '올린 내신 파일이 선택한 학생들의 자료가 아니어서 모의고사 성적만 보여 줍니다(가로축은 번호). 내신과 함께 보려면 이 학년의 내신 파일을 올려 주세요.'
+      : joined.length < picked.length ? '올린 내신 파일과 같은 입학 기수의 학생만 보여 줍니다. 다른 학생은 학년과 연도를 골라 주세요.' : '');
 
     function calcMockY(mockScore) {
       let yValue = 0, validDataCount = 0, addedToChart = false;
@@ -16184,7 +16215,7 @@ ${univPromptSupplement}
         if (yValue !== null) {
           chartData.push({
             x: parseInt(m.studentNum) || 0, y: yValue,
-            studentName: m.name, classNum: m.classNum,
+            studentName: m.name, studentId: cohortOf(m) + '|' + m.name, classNum: m.classNum,
             overallGpa: null, rank: null,
             gpaRow: null, mockRow: m.rawRow
           });
@@ -16202,7 +16233,7 @@ ${univPromptSupplement}
         if (yValue !== null) {
           chartData.push({
             x: Number(student[xType]), y: yValue,
-            studentName: student.name, classNum: mockScore.classNum,
+            studentName: student.name, studentId: cohortOf(mockScore) + '|' + student.name, classNum: mockScore.classNum,
             overallGpa: student['전체내신'], rank: student.rank,
             gpaRow: student.rawRow, mockRow: mockScore.rawRow
           });
@@ -16278,7 +16309,7 @@ ${univPromptSupplement}
         onClick: (e, active) => {
           if (active.length > 0) {
             const p = compareChartInstance.data.datasets[0].data[active[0].index];
-            document.getElementById('compareStudent').value = p.studentName;
+            document.getElementById('compareStudent').value = p.studentId;
             updateCompareChart();
           }
         }
@@ -16286,9 +16317,10 @@ ${univPromptSupplement}
     });
   }
 
-  function renderStudentHistory(name) {
-    const studentGpa = compareGlobalData.gpa.find(g => g.name === name);
-    const studentMocks = compareGlobalData.mock.filter(m => m.name === name).sort((a, b) => {
+  function renderStudentHistory(id) {
+    const cut = id.indexOf('|'), cohort = Number(id.slice(0, cut)), name = id.slice(cut + 1);
+    const studentGpa = gpaCohort() === cohort ? compareGlobalData.gpa.find(g => g.name === name) : undefined;
+    const studentMocks = compareGlobalData.mock.filter(m => m.name === name && cohortOf(m) === cohort).sort((a, b) => {
       if (a.year !== b.year) return a.year - b.year;
       return parseInt(a.round) - parseInt(b.round);
     });
