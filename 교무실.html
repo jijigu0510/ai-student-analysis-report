@@ -63337,7 +63337,7 @@ if (EMBEDDED) {
       { id:'naesin', name:'내신 성적 관리', desc:'학생별 학기(1-1~3-1) 전과목·주요교과 평균등급을 입력해 저장하고, 학생 추이 그래프와 학년 전체 현황(반별·학년 평균)을 봅니다. 인쇄·PDF 지원.' },
       { id:'listening', name:'영어 듣기 챌린지', desc:'참가 학생을 명렬표에서 골라, 날짜별로 출석과 맞힌 개수를 입력·수정합니다. 학생별 출석률·정답률과 날짜별 집계를 현황표로 보여 주고, 엑셀(.xlsx)·CSV로 내려받을 수 있습니다(3학년부 공유).' },
       { id:'vocab', name:'영단어 챌린지', desc:'참가 학생을 명렬표에서 골라, 날짜별로 출석과 맞힌 단어 수를 입력·수정합니다. 학생별 출석률·정답률과 날짜별 집계를 현황표로 보여 주고, 엑셀(.xlsx)·CSV로 내려받을 수 있습니다(3학년부 공유).' },
-      { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사 성적·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
+      { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사·내신·지원과 합불·정시·챌린지·상담 일정·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
       { id:'counsel', name:'상담 일정·예약 관리', desc:'학생별 상담 날짜·시간을 잡고 완료를 체크합니다. 예정된 상담 목록, 아직 상담을 배정하지 않은 학생, 상담 완료 현황을 한눈에 봅니다(3학년부 공유).' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
       { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 인쇄·PDF 지원.' },
@@ -66849,6 +66849,8 @@ if (EMBEDDED) {
       .s360-noteform textarea{flex:1;padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px;background:transparent;color:var(--text-primary);font-family:inherit;resize:vertical;min-height:40px;box-sizing:border-box}
       .s360-noteform button{padding:0 16px;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-family:inherit;white-space:nowrap}
       .s360-noteform button:disabled{opacity:.6;cursor:default}
+      .s360-scroll{overflow-x:auto}.s360-good{color:#2f9e44;font-weight:700}.s360-bad{color:#e5484d;font-weight:600}
+      .lk2{border:1px solid var(--panel-border);background:transparent;color:var(--accent-primary);border-radius:7px;padding:3px 10px;cursor:pointer;font-family:inherit}
       @media(max-width:760px){.s360-wrap{grid-template-columns:1fr}.s360-list{max-height:40vh}}
       `;
       document.head.appendChild(st);
@@ -66856,6 +66858,7 @@ if (EMBEDDED) {
 
     function render(group,item){
       curGroup=group; curItem=item; ensureCss();
+      yajaCache={}; asCache={}; moreCache={};   // 메뉴를 다시 열면 다른 메뉴에서 고친 내용이 보이게 새로 읽는다
       content.classList.remove('frame-mode');
       content.innerHTML=
         '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
@@ -66915,13 +66918,18 @@ if (EMBEDDED) {
           '</div>'+
         '</div>'+
         '<div class="s360-card"><h3>📊 모의고사 성적 <button class="lk" data-go="mock-exam">모의고사 분석 ›</button></h3><div class="bd" id="s360-mock-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
+        '<div class="s360-card"><h3>📈 내신 성적 <button class="lk" data-go="naesin">내신 성적 관리 ›</button></h3><div class="bd" id="s360-naesin-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
+        '<div class="s360-card"><h3>🎓 지원 대학·합불 <button class="lk" data-go="apply-track">지원 대학 관리 ›</button></h3><div class="bd" id="s360-apply-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
+        '<div class="s360-card"><h3>🎯 정시 지원 <button class="lk" data-go="__jeongsi">정시 지원 관리 ›</button></h3><div class="bd" id="s360-jeongsi-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
+        '<div class="s360-card"><h3>🎧 챌린지 <button class="lk" data-go="listening">영어 듣기 ›</button> <button class="lk" data-go="vocab">영단어 ›</button></h3><div class="bd" id="s360-chal-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
         '<div class="s360-card"><h3>🌙 야자 출석 <button class="lk" data-go="yaja-attend">야자 출석부 ›</button></h3><div class="bd" id="s360-yaja-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
         '<div class="s360-card"><h3>📚 방과후 수강 <button class="lk" data-go="as-attend">방과후 출석부 ›</button></h3><div class="bd" id="s360-as-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
         '<div class="s360-card"><h3>📝 기초 조사서 <button class="lk" data-go="gicho-survey">기초 조사서 ›</button></h3><div class="bd" id="s360-gicho-bd"></div></div>'+
+        '<div class="s360-card"><h3>📅 상담 일정 <button class="lk" data-go="counsel">상담 일정 관리 ›</button></h3><div class="bd" id="s360-counsel-bd"><div class="s360-muted">불러오는 중…</div></div></div>'+
         '<div class="s360-card"><h3>🗒️ 상담 기록</h3><div class="bd" id="s360-notes-bd"><div class="s360-muted">불러오는 중…</div></div></div>';
-      d.querySelectorAll('.lk[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
+      d.querySelectorAll('.lk[data-go]').forEach(b=>b.onclick=()=>goFor(b.dataset.go,s));
       const pb=document.getElementById('s360-print'); if(pb) pb.onclick=()=>printCard(s);
-      loadMock(s); loadYaja(s); loadAs(s); renderGicho(s); loadNotes(s);
+      loadMock(s); loadYaja(s); loadAs(s); renderGicho(s); loadNotes(s); loadMore(s);
     }
 
     /* ---- 모의고사 (studentStats 단일 호출 → 회차별 전과목) ---- */
@@ -66960,6 +66968,63 @@ if (EMBEDDED) {
       tbl+='</tbody></table>';
       el.innerHTML=chips+trend+tbl;
       el.querySelectorAll('.s360-chip').forEach(b=>b.onclick=()=>{ mockSel[hak]=b.dataset.k; renderMock(v, hak); });
+    }
+
+    /* ---- 내신·지원·정시·챌린지·상담 일정 ---- */
+    let moreCache={}, qRun=0; const qWait=[];
+    // 서버가 요청을 한 줄로 처리하므로 한꺼번에 몰리지 않게 두 개씩 읽는다(실패하면 한 번 더)
+    function queued(fn){ return new Promise((ok,no)=>{ const go=()=>{ qRun++; fn().then(ok,no).finally(()=>{ qRun--; const n=qWait.shift(); if(n)n(); }); }; if(qRun<2)go(); else qWait.push(go); }); }
+    function gradeData(prefix,g){
+      const k=prefix+'_'+g, c=moreCache; if(c[k])return c[k];
+      const read=()=>api({action:'kv_get',key:k}).then(r=>{ if(!('value' in r))throw new Error('응답에 데이터가 없습니다.'); return r.value?(JSON.parse(r.value)||{}):{}; });
+      return c[k]=queued(()=>read().catch(()=>new Promise(w=>setTimeout(w,700)).then(read))).catch(e=>{ delete c[k]; throw e; });
+    }
+    function fill(id,prefixes,s,view){
+      const hak=String(s.hak||''), g=grade, now=()=>selHak===s.hak&&grade===g?document.getElementById('s360-'+id+'-bd'):null;
+      Promise.all(prefixes.map(p=>gradeData(p,g))).then(ds=>{ const el=now(); if(!el)return; const h=view(...ds.map(d=>d),hak); el.innerHTML=h||'<div class="s360-muted">입력된 내용이 없습니다.</div>'; el.closest('.s360-card').classList.toggle('s360-none',!h); })
+        .catch(()=>{ const el=now(); if(!el)return; el.innerHTML='<div class="s360-muted">불러오지 못했습니다. <button class="lk2">다시 시도</button></div>'; el.querySelector('button').onclick=()=>{ el.innerHTML='<div class="s360-muted">불러오는 중…</div>'; fill(id,prefixes,s,view); }; });
+    }
+    const stat=(b,l)=>'<span class="s360-stat"><b>'+b+'</b><small>'+l+'</small></span>';
+    const tbl=(head,rows)=>'<div class="s360-scroll"><table class="s360-tbl"><thead><tr>'+head.map((t,i)=>'<th'+(i?'':' class="l"')+'>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(i?'':' class="l"')+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    function naesinView(d,hak){
+      const r=d[hak]||{}, sem=NaesinGrades.SEMS.filter(x=>r[x.k]&&(r[x.k].all!=null||r[x.k].major!=null)); if(!sem.length)return '';
+      const v=x=>x==null?'—':esc(x);
+      return NaesinGrades.trendOf(r)+tbl(['학기','전과목','주요교과'],sem.map(x=>[x.long,v(r[x.k].all),v(r[x.k].major)]));
+    }
+    const PASSED=['최초합격','충원합격','등록'];
+    function applyView(d,hak){
+      const a=d[hak]||{}, su=(a.susi||[]).filter(x=>x&&x.univ), je=(a.jeongsi||[]).filter(x=>x&&x.univ), all=su.concat(je); if(!all.length)return '';
+      const res=x=>{ const t=x.result||'미정'; return '<span class="'+(PASSED.includes(t)?'s360-good':t==='불합격'?'s360-bad':'')+'">'+esc(t)+'</span>'; };
+      const reg=all.filter(x=>x.result==='등록').map(x=>x.univ);
+      return '<div>'+stat(su.length,'수시 지원')+stat(je.length,'정시 지원')+stat(all.filter(x=>PASSED.includes(x.result)).length,'합격')+stat(reg.length?esc(reg.join(', ')):'—','등록')+'</div>'+
+        tbl(['대학','모집단위','구분','결과'],su.map(x=>[esc(x.univ),esc(x.major||'—'),'수시'+(x.type?' · '+esc(x.type):''),res(x)]).concat(je.map(x=>[esc(x.univ),esc(x.major||'—'),'정시'+(x.gun?' · '+esc(x.gun)+'군':''),res(x)])));
+    }
+    function jeongsiView(d,hak){
+      const r=d[hak]||{}, c=r.csat||{}, J=JeongsiManage, ar=J.AREAS.filter(a=>c[a.k]&&['std','pct','grade'].some(f=>c[a.k][f]!=null));
+      const pl=[].concat(...['가','나','다'].map(g=>((r.plans||{})[g]||[]).map(x=>[g,x]))); if(!ar.length&&!pl.length)return '';
+      const v=x=>x==null?'—':esc(x), avg=J.avgPct(c); let h='';
+      if(ar.length)h+=(avg!=null?'<div>'+stat(avg,'국·수·탐 백분위 평균')+'</div>':'')+tbl(['수능 영역','표준점수','백분위','등급'],ar.map(a=>[a.n,v(c[a.k].std),v(c[a.k].pct),v(c[a.k].grade)]));
+      if(pl.length)h+=tbl(['지원 후보','모집단위','군','참고 판정','메모'],pl.map(([g,x])=>[esc(x.univ||'—'),esc(x.major||'—'),g,J.judgeHTML(c,x)||'—',esc(x.memo||'')]))+'<div class="s360-muted" style="margin-top:6px">판정은 직접 입력한 기준 백분위와 비교한 참고 표시이며 합격 예측이 아닙니다.</div>';
+      return h;
+    }
+    function chalView(li,vo,hak){
+      const rows=[['영어 듣기',li],['영단어',vo]].map(([n,d])=>[n,ChallengeStats.statsOf(d).per.find(p=>String(p.hak)===hak)]).filter(x=>x[1]); if(!rows.length)return '';
+      const pc=x=>x==null?'—':x+'%';
+      return tbl(['챌린지','출석','결석','출석률','정답률'],rows.map(([n,p])=>[n,p.present+' / '+p.nDates+'회',p.absent+'회',pc(p.attRate),pc(p.acc)]));
+    }
+    function counselView(d,hak){
+      const a=(d[hak]||[]).slice().sort((x,y)=>(x.done-y.done)||(x.done?String(y.date||'').localeCompare(String(x.date||'')):String(x.date||'').localeCompare(String(y.date||'')))); if(!a.length)return '';
+      const t=todayStr(); return tbl(['날짜','시간','내용','상태'],a.map(x=>[esc(x.date||'—'),esc(x.time||'—'),esc(x.purpose||'—'),x.done?'<span class="s360-good">완료</span>':(x.date&&x.date<t?'<span class="s360-bad">지남(미완료)</span>':'예정')]));
+    }
+    function loadMore(s){
+      fill('naesin',['naesin'],s,naesinView); fill('apply',['apply'],s,applyView); fill('jeongsi',['jeongsi_plan'],s,jeongsiView);
+      fill('chal',['listening','vocab'],s,chalView); fill('counsel',['counsel'],s,counselView);
+    }
+    // 카드의 바로가기: 내신·정시는 보고 있던 학생을 그대로 연다
+    function goFor(id,s){
+      if(id==='naesin')NaesinGrades.focus(grade,s.hak);
+      if(id==='__jeongsi'){ JeongsiManage.focus(grade,s.hak); const seg=document.querySelector('#segment [data-seg="admission"]'); if(seg)seg.click(); const b=document.querySelector('.nav-flat[data-tab="__jeongsi"]'); if(b)b.click(); return; }
+      goMenu(id);
     }
 
     /* ---- 야자 출석 요약 ---- */
@@ -67113,6 +67178,7 @@ if (EMBEDDED) {
       '.s360-muted{color:#6b7280;font-size:.84rem;line-height:1.5}'+
       '.s360-stat{display:inline-flex;flex-direction:column;align-items:center;padding:6px 16px;border:1px solid #d1d5db;border-radius:8px;margin:0 8px 0 0}'+
       '.s360-stat b{font-size:1.2rem}.s360-stat small{color:#6b7280;font-size:.72rem}'+
+      '.s360-good{color:#2f9e44;font-weight:700}.s360-bad{color:#c92a2a;font-weight:600}.ng-trend{display:flex;align-items:center;gap:14px}.ng-delta{font-weight:700}.ng-muted{color:#6b7280;font-size:.84rem}.ng-delta.up{color:#2f9e44}.ng-delta.down{color:#c92a2a}.jm-jdg{font-weight:700}'+
       '.pchip{display:inline-block;padding:3px 10px;border:1px solid #4f46e5;background:#eef2ff;color:#4f46e5;border-radius:999px;font-size:.78rem;margin-bottom:6px}'+
       '.s360-trend{margin:10px 0 2px}.s360-trend svg{max-width:100%;height:auto}'+
       '.s360-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:.76rem;color:#374151}'+
@@ -67122,7 +67188,9 @@ if (EMBEDDED) {
       '@page{margin:14mm}';
     function printCard(s){
       const d=document.getElementById('s360-detail'); if(!d)return;
+      if(/불러오는 중/.test(d.textContent)){ alert('아직 불러오는 중인 항목이 있습니다. 잠시 후 다시 눌러 주세요.'); return; }
       const clone=d.cloneNode(true);
+      clone.querySelectorAll('.s360-none').forEach(n=>n.remove());   // 입력이 없는 항목은 인쇄에서 뺀다
       clone.querySelectorAll('.s360-toolbar, .s360-noteform, .lk, .nx').forEach(n=>n.remove());
       clone.querySelectorAll('.s360-chip').forEach(c=>{ if(c.classList.contains('on')){ const sp=document.createElement('span'); sp.className='pchip'; sp.textContent=c.textContent; c.replaceWith(sp); } else c.remove(); });
       const head='<div class="phead"><h1>'+esc(s.name||'')+' <small>'+esc((s.hak||'')+' · '+(s.ban||'')+'반 '+(s.no||'')+'번')+'</small></h1><div class="pmeta">'+esc(gnum(grade))+' 상담 카드 · 출력일 '+todayStr()+'</div></div>';
@@ -67686,8 +67754,8 @@ if (EMBEDDED) {
       h+='<div class="ng-card"><h3>📈 전과목 평균등급 추이</h3>'+trendHTML(selHak)+'</div>';
       return h;
     }
-    function trendHTML(hak){
-      const pts=SEMS.map(se=>({se:se, v:(cell(hak,se.k)||{}).all})).filter(p=>p.v!=null);
+    function trendHTML(hak,rec){
+      const pts=SEMS.map(se=>({se:se, v:((rec?rec[se.k]:cell(hak,se.k))||{}).all})).filter(p=>p.v!=null);
       if(pts.length<1) return '<div class="ng-muted">입력된 전과목 평균등급이 없습니다.</div>';
       const W=360,H=120,padX=34,padY=18,innerW=W-padX*2,innerH=H-padY*2;
       const xs=(i,n)=>padX+(n<=1?innerW/2:innerW*i/(n-1));
@@ -67769,7 +67837,10 @@ if (EMBEDDED) {
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
 
-    return { render };
+    // 학생 통합 보기에서 사용
+    function trendOf(rec){ ensureCss(); return trendHTML('',rec); }
+    function focus(g,hak){ grade=String(g); store.set('bago_s360_grade',grade); selHak=String(hak); view='input'; }
+    return { render, SEMS, trendOf, focus };
   })();
 
   /* ========================================================
@@ -70026,7 +70097,10 @@ if (EMBEDDED) {
       const rs=document.getElementById('jm-rstu'); if(rs) rs.onchange=()=>{ selHak=rs.value; draw(); };
     }
 
-    return { render };
+    // 학생 통합 보기에서 사용
+    function judgeHTML(c,it){ ensureCss(); return jdgHTML(candScore(c,it).v, it.cut!=null?it.cut:null); }
+    function focus(g,hak){ grade=String(g); store.set('bago_s360_grade',grade); selHak=String(hak); view='input'; }
+    return { render, AREAS, avgPct, judgeHTML, focus };
   })();
 
   /* ========================================================
