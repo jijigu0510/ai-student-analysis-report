@@ -63225,6 +63225,15 @@ if (EMBEDDED) {
     }
     async function read(key){ return parse(await call({action:'kv_get',key:key})); }
 
+    /* ---- 학년도 전환 감지: 화면을 연 뒤 전환되었으면, 예전 학생 자료가 새 학생에게 섞이지 않게 저장을 막는다 ---- */
+    let epoch0=null;
+    const epoch=async()=>{ const v=(await read('school_year')).data; return (v&&v.epoch)||0; };
+    const pageEpoch=()=>epoch0||(epoch0=epoch().catch(()=>{ epoch0=null; return null; }));
+    async function checkYear(){
+      const was=await pageEpoch(); if(was==null)return;
+      if(await epoch()!==was) throw new Error('새 학년도 전환 또는 반 편성으로 자료가 바뀌었습니다. 입력한 내용을 적어 두고 새로고침해 주세요.');
+    }
+
     /* ---- 화면 아래 저장 상태 ---- */
     let bar=null, hideT=null;
     function show(text,kind,ms){
@@ -63262,6 +63271,7 @@ if (EMBEDDED) {
               const snap=pending, mine=JSON.parse(snap);
               // 버전 비교를 지원하는 서버면 마지막으로 본 값으로 바로 시도하고, 아니면 저장 직전에 다시 읽는다.
               let now=(seen&&seen.rev!=null)?seen:await read(key);
+              if(now.rev==null)await checkYear();
               for(let n=0;;n++){
                 const theirs=now.data==null?base:now.data;
                 const out=theirs==null?mine:merge(base,mine,theirs);
@@ -63269,6 +63279,7 @@ if (EMBEDDED) {
                 const res=await call({},body);
                 if(!res.conflict){ seen={data:out,rev:res.cas?(+res.updated||0):null}; if(!eq(out,mine))merged=true; break; }
                 if(n>=11) throw new Error('다른 저장이 계속 겹치고 있습니다. 잠시 후 다시 시도해 주세요.');
+                await checkYear();
                 now=seen=parse(res);
                 await new Promise(r=>setTimeout(r,Math.random()*Math.min(2000,150*(n+1))));   // 같은 때에 다시 몰리지 않게 흩어 놓는다
               }
@@ -63286,7 +63297,7 @@ if (EMBEDDED) {
         async load(){
           for(;;){
             if(pending!=null) await flush();   // 못 올린 입력이 있으면 먼저 저장(실패하면 불러오지 않음)
-            const v=await read(key);
+            const [v]=await Promise.all([read(key),pageEpoch()]);
             if(pending!=null)continue;
             seen=v; base=v.data==null?null:JSON.parse(JSON.stringify(v.data)); loaded=true;
             return base==null?null:JSON.parse(JSON.stringify(base));
@@ -63331,6 +63342,7 @@ if (EMBEDDED) {
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
       { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 인쇄·PDF 지원.' },
       { id:'backup', name:'데이터 백업·복원', desc:'지금까지 입력한 모든 공용 데이터(명렬표·출결·지원·상담·내신 등)를 파일 하나로 내보내고, 필요할 때 그 파일로 되돌립니다. 서버 사고·실수에 대비한 안전장치입니다.' },
+      { id:'new-year', name:'새 학년도 전환', desc:'한 해가 끝나면 올해 자료를 연도별로 보관하고, 1·2학년 명렬표와 내신을 한 학년씩 올린 뒤 새 학년도를 시작합니다. 지난해 자료도 여기서 봅니다.' },
     ]},
     { key:'academic', group:'교무학사', icon:'🏫', items:[
       { id:'roster',    name:'명렬표',   desc:'학년·학급별 학생 명렬표를 관리합니다.' },
@@ -63512,6 +63524,7 @@ if (EMBEDDED) {
     // 중앙 fetch 래퍼가 호출: 저장(kv_set) 또는 일정 변경(add/update/delete) 감지
     window.__sigInfo=function(url, init){
       try{
+        if(NewYear.isBusy()) return null;   // 학년도 전환 중의 대량 저장은 표시하지 않는다
         if(String(url).indexOf('/api/calendar')!==0) return null;
         let bd={}; try{ bd=JSON.parse((init&&init.body)||'{}'); }catch(e){ bd={}; }
         let sp; try{ sp=new URL(url, location.origin).searchParams; }catch(e){ sp=new URLSearchParams(); }
@@ -63598,6 +63611,7 @@ if (EMBEDDED) {
     if(item.id==='attend-report'){ AttendReport.render(group,item); return; }
     if(item.id==='apply-track'){ ApplyTrack.render(group,item); return; }
     if(item.id==='backup'){ BackupRestore.render(group,item); return; }
+    if(item.id==='new-year'){ NewYear.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
     if(item.id==='curr-grade'){ GradeCurriculum.render(group,item); return; }
     if(item.id==='curr-student'){ Curriculum.render(group,item); return; }
@@ -65341,6 +65355,7 @@ if (EMBEDDED) {
       ss.forEach(s=>{ const b=String(s.ban||'').trim()||'미기재'; byBan[b]=(byBan[b]||0)+1; });
       const bans=Object.keys(byBan).sort((a,b)=>(+a||999)-(+b||999));
       el.innerHTML='<b style="color:var(--text-primary)">총 '+ss.length+'명</b>'+
+        (data.carried?'<span style="color:#b45309;font-weight:600">작년 반·번호입니다. 새 명단은 여기서 가져오지 말고 [3학년부 → 새 학년도 전환 → 반 편성 반영]에 올려야 내신이 함께 옮겨집니다.</span>':'')+
         bans.map(b=>'<span class="rst-chip">'+esc(b==='미기재'?b:b+'반')+' '+byBan[b]+'</span>').join('');
     }
     function findStu(id){ return data.students.find(s=>s.id===id); }
@@ -65398,8 +65413,8 @@ if (EMBEDDED) {
       rd.onerror=()=>{ alert('파일을 읽지 못했습니다.'); e.target.value=''; };
       rd.readAsArrayBuffer(f);
     }
-    function importBuf(buf){
-      if(!loaded){ alert('명단을 먼저 불러온 뒤에 가져올 수 있습니다.'); return; }
+    // 명단 파일 → [{ban,no,hak,name,sex}] (새 학년도 전환의 반 편성에서도 사용)
+    function parseList(buf){
       if(!window.XLSX) throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
       const b=new Uint8Array(buf);
       const isZip=b.length>3&&b[0]===0x50&&b[1]===0x4B&&b[2]===0x03&&b[3]===0x04;
@@ -65450,16 +65465,21 @@ if (EMBEDDED) {
         }
       }
       if(!imported.length) throw new Error('학번·이름을 찾지 못했습니다.\n표에 ‘학번’, ‘이름(또는 성명)’ 머리글이 있는지 확인해 주세요.');
+      return imported;
+    }
+    function importBuf(buf){
+      if(!loaded){ alert('명단을 먼저 불러온 뒤에 가져올 수 있습니다.'); return; }
+      const imported=parseList(buf);
       const hasData=data.students.some(s=>cellv(s.hak)||cellv(s.name));
       let replace=true;
       if(hasData) replace=confirm(imported.length+'명을 불러왔습니다.\n\n[확인] 기존 명단을 교체\n[취소] 기존 명단 뒤에 추가');
-      if(replace){ data.students=[]; data.seq=1; }
+      if(replace){ data.students=[]; data.seq=1; delete data.carried; }
       imported.forEach(st=>data.students.push({id:nextSeq(),ban:st.ban,no:st.no,hak:st.hak,name:st.name,sex:st.sex}));
       scheduleSave(); draw();
       alert(imported.length+'명을 '+(replace?'불러왔습니다.':'명단에 추가했습니다.')+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
     }
 
-    return { render, getStudents };
+    return { render, getStudents, parseList };
   })();
 
   /* ========================================================================
@@ -66905,14 +66925,15 @@ if (EMBEDDED) {
     }
 
     /* ---- 모의고사 (studentStats 단일 호출 → 회차별 전과목) ---- */
+    const kvYear=()=>api({action:'kv_get',key:'school_year'}).then(r=>{ const v=JSON.parse(r.value||'null'); return (v&&v.history&&v.history.length)?v.year:null; });
     function loadMock(s){
       const hak=s.hak;
       function set(h){ const el=document.getElementById('s360-mock-bd'); if(el&&selHak===hak) el.innerHTML=h; }
       if(mockCache[hak]){ renderMock(mockCache[hak], hak); return; }
       set('<div class="s360-muted">불러오는 중…</div>');
-      mockApi({action:'studentStats', grade:gnum(grade), no:hak}).then(({status,j})=>{
+      Promise.all([mockApi({action:'studentStats', grade:gnum(grade), no:hak}), kvYear()]).then(([{status,j},year])=>{
         let v;
-        if(j&&j.ok&&j.records) v={records:j.records};
+        if(j&&j.ok&&j.records) v={records:year?j.records.filter(r=>!r.year||+r.year===year):j.records};   // 학번은 해마다 다시 쓰이므로 이번 학년도 기록만
         else if(j&&j.setup) v={error:'모의고사 백엔드가 아직 설정되지 않았습니다.'};
         else if(status===401) v={error:'접근 권한이 없습니다. (앱 비밀번호 확인)'};
         else if(j&&j.error&&/action/i.test(j.error)) v={needUpdate:true};
@@ -69019,7 +69040,8 @@ if (EMBEDDED) {
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
     function pad2(n){ return String(n).padStart(2,'0'); }
     function today(){ const t=new Date(); return t.getFullYear()+'-'+pad2(t.getMonth()+1)+'-'+pad2(t.getDate()); }
-    function allKeys(){ const a=GLOBALK.map(o=>({k:o.k,label:o.label})); ['1','2','3'].forEach(g=>PERGRADE.forEach(o=>a.push({k:o.p+'_'+g,label:g+'학년 '+o.label}))); return a; }
+    let archived=[];   // 지난 학년도 보관 자료 키(백업할 때 채운다)
+    function allKeys(){ const a=GLOBALK.map(o=>({k:o.k,label:o.label})).concat({k:'school_year',label:'학년도 정보'},archived); ['1','2','3'].forEach(g=>PERGRADE.forEach(o=>a.push({k:o.p+'_'+g,label:g+'학년 '+o.label}))); return a; }
     function kib(n){ return n<1024?n+' B':(Math.round(n/102.4)/10)+' KB'; }
 
     function api(params, body){
@@ -69083,20 +69105,26 @@ if (EMBEDDED) {
       document.getElementById('br-import').onclick=doImport;
     }
 
+    // data({키:원문}) → 백업 파일 내려받기(복원 화면에서 그대로 읽을 수 있는 형식)
+    function download(data,tag){
+      const text=JSON.stringify({ app:APPID, title:'부안고 교무실 백업', version:1, exportedAt:new Date().toISOString(), keys:Object.keys(data).length, data:data });
+      const url=URL.createObjectURL(new Blob([text],{type:'application/json'})), a=document.createElement('a');
+      a.href=url; a.download='부안고_교무실_백업_'+today()+tag+'.json'; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(_){ } }, 4000);
+      return text;
+    }
     function doExport(){
       const btn=document.getElementById('br-export'), msg=document.getElementById('br-exmsg');
       btn.disabled=true; msg.className='br-msg'; msg.textContent='백업을 준비하는 중…';
-      const keys=allKeys(); const out={}; const got=[]; const miss=[];
+      const out={}; const got=[]; const miss=[];
       (async()=>{
+        try{ const sy=JSON.parse(await kvRaw('school_year')||'null'); archived=[].concat(...((sy&&sy.history)||[]).map(h=>h.keys.map(k=>({k:'arch_'+h.year+'_'+k,label:h.year+'학년도 보관 '+k})))); }
+        catch(e){ msg.className='br-msg err'; msg.textContent='백업하지 못했습니다: '+(e&&e.message||e)+' 잠시 후 다시 시도해 주세요.'; btn.disabled=false; return; }
+        const keys=allKeys();
         for(const o of keys){ try{ const v=await kvRaw(o.k).catch(()=>kvRaw(o.k)); if(v){ out[o.k]=v; got.push(o.label); } }catch(_){ miss.push(o.label); } }
         if(miss.length){ msg.className='br-msg err'; msg.textContent='백업하지 못했습니다 — 읽지 못한 항목: '+miss.join(', ')+'. 빠진 파일이 만들어지지 않도록 중단했습니다. 잠시 후 다시 시도해 주세요.'; btn.disabled=false; return; }
-        const payload={ app:APPID, title:'부안고 교무실 백업', version:1, exportedAt:new Date().toISOString(), keys:Object.keys(out).length, data:out };
-        const text=JSON.stringify(payload);
         try{
-          const blob=new Blob([text],{type:'application/json'});
-          const url=URL.createObjectURL(blob); const a=document.createElement('a');
-          a.href=url; a.download='부안고_교무실_백업_'+today()+'.json'; document.body.appendChild(a); a.click();
-          setTimeout(()=>{ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(_){ } }, 4000);
+          const text=download(out,'');
           msg.className='br-msg ok';
           msg.innerHTML='✅ 백업 완료 — '+Object.keys(out).length+'개 항목, '+kib(text.length)+'. 내려받은 파일을 안전한 곳에 보관하세요.'+
             '<div class="br-list">'+got.map(l=>'<span class="br-chip">'+esc(l)+'</span>').join('')+'</div>';
@@ -69116,7 +69144,11 @@ if (EMBEDDED) {
         const keys=Object.keys(p.data); const labels=keys.map(k=>labelOf[k]||k);
         pending=p;
         prev.innerHTML='<div class="br-msg">이 파일에는 <b>'+keys.length+'개 항목</b>이 있습니다'+(p.exportedAt?(' (백업 시각: '+esc(String(p.exportedAt).slice(0,19).replace('T',' '))+')'):'')+'.<div class="br-list">'+labels.map(l=>'<span class="br-chip">'+esc(l)+'</span>').join('')+'</div></div>';
-        imp.disabled=false;
+        // 학년도가 다른 백업이면 학생이 뒤섞일 수 있음을 알린다
+        const yearOf=raw=>{ try{ return (JSON.parse(raw||'null')||{}).year||null; }catch(_){ return null; } };
+        return kvRaw('school_year').then(cur=>{ if(pending!==p)return; const a=yearOf(p.data.school_year), b=yearOf(cur);
+          if(a!==b) prev.insertAdjacentHTML('beforeend','<div class="br-warn" style="margin-top:10px">⚠ 이 백업은 <b>학년도 전환 '+(b&&(!a||a<b)?'이전':'이후')+'</b>에 만든 파일입니다. 복원하면 지금 학년도의 학생 자료가 바뀝니다. 전환을 취소하려는 것이라면 복원 대신 [새 학년도 전환 → 전환 되돌리기]를 쓰세요.</div>');
+          imp.disabled=false; });
       }).catch(()=>{ prev.innerHTML='<div class="br-msg err">파일을 읽는 중 오류가 났습니다.</div>'; });
     }
 
@@ -69137,7 +69169,392 @@ if (EMBEDDED) {
       })();
     }
 
-    return { render };
+    return { render, PERGRADE, download };
+  })();
+
+  /* ========================================================
+     3학년부 · 새 학년도 전환 — 연도별 보관 → 한 학년씩 올리기 → 비우기
+     - 상태는 공용 kv 'school_year' 에 둔다: {year, epoch, history:[{year,at,keys}], job}
+     - 보관 키는 arch_<연도>_<원래 키>. 보관본을 다시 읽어 원본과 같은지 확인한 뒤에만 비운다.
+     - job 은 진행 일지다. 중간에 끊기면 job.i 부터 이어서 하며, 이미 쓴 항목은 다시 쓰지 않는다.
+     ======================================================== */
+  const NewYear = (function(){
+    const API='/api/calendar', SK='school_year', GICHO='gicho_survey_v1';
+    const KINDS=BackupRestore.PERGRADE, GR=['1','2','3'];
+    const arch=(y,k)=>'arch_'+y+'_'+k;
+    const allLive=()=>{ const a=[]; GR.forEach(g=>KINDS.forEach(o=>a.push(o.p+'_'+g))); a.push(GICHO); return a; };
+    const labelOf=k=>{ if(k===GICHO)return '기초 조사서'; const g=k.slice(-1), o=KINDS.find(x=>x.p===k.slice(0,-2)); return g+'학년 '+(o?o.label:k); };
+    const parse=raw=>{ if(!raw)return null; try{ const v=JSON.parse(raw); return v&&typeof v==='object'?v:null; }catch(_){ throw new Error('저장된 데이터를 읽을 수 없습니다.'); } };
+    const blankOf=k=>k===GICHO?'':'{}';   // 비운 값('{}')과 처음부터 없던 값('')은 화면에서 똑같이 빈 자료로 보인다
+    const isBlank=raw=>!raw||raw==='{}';
+
+    /* ---------- 서버 입출력(버전 비교 저장) ---------- */
+    async function call(params,body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const r=await fetch(API+(qs?'?'+qs:''), body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{method:'GET'});
+      let j; try{ j=JSON.parse(await r.text()); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+      if(j&&j.conflict)return j;
+      if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||('HTTP '+r.status));
+      return j;
+    }
+    const val=j=>{ if(!('value' in j))throw new Error('서버 응답에 데이터가 없습니다.');
+      if(!j.cas&&!window.__DEMO)throw new Error('캘린더 Apps Script가 예전 버전이라 안전하게 전환할 수 없습니다. 새 버전으로 배포한 뒤 다시 시도해 주세요.');
+      return {raw:j.value||'', rev:j.cas?(+j.updated||0):null}; };
+    async function get(key){ const f=()=>call({action:'kv_get',key:key}); return val(await f().catch(()=>new Promise(r=>setTimeout(r,800)).then(f))); }
+    // 쓰기는 자동으로 다시 하지 않는다(응답만 끊긴 경우를 '이어서 하기'에서 구별한다)
+    async function put(key,raw,rev){
+      const b={action:'kv_set',key:key,value:raw}; if(rev!=null)b.ifUpdated=rev;
+      const j=await call({},b);
+      return j.conflict?{conflict:true,cur:val(j)}:{rev:j.cas?(+j.updated||0):null};
+    }
+    async function pool(list,fn,n){ let i=0; await Promise.all(Array.from({length:n||3},async()=>{ while(i<list.length){ const x=list[i++]; try{ await fn(x); }catch(e){ i=list.length; throw e; } } })); }
+    function hash(s){ let h=5381; for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0; return s.length+'.'+h; }
+    const tok=v=>v.rev!=null?'r'+v.rev:'h'+hash(v.raw);
+
+    /* ---------- 상태 ---------- */
+    let st=null, stRev=null;
+    async function loadState(){ const v=await get(SK); st=parse(v.raw); stRev=v.rev; return st; }
+    async function saveState(){
+      const r=await put(SK,JSON.stringify(st),stRev);
+      if(r.conflict)throw new Error('다른 화면에서 동시에 전환을 진행하고 있습니다. 새로고침해 상태를 확인해 주세요.');
+      stRev=r.rev;
+    }
+    function guessEnding(d){ d=d||new Date(); const y=d.getFullYear(), m=d.getMonth()+1; return m<=8?y-1:y; }   // 처음 전환할 때 끝나는 학년도 추정
+
+    /* ---------- 한 학년씩 올리기 ---------- */
+    function targetOf(k,opts,archRaw,from){
+      if(k===GICHO)return '';
+      const g=+k.slice(-1), p=k.slice(0,-2), src=g>1?archRaw(p+'_'+(g-1)):'';
+      if(g>1&&!isBlank(src)){
+        if(p==='roster'){ const r=parse(src); return JSON.stringify({v:r.v||1,seq:r.seq||1,students:r.students||[],updated:'',by:'',carried:from}); }
+        if(p==='naesin'||(p==='s360_notes'&&opts.notes))return src;
+      }
+      return '{}';
+    }
+
+    /* ---------- 진행 일지 엔진: job.order 를 차례로 compute 한 값으로 바꾼다 ---------- */
+    async function runMoves(compute,known,tick){
+      const job=st.job, start=job.i||0;
+      for(let i=start;i<job.order.length;i++){
+        const k=job.order[i]; tick(labelOf(k),i,job.order.length);
+        let cur=(known&&known[k])||await get(k);
+        if(i===start&&job.doing&&job.doing.k===k&&job.doing.t!==tok(cur)){   // 끊기기 직전에 이미 바뀐 항목
+          if(hash(cur.raw)!==job.doing.to)(job.warn=job.warn||[]).push(labelOf(k));
+          continue;
+        }
+        for(;;){
+          const to=await compute(k,cur);
+          if(to===cur.raw||(isBlank(to)&&isBlank(cur.raw)))break;
+          job.i=i; job.doing={k:k,t:tok(cur),to:hash(to)}; await saveState();
+          const r=await put(k,to,cur.rev);
+          if(!r.conflict)break;
+          cur=r.cur; if(cur.raw===to)break;
+        }
+      }
+    }
+
+    /* ---------- 전환 ---------- */
+    async function readLive(tick){ const out={}; let n=0; const ks=allLive(); await pool(ks,async k=>{ out[k]=await get(k); tick&&tick(++n,ks.length); }); return out; }
+    async function startRoll(from,opts,live){
+      await loadState();
+      if(st&&st.job)throw new Error('끝나지 않은 작업이 있습니다. 새로고침한 뒤 이어서 진행해 주세요.');
+      if(st&&st.year!==from)throw new Error('이미 '+st.year+'학년도로 전환되어 있습니다. 새로고침해 주세요.');
+      st=st||{year:from,epoch:0,history:[]};
+      st.epoch++; st.job={type:'roll',phase:'archive',from:from,opts:opts,at:Date.now()};
+      await saveState();
+    }
+    async function doRoll(live,tick){
+      const job=st.job, from=job.from, A={};
+      if(job.phase==='archive'){
+        if(!live)live=await readLive((n,t)=>tick('자료 읽기',n,t));
+        const ks=allLive(), has=ks.filter(k=>!isBlank(live[k].raw)); let n=0;
+        await pool(ks,async k=>{
+          const want=isBlank(live[k].raw)?'':live[k].raw, ak=arch(from,k); let a=await get(ak);
+          if(a.raw!==want){ const r=await put(ak,want,a.rev); if(r.conflict&&r.cur.raw!==want)throw new Error('보관 중 다른 저장과 겹쳤습니다. 이어서 진행해 주세요.'); a=await get(ak); }
+          if(a.raw!==want)throw new Error(labelOf(k)+' 보관본이 원본과 다릅니다. 원본은 그대로 두었습니다.');
+          A[k]=a; tick('보관: '+labelOf(k),++n,ks.length);
+        });
+        const order=ks.filter(k=>has.includes(k)||!isBlank(targetOf(k,job.opts,x=>A[x].raw,from)));   // 낮은 학년부터
+        Object.assign(job,{phase:'move',order:order,i:0,keys:has}); await saveState();
+      }else live=null;
+      const archOf=async k=>A[k]||(A[k]=await get(arch(from,k)));
+      await runMoves(async(k,cur)=>{
+        let a=await archOf(k);
+        if(cur.raw!==a.raw&&!(isBlank(cur.raw)&&isBlank(a.raw))){   // 보관한 뒤에 고쳐진 자료 → 최신 내용으로 다시 보관
+          const r=await put(arch(from,k),cur.raw,a.rev); if(r.conflict)throw new Error('보관 중 다른 저장과 겹쳤습니다. 이어서 진행해 주세요.');
+          a=A[k]=await get(arch(from,k)); if(a.raw!==cur.raw)throw new Error(labelOf(k)+' 보관본이 원본과 다릅니다. 원본은 그대로 두었습니다.');
+          if(!job.keys.includes(k))job.keys.push(k);
+        }
+        if(k!==GICHO&&+k.slice(-1)>1)await archOf(k.slice(0,-1)+(+k.slice(-1)-1));
+        return targetOf(k,job.opts,x=>(A[x]||{raw:''}).raw,from);
+      },live,(l,i,t)=>tick('새 학년도 준비: '+l,i,t));
+      st.history=(st.history||[]).filter(h=>h.year!==from).concat({year:from,at:Date.now(),keys:job.keys,notes:!!job.opts.notes});
+      st.year=from+1; st.epoch++; const warn=job.warn||[]; delete st.job; await saveState();
+      return warn;
+    }
+
+    /* ---------- 전환 되돌리기 ---------- */
+    async function startUndo(){
+      await loadState(); const h=st&&st.history&&st.history[st.history.length-1];
+      if(!h||st.job||h.year!==st.year-1)throw new Error('되돌릴 전환이 없습니다. 새로고침해 주세요.');
+      st.epoch++; st.job={type:'undo',from:h.year,keys:h.keys,order:allLive(),i:0,at:Date.now()}; await saveState();
+    }
+    async function doUndo(live,tick){
+      const job=st.job;
+      await runMoves(async k=>{ if(!job.keys.includes(k))return blankOf(k); const a=await get(arch(job.from,k)); if(!a.raw)throw new Error(labelOf(k)+' 보관본이 비어 있어 되돌리기를 멈췄습니다.'); return a.raw; },live,(l,i,t)=>tick('되돌리기: '+l,i,t));
+      st.year=job.from; st.history=st.history.filter(h=>h.year!==job.from); st.epoch++; const warn=job.warn||[]; delete st.job; await saveState();
+      return warn;
+    }
+
+    /* ---------- 반 편성: 이름으로 짝지어 예전 학번 → 새 학번 ---------- */
+    const nm=s=>String(s==null?'':s).replace(/\s+/g,''), hk=s=>String((s&&s.hak)||'').trim();
+    // 새 명단의 각 학생에 대해 olds 중 같은 사람을 찾는다. 이름이 겹치면 고르지 않고 ambiguous 로 남긴다.
+    function match(news,olds){
+      const by={}, cnt={}; olds.forEach(o=>(by[nm(o.name)]=by[nm(o.name)]||[]).push(o)); news.forEach(n=>cnt[nm(n.name)]=(cnt[nm(n.name)]||0)+1);
+      return news.map(n=>{
+        const all=nm(n.name)?(by[nm(n.name)]||[]):[], ok=all.filter(o=>!(n.sex&&o.sex&&n.sex!==o.sex));
+        const same=all.find(o=>hk(o)===hk(n)); if(same)return {hak:hk(same),amb:false};
+        if(!all.length)return {hak:'',amb:false};
+        if(all.length===1&&ok.length===1&&cnt[nm(n.name)]===1)return {hak:hk(ok[0]),amb:false};
+        return {hak:'',amb:true,cands:all.map(hk)};
+      });
+    }
+    function merge2(a,b){ if(a===undefined)return b; if(Array.isArray(a)&&Array.isArray(b)){ const ids=new Set(a.map(x=>x&&x.id)); return a.concat(b.filter(x=>!x||x.id==null||!ids.has(x.id))); }
+      if(a&&b&&typeof a==='object'&&typeof b==='object'){ const o=Object.assign({},a); Object.keys(b).forEach(k=>{ o[k]=merge2(a[k],b[k]); }); return o; } return b; }
+    // 학번이 키인 묶음의 키를 바꾼다. 새 명단에 없는 학생의 학번이 새 학생과 겹치면 '(이전)'을 붙여 남긴다.
+    function remapObj(o,map,taken){ const out={}; Object.keys(o||{}).forEach(h=>{ const to=map[h]||(taken.has(h)?h+'(이전)':h); out[to]=merge2(out[to],o[h]); }); return out; }
+    function remapRaw(k,raw,job){
+      const p=k.slice(0,-2), d=parse(raw), map=job.map, list=job.list, taken=new Set(list.map(hk)), info={}; list.forEach(s=>{ info[hk(s)]=s; });
+      if(p==='roster'){
+        const old=d||{}; return JSON.stringify({v:1,seq:list.length+1,students:list.map((s,i)=>({id:i+1,ban:s.ban,no:s.no,hak:hk(s),name:s.name,sex:s.sex||''})),updated:new Date(job.at).toISOString(),by:old.by||''});
+      }
+      if(!d)return raw;
+      const fix=s=>{ const h=hk(s); if(!h)return s; const to=map[h]; if(to){ const n=Object.assign({},s,{hak:to}); if('ban' in s)n.ban=info[to].ban; if('no' in s)n.no=info[to].no; return n; } return taken.has(h)?Object.assign({},s,{hak:h+'(이전)'}):s; };
+      if(p==='yaja_attend'){ if(Array.isArray(d.students))d.students=d.students.map(fix); }
+      else if(p==='as_tt'){ Object.keys(d.classes||{}).forEach(c=>{ const x=d.classes[c]; if(Array.isArray(x.students))x.students=x.students.map(fix); }); }
+      else if(p==='listening'||p==='vocab'){ if(Array.isArray(d.students)){ const seen=new Set(); d.students=d.students.map(fix).filter(s=>{ const h=hk(s); if(h&&seen.has(h))return false; seen.add(h); return true; }); } if(d.rec)d.rec=remapObj(d.rec,map,taken); }
+      else return JSON.stringify(remapObj(d,map,taken));
+      return JSON.stringify(d);
+    }
+    async function startMap(g,list,map){
+      await loadState(); if(!st)st={year:null,epoch:0,history:[]};
+      if(st.job)throw new Error('끝나지 않은 작업이 있습니다. 새로고침한 뒤 이어서 진행해 주세요.');
+      st.epoch++; const ks=KINDS.map(o=>o.p+'_'+g).filter(k=>k!=='roster_'+g).concat('roster_'+g);   // 명렬표는 마지막
+      st.job={type:'map',g:g,list:list,map:map,order:ks,i:0,at:Date.now()}; await saveState();
+    }
+    async function doMap(live,tick){
+      const job=st.job;
+      await runMoves(async(k,cur)=>remapRaw(k,cur.raw,job),live,(l,i,t)=>tick('학번 옮기기: '+l,i,t));
+      st.epoch++; const warn=job.warn||[]; delete st.job; await saveState(); return warn;
+    }
+    async function resume(tick){ await loadState(); if(!st||!st.job)return []; const t=st.job.type; return t==='roll'?doRoll(null,tick):t==='undo'?doUndo(null,tick):doMap(null,tick); }
+
+    /* ======================== 화면 ======================== */
+    const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const $=id=>document.getElementById(id);
+    const num=x=>{ const n=parseInt(x,10); return isNaN(n)?99999:n; };
+    let tab='roll', busy=false;
+    window.addEventListener('beforeunload',e=>{ if(busy){ e.preventDefault(); e.returnValue=''; } });
+    function ensureCss(){
+      if($('ny-style'))return; const s=document.createElement('style'); s.id='ny-style';
+      s.textContent=`
+      .ny{max-width:1040px}
+      .ny-seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+      .ny-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
+      .ny-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .ny-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:16px 18px;margin-bottom:16px;color:var(--text-primary);line-height:1.6;font-size:.92rem}
+      .ny-card h3{margin:0 0 8px;font-size:1.05rem}
+      .ny-card ul,.ny-card ol{margin:6px 0;padding-left:1.3rem}
+      .ny-btn{padding:9px 17px;border-radius:9px;cursor:pointer;font-weight:700;font-family:inherit;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff}
+      .ny-btn.sec{background:var(--panel-bg);color:var(--text-primary);border-color:var(--panel-border)}
+      .ny-btn.danger{background:#e5484d;border-color:#e5484d}
+      .ny-btn:disabled{opacity:.5;cursor:default}
+      .ny-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+      .ny-card select,.ny-card input[type=text],.ny-card input[type=search]{padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font-family:inherit}
+      .ny-warn{background:rgba(229,72,77,.08);border:1px solid rgba(229,72,77,.3);border-radius:9px;padding:10px 12px;margin:10px 0}
+      .ny-muted{color:var(--text-secondary);font-size:.86rem}
+      .ny-err{color:#e5484d;font-weight:600}.ny-ok{color:#2f9e44;font-weight:700}
+      .ny-scroll{overflow-x:auto;max-height:62vh;overflow-y:auto}
+      table.ny-t{width:100%;border-collapse:collapse;font-size:.87rem}
+      table.ny-t th,table.ny-t td{border:1px solid var(--panel-border);padding:6px 9px;text-align:center;white-space:nowrap}
+      table.ny-t th{background:var(--soft-surface,var(--panel-bg));color:var(--text-secondary);position:sticky;top:0}
+      table.ny-t td.l{text-align:left}
+      table.ny-t tr.pick{cursor:pointer}table.ny-t tr.pick:hover{background:var(--card-hover)}
+      table.ny-t tr.amb{background:rgba(245,166,35,.14)}
+      `; document.head.appendChild(s);
+    }
+    function render(group,item){
+      ensureCss(); content.classList.remove('frame-mode');
+      content.innerHTML='<div class="crumb">업무 · '+esc(group.group)+'</div><h1 class="page-title">'+esc(item.name)+'</h1><p class="page-desc">'+esc(item.desc||'')+'</p>'+
+        '<div class="ny"><div class="ny-seg" id="ny-seg"><button data-t="roll">① 학년도 전환</button><button data-t="map">② 반 편성 반영</button><button data-t="past">지난 자료 보기</button></div><div id="ny-body"></div></div>';
+      document.querySelectorAll('#ny-seg button').forEach(b=>b.onclick=()=>{ if(busy)return; tab=b.dataset.t; open(); });
+      open();
+    }
+    function open(){
+      document.querySelectorAll('#ny-seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+      const el=$('ny-body'); if(!el)return; el.innerHTML='<div class="ny-muted">불러오는 중…</div>';
+      loadState().then(()=>{ if(!$('ny-body'))return; if(st&&st.job)drawResume(); else (tab==='roll'?drawRoll:tab==='map'?drawMap:drawPast)(); }).catch(e=>KvSafe.fail('ny-body',e,open));
+    }
+    const JOBN={roll:'학년도 전환',undo:'전환 되돌리기',map:'반 편성 반영'};
+    function drawResume(){
+      const j=st.job, min=Math.floor((Date.now()-j.at)/60000);
+      $('ny-body').innerHTML='<div class="ny-card"><h3>⏸ 끝나지 않은 '+JOBN[j.type]+' 작업이 있습니다</h3><p>'+(min<1?'방금':min+'분 전에')+' 시작했습니다. 다른 선생님이 지금 진행하고 있다면 기다려 주세요. 중간에 멈춘 것이라면 이어서 진행하면 됩니다.</p>'+
+        '<div class="ny-row"><button class="ny-btn" id="ny-resume">멈춘 곳부터 이어서 진행</button><button class="ny-btn sec" id="ny-again">상태 다시 확인</button></div><div id="ny-prog"></div></div>';
+      $('ny-again').onclick=open; $('ny-resume').onclick=()=>work(j.type,tick=>resume(tick));
+    }
+    // 오래 걸리는 작업 공통: 진행 표시, 실패하면 이어서 하기
+    function work(type,fn){
+      if(busy)return; busy=true;
+      document.querySelectorAll('#ny-body button,#ny-body input,#ny-body select').forEach(b=>b.disabled=true);
+      const prog=$('ny-prog'), tick=(l,i,n)=>{ if(prog)prog.innerHTML='<p class="ny-muted" role="status">⏳ '+esc(l)+' ('+i+'/'+n+') — 끝날 때까지 이 창을 닫지 마세요.</p>'; };
+      tick('준비',0,1);
+      return fn(tick).then(warn=>{ busy=false; drawDone(type,warn||[]); }).catch(e=>{ busy=false; const el=$('ny-body'); if(!el)return;
+        el.innerHTML='<div class="ny-card"><h3>⚠ 작업이 끝나지 않았습니다</h3><p class="ny-err">'+esc((e&&e.message)||e)+'</p><p>자료는 보관본이 확인된 뒤에만 바뀌므로 사라지지 않았습니다. 상태를 확인한 뒤 이어서 진행해 주세요.</p><button class="ny-btn" id="ny-re">상태 확인</button></div>'; $('ny-re').onclick=open; });
+    }
+    function drawDone(type,warn){
+      const el=$('ny-body'); if(!el)return;
+      el.innerHTML='<div class="ny-card"><h3 class="ny-ok">✅ '+JOBN[type]+' 완료</h3>'+
+        (warn.length?'<div class="ny-warn">작업이 끊긴 사이에 바뀐 것으로 보이는 항목이 있습니다. 한 번 확인해 주세요: '+esc(warn.join(', '))+'</div>':'')+
+        (type==='roll'?'<p>지금은 <b>'+st.year+'학년도</b>입니다. 이어서 할 일은 다음과 같습니다.</p>'+todoList():type==='map'?'<p>명렬표를 새 명단으로 바꾸고, 내신 등 학생 자료를 새 학번으로 옮겼습니다.</p>':'<p>'+st.year+'학년도 자료로 되돌렸습니다.</p>')+
+        '<div class="ny-row"><button class="ny-btn" id="ny-reload">새로고침해 새 자료 보기</button></div></div>';
+      $('ny-reload').onclick=()=>location.reload();
+    }
+    function todoList(){ return '<ol><li><b>1학년</b>: 교무학사 → 명렬표에서 신입생 명단을 가져옵니다.</li><li><b>2·3학년</b>: 반 편성이 나오면 위의 <b>② 반 편성 반영</b>에 새 명단을 올립니다. 그전까지는 작년 학번으로 보입니다.</li><li>열려 있던 다른 선생님 화면은 새로고침해야 합니다.</li><li><b>기초 조사서(설문 응답)</b>은 구글 폼 응답이라 자동으로 비워지지 않습니다. 응답 시트에서 작년 응답을 따로 보관하고 지워 주세요.</li></ol>'; }
+
+    /* ---- ① 전환 ---- */
+    function count(p,d){ if(!d)return 0; if(p==='roster'||p==='yaja_attend')return (d.students||[]).filter(s=>hk(s)||nm(s.name)).length; if(p==='listening'||p==='vocab')return (d.students||[]).length; if(p==='as_tt')return Object.keys(d.classes||{}).length; return Object.keys(d).filter(h=>{ const v=d[h]; return Array.isArray(v)?v.length:v&&Object.keys(v).length; }).length; }
+    function drawRoll(){
+      const el=$('ny-body'), today=new Date(), y=st&&st.year, last=st&&st.history&&st.history[st.history.length-1];
+      const early=y&&today<new Date(y,11,1), g=guessEnding(today);
+      let h='<div class="ny-card"><h3>'+(y?'지금은 '+y+'학년도입니다':'새 학년도로 전환')+'</h3>'+
+        '<ul><li><b>보관</b>: 1·2·3학년의 모든 자료를 연도별로 보관합니다. ‘지난 자료 보기’에서 언제든 볼 수 있습니다.</li>'+
+        '<li><b>진급</b>: 1학년 명렬표와 내신을 2학년으로, 2학년은 3학년으로 올립니다.</li>'+
+        '<li><b>비우기</b>: 야자·방과후 출석부, 챌린지, 지원·합불, 정시, 상담 일정, 기초 조사서는 빈 상태로 시작합니다.</li>'+
+        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정은 바꾸지 않습니다.</li></ul>';
+      if(early)h+='<p class="ny-muted">다음 전환은 '+y+'년 12월부터 할 수 있습니다.</p></div>';
+      else h+='<div class="ny-row"><label>끝나는 학년도 <select id="ny-from">'+(y?[y]:[g-1,g,g+1]).map(v=>'<option value="'+v+'"'+(v===(y||g)?' selected':'')+'>'+v+'학년도</option>').join('')+'</select></label><b id="ny-to"></b></div>'+
+        '<div class="ny-row"><label><input type="checkbox" id="ny-notes"> 1·2학년 상담 기록도 함께 올리기</label></div>'+
+        '<div class="ny-row"><button class="ny-btn" id="ny-prev">미리보기</button></div><div id="ny-preview"></div><div id="ny-prog"></div></div>';
+      if(y&&last&&last.year===y-1)h+='<div class="ny-card"><h3>↩ 전환 되돌리기</h3><p>'+last.year+'학년도 자료로 되돌립니다('+new Date(last.at).toLocaleDateString('ko-KR')+' 전환). 전환한 뒤에 입력한 학생 자료는 <b>모두 사라지므로</b>, 되돌리기 직전에 백업 파일을 자동으로 내려받습니다.</p><div class="ny-row"><input type="text" id="ny-undo-in" placeholder="‘되돌리기’라고 입력" size="18"><button class="ny-btn danger" id="ny-undo" disabled>되돌리기</button></div>'+(early?'<div id="ny-prog"></div>':'')+'</div>'+(early?'<div class="ny-card"><h3>전환한 뒤 할 일</h3>'+todoList()+'</div>':'');
+      el.innerHTML=h;
+      const sel=$('ny-from'); if(sel){ const p=()=>{ $('ny-to').textContent='→ '+(+sel.value+1)+'학년도'; $('ny-preview').innerHTML=''; }; sel.onchange=p; $('ny-notes').onchange=p; p(); $('ny-prev').onclick=preview; }
+      const ui=$('ny-undo-in'); if(ui){ ui.oninput=()=>{ $('ny-undo').disabled=ui.value.trim()!=='되돌리기'; };
+        $('ny-undo').onclick=()=>work('undo',async tick=>{ const live=await readLive((n,t)=>tick('현재 자료 읽기',n,t)); saveFile(live,st.year+'학년도_되돌리기전'); await startUndo(); return doUndo(live,tick); }); }
+    }
+    function saveFile(live,tag){ const data={}; Object.keys(live).forEach(k=>{ if(live[k].raw)data[k]=live[k].raw; }); if(st)data[SK]=JSON.stringify(st); BackupRestore.download(data,'_'+tag); }
+    function preview(){
+      const from=+$('ny-from').value, opts={notes:$('ny-notes').checked}, box=$('ny-preview'), btn=$('ny-prev');
+      btn.disabled=true; box.innerHTML='<p class="ny-muted">현재 자료를 읽는 중…</p>';
+      readLive((n,t)=>{ box.innerHTML='<p class="ny-muted">현재 자료를 읽는 중… ('+n+'/'+t+')</p>'; }).then(live=>{
+        btn.disabled=false; const raw=k=>live[k].raw; let h='<div class="ny-scroll" style="margin-top:12px"><table class="ny-t"><thead><tr><th>자료</th>'+GR.map(g=>'<th>'+g+'학년<br>지금 → '+(from+1)+'</th>').join('')+'</tr></thead><tbody>', total=0;
+        KINDS.forEach(o=>{ h+='<tr><td class="l">'+esc(o.label)+(o.p==='as_tt'?' (강좌)':' (명)')+'</td>'+GR.map(g=>{ const k=o.p+'_'+g, a=count(o.p,parse(raw(k))), b=count(o.p,parse(targetOf(k,opts,raw,from))); total+=a; return '<td>'+a+' → <b>'+b+'</b></td>'; }).join('')+'</tr>'; });
+        h+='<tr><td class="l">기초 조사서</td><td colspan="3">'+(raw(GICHO)?'있음 → <b>비움</b> (암호화된 그대로 보관)':'없음')+'</td></tr></tbody></table></div>';
+        if(!total){ box.innerHTML=h+'<p class="ny-err">보관할 자료가 없습니다.</p>'; return; }
+        h+='<div class="ny-warn">⚠ 모든 선생님에게 바로 적용됩니다. <b>합불 입력 등 '+from+'학년도 일이 모두 끝난 뒤에</b> 실행하세요. 실행하면 백업 파일을 먼저 내려받고, 1~3분 걸립니다.</div>'+
+          '<div class="ny-row"><label>확인을 위해 새 학년도 <b>'+(from+1)+'</b>을 입력하세요 <input type="text" id="ny-ok" inputmode="numeric" size="6"></label><button class="ny-btn danger" id="ny-go" disabled>'+(from+1)+'학년도로 전환</button></div>';
+        box.innerHTML=h;
+        $('ny-ok').oninput=e=>{ $('ny-go').disabled=e.target.value.trim()!==String(from+1); };
+        $('ny-go').onclick=()=>work('roll',async tick=>{ const now=await readLive((n,t)=>tick('백업 만들기',n,t)); saveFile(now,from+'학년도_전환전'); await startRoll(from,opts); return doRoll(now,tick); });
+      }).catch(e=>{ btn.disabled=false; box.innerHTML='<p class="ny-err">자료를 읽지 못했습니다: '+esc(e.message||e)+'</p>'; });
+    }
+
+    /* ---- ② 반 편성 ---- */
+    let mg='3';
+    function drawMap(){
+      $('ny-body').innerHTML='<div class="ny-card"><h3>반 편성 반영</h3><p>새 학급 명단(학번·이름이 있는 엑셀·CSV)을 올리면 <b>이름으로 작년 학생과 짝지어</b> 내신·상담 기록 등을 새 학번으로 옮기고 명렬표를 새 명단으로 바꿉니다. 이름이 같은 학생은 직접 고르게 표시합니다.</p>'+
+        '<div class="ny-row"><label>학년 <select id="ny-g">'+['2','3','1'].map(g=>'<option value="'+g+'"'+(g===mg?' selected':'')+'>'+g+'학년</option>').join('')+'</select></label><input type="file" id="ny-file" accept=".xlsx,.xls,.csv"></div>'+
+        '<div class="ny-row"><span class="ny-muted">이미 명렬표를 새 명단으로 바꾸었다면</span><button class="ny-btn sec" id="ny-cur">현재 명렬표로 맞추기</button></div><div id="ny-map"></div><div id="ny-prog"></div></div>';
+      $('ny-g').onchange=e=>{ mg=e.target.value; $('ny-map').innerHTML=''; $('ny-file').value=''; };
+      $('ny-file').onchange=e=>{ const f=e.target.files[0]; if(f)f.arrayBuffer().then(b=>pair(Roster.parseList(b))).catch(mapErr); };
+      $('ny-cur').onclick=()=>pair(null).catch(mapErr);
+    }
+    function mapErr(e){ const el=$('ny-map'); if(el)el.innerHTML='<p class="ny-err">'+esc((e&&e.message)||e)+'</p>'; }
+    // 현재 명렬표에는 없지만 자료가 남아 있는 작년 학번(명렬표를 먼저 바꾼 경우)
+    function orphans(g,cur,arRoster,dataRaws){ const have=new Set(cur.map(hk)), used=new Set(); dataRaws.forEach(r=>Object.keys(parse(r)||{}).forEach(h=>used.add(h))); return arRoster.filter(s=>hk(s)&&!have.has(hk(s))&&used.has(hk(s))); }
+    async function pair(news){
+      const g=mg, box=$('ny-map'); box.innerHTML='<p class="ny-muted">현재 자료를 읽는 중…</p>';
+      const live={}; await pool(KINDS.map(o=>o.p+'_'+g),async k=>{ live[k]=await get(k); });
+      const cur=((parse(live['roster_'+g].raw)||{}).students||[]).filter(s=>hk(s)||nm(s.name)), last=st&&st.history&&st.history[st.history.length-1];
+      let ar=[]; if(+g>1&&last&&last.year===st.year-1)ar=(parse((await get(arch(last.year,'roster_'+(+g-1)))).raw)||{}).students||[];
+      const orp=orphans(g,cur,ar,[live['naesin_'+g].raw,live['s360_notes_'+g].raw]), useCur=!news;
+      if(useCur){ if(!orp.length)throw new Error('현재 명렬표와 이어 줄 작년 자료가 없습니다. 새 명단 파일을 올려 주세요.'); news=cur; }
+      news=news.map(s=>({ban:String(s.ban||''),no:String(s.no||''),hak:hk(s),name:String(s.name||'').trim(),sex:s.sex||''}));
+      const no=news.filter(s=>!s.hak||!s.name); if(no.length)throw new Error('학번이나 이름이 빈 학생이 '+no.length+'명 있습니다. 명단을 고친 뒤 다시 올려 주세요.');
+      const seen=new Set(), dup=news.filter(s=>seen.has(s.hak)||!seen.add(s.hak)); if(dup.length)throw new Error('학번이 겹치는 학생이 있습니다: '+dup.map(s=>s.hak+' '+s.name).join(', '));
+      const wrong=news.filter(s=>s.hak.length===5&&s.hak[0]!==g); if(wrong.length)throw new Error(g+'학년 학번이 아닌 학생이 '+wrong.length+'명 있습니다(예: '+wrong[0].hak+' '+wrong[0].name+'). 학년과 파일을 확인해 주세요.');
+      const pools=[];
+      if(!useCur&&cur.length)pools.push({olds:cur,label:'기존 학생'});
+      if(orp.length)pools.push({olds:orp,label:'작년 학생'});
+      pools.forEach(p=>{ p.pick=match(news,p.olds); });
+      drawPairs(g,news,pools,live,cur);
+    }
+    function drawPairs(g,news,pools,live,cur){
+      const box=$('ny-map'), ord=news.map((s,i)=>i).sort((a,b)=>num(news[a].ban)-num(news[b].ban)||num(news[a].no)-num(news[b].no));
+      const problems=()=>{ const amb=[],dbl=[]; pools.forEach(p=>{ const u={}; p.pick.forEach((x,i)=>{ if(x.amb)amb.push(i); if(x.hak){ if(u[x.hak])dbl.push(news[i].name); u[x.hak]=1; } }); }); return {amb:amb,dbl:dbl}; };
+      const left=()=>pools.map(p=>{ const u=new Set(p.pick.map(x=>x.hak)); return p.olds.filter(o=>!u.has(hk(o))); });
+      const need=i=>pools.some(p=>p.pick[i].cands||!p.pick[i].hak);
+      let h='<p style="margin-top:12px"><b>'+news.length+'명</b> 중 <b>'+news.filter((s,i)=>pools.some(p=>p.pick[i].hak)).length+'명</b>을 자동으로 짝지었습니다. 아래 학생만 확인해 주세요.</p>';
+      const chk=ord.filter(need);
+      if(chk.length)h+='<div class="ny-scroll"><table class="ny-t"><thead><tr><th>새 학번</th><th>이름</th>'+pools.map(p=>'<th>'+p.label+'</th>').join('')+'</tr></thead><tbody>'+chk.map(i=>'<tr class="'+(pools.some(p=>p.pick[i].amb)?'amb':'')+'" data-i="'+i+'"><td>'+esc(news[i].hak)+'</td><td>'+esc(news[i].name)+'</td>'+pools.map((p,pi)=>{ const x=p.pick[i], c=x.cands||[], lo=p.olds.slice().sort((a,b)=>c.includes(hk(b))-c.includes(hk(a))||nm(a.name).localeCompare(nm(b.name),'ko'));
+        return '<td><select data-p="'+pi+'" data-i="'+i+'">'+(x.amb?'<option value="?">이름이 겹침 — 고르세요</option>':'')+'<option value=""'+(!x.amb&&!x.hak?' selected':'')+'>새로 온 학생(이을 자료 없음)</option>'+lo.map(o=>'<option value="'+esc(hk(o))+'"'+(x.hak===hk(o)?' selected':'')+'>'+esc(o.name+' '+hk(o)+(o.sex?' '+o.sex:''))+'</option>').join('')+'</select></td>'; }).join('')+'</tr>').join('')+'</tbody></table></div>';
+      else h+='<p class="ny-ok">모두 짝지었습니다.</p>';
+      h+='<div id="ny-left"></div><div class="ny-row"><button class="ny-btn" id="ny-mapgo">'+g+'학년 반 편성 반영</button><span class="ny-err" id="ny-mapmsg"></span></div>';
+      box.innerHTML=h;
+      const sync=()=>{ const l=left(), names=[]; l.forEach(a=>a.forEach(s=>names.push(s.name+'('+hk(s)+')'))); $('ny-left').innerHTML=names.length?'<div class="ny-warn">새 명단에 없는 학생 '+names.length+'명: '+esc(names.join(', '))+'<br><span class="ny-muted">전출 등으로 빠진 학생은 명렬표에서 제외됩니다. 이름을 고친 학생이면 위 표에서 직접 이어 주세요.</span></div>':'';
+        const pr=problems(); $('ny-mapgo').disabled=!!(pr.amb.length||pr.dbl.length); $('ny-mapmsg').textContent=pr.amb.length?'이름이 겹치는 학생을 골라 주세요('+pr.amb.length+'명).':pr.dbl.length?'한 학생을 두 번 골랐습니다: '+pr.dbl.join(', '):''; };
+      box.querySelectorAll('select').forEach(s=>s.onchange=()=>{ const x=pools[+s.dataset.p].pick[+s.dataset.i]; x.amb=s.value==='?'; x.hak=s.value==='?'?'':s.value; s.closest('tr').classList.toggle('amb',pools.some(p=>p.pick[+s.dataset.i].amb)); sync(); });
+      sync();
+      $('ny-mapgo').onclick=()=>work('map',async tick=>{
+        const map={}; pools.forEach(p=>p.pick.forEach((x,i)=>{ if(x.hak)map[x.hak]=news[i].hak; })); cur.forEach(o=>{ const k=hk(o); if(!map[k]&&news.some(n=>n.hak===k&&nm(n.name)===nm(o.name)))map[k]=k; });
+        const sexOf={}; pools.forEach(p=>p.olds.forEach(o=>{ if(o.sex)sexOf[hk(o)]=o.sex; }));
+        pools.forEach(p=>p.pick.forEach((x,i)=>{ if(!news[i].sex&&x.hak)news[i].sex=sexOf[x.hak]||''; }));
+        saveFile(live,g+'학년_반편성전'); await startMap(g,news,map); return doMap(live,tick); });
+    }
+
+    /* ---- 지난 자료 ---- */
+    let py=null, pg='3', prow=null;
+    function drawPast(){
+      const hs=((st&&st.history)||[]).slice().sort((a,b)=>b.year-a.year), el=$('ny-body');
+      if(!hs.length){ el.innerHTML='<div class="ny-card">아직 보관된 자료가 없습니다. 학년도를 전환하면 그해 자료가 여기에 쌓입니다.</div>'; return; }
+      if(!hs.some(h=>h.year===py))py=hs[0].year;
+      el.innerHTML='<div class="ny-card"><div class="ny-row" style="margin-top:0"><select id="ny-py">'+hs.map(h=>'<option'+(h.year===py?' selected':'')+' value="'+h.year+'">'+h.year+'학년도</option>').join('')+'</select><select id="ny-pg">'+['3','2','1'].map(g=>'<option value="'+g+'"'+(g===pg?' selected':'')+'>당시 '+g+'학년</option>').join('')+'</select><input type="search" id="ny-pq" placeholder="이름·학번·대학 검색"><button class="ny-btn sec" id="ny-px" disabled>엑셀 내려받기</button></div><p class="ny-muted">학생을 누르면 자세한 기록이 나옵니다. 보기 전용입니다.</p><div id="ny-pt"></div></div><div id="ny-pd"></div>';
+      $('ny-py').onchange=e=>{ py=+e.target.value; loadPast(); }; $('ny-pg').onchange=e=>{ pg=e.target.value; loadPast(); };
+      $('ny-pq').oninput=drawPastTable; $('ny-px').onclick=pastXlsx; loadPast();
+    }
+    const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:null;
+    function chal(d,h){ if(!d||!d.rec)return null; const r=d.rec[h]; if(!r)return null; let o=0,c=0,t=0; (d.dates||[]).forEach(x=>{ const v=r[x.id]; if(v&&v.att==='O'){ o++; if(v.correct!=null&&+x.total>0){ c+=Math.min(+v.correct,+x.total); t+=+x.total; } } }); return {o:o,n:(d.dates||[]).length,acc:t?Math.round(c/t*1000)/10:null}; }
+    function yaja(d,h){ const s=((d&&d.students)||[]).find(x=>hk(x)===h); if(!s)return null; let o=0,x=0; Object.keys(d.att||{}).forEach(k=>{ const v=d.att[k][s.id]; if(v==='O')o++; else if(v==='X')x++; }); return {o:o,x:x}; }
+    function loadPast(){
+      const y=py,g=pg,h=st.history.find(x=>x.year===y); prow=null; $('ny-px').disabled=true; $('ny-pd').innerHTML=''; $('ny-pt').innerHTML='<p class="ny-muted">불러오는 중…</p>';
+      const D={}; pool(KINDS.map(o=>o.p),async p=>{ D[p]=h.keys.includes(p+'_'+g)?parse((await get(arch(y,p+'_'+g))).raw):null; }).then(()=>{
+        if(y!==py||g!==pg||!$('ny-pt'))return;
+        const list=((D.roster||{}).students||[]).filter(s=>hk(s)||nm(s.name)), have=new Set(list.map(hk)), extra=new Set();
+        ['naesin','apply','s360_notes','counsel','jeongsi_plan'].forEach(p=>Object.keys(D[p]||{}).forEach(k=>{ if(!have.has(k))extra.add(k); }));
+        extra.forEach(k=>list.push({hak:k,name:'(명렬표에 없음)',ban:'',no:''}));
+        prow=list.sort((a,b)=>num(a.ban)-num(b.ban)||num(a.no)-num(b.no)).map(s=>{ const k=hk(s), a=(D.apply||{})[k]||{}, ap=[].concat(a.susi||[],a.jeongsi||[]).filter(x=>x&&x.univ);
+          return {s:s,k:k,na:(D.naesin||{})[k]||{},susi:(a.susi||[]).filter(x=>x&&x.univ),jeong:(a.jeongsi||[]).filter(x=>x&&x.univ),ap:ap,notes:(D.s360_notes||{})[k]||[],cs:(D.counsel||{})[k]||[],jp:(D.jeongsi_plan||{})[k]||{},ya:yaja(D.yaja_attend,k),li:chal(D.listening,k),vo:chal(D.vocab,k)}; });
+        $('ny-px').disabled=!prow.length; drawPastTable();
+      }).catch(e=>KvSafe.fail('ny-pt',e,loadPast));
+    }
+    const SEM=['1-1','1-2','2-1','2-2','3-1'], semv=(r,k)=>r.na[k]&&r.na[k].all!=null?r.na[k].all:'', chv=c=>c?(c.o+'/'+c.n+'회'+(c.acc!=null?' · '+c.acc+'%':'')):'';
+    const HEAD=['반','번호','학번','이름'].concat(SEM.map(s=>'내신 '+s),['지원·결과','야자(출/결)','듣기','영단어','상담']);
+    const rowOf=r=>[r.s.ban,r.s.no,r.k,r.s.name].concat(SEM.map(k=>semv(r,k)),[r.ap.map(x=>x.univ+(x.major||x.dept?' '+(x.major||x.dept):'')+(x.result?'('+x.result+')':'')).join(', '),r.ya?r.ya.o+'/'+r.ya.x:'',chv(r.li),chv(r.vo),r.notes.length?r.notes.length+'건':'']);
+    function drawPastTable(){
+      const el=$('ny-pt'); if(!el||!prow)return; const q=($('ny-pq').value||'').trim().toLowerCase();
+      const rows=prow.map((r,i)=>({c:rowOf(r),i:i})).filter(x=>!q||x.c.join(' ').toLowerCase().includes(q));
+      if(!rows.length){ el.innerHTML='<p class="ny-muted">'+(prow.length?'검색 결과가 없습니다.':'이 학년에 보관된 자료가 없습니다.')+'</p>'; return; }
+      el.innerHTML='<div class="ny-scroll"><table class="ny-t"><thead><tr>'+HEAD.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>'<tr class="pick" data-i="'+x.i+'">'+x.c.map((c,j)=>'<td'+(j===9?' class="l"':'')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+      el.querySelectorAll('tr.pick').forEach(t=>t.onclick=()=>drawPastOne(prow[+t.dataset.i]));
+    }
+    function drawPastOne(r){
+      const li=a=>a.length?'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="ny-muted">기록 없음</p>';
+      const app=x=>esc([x.univ,x.major||x.dept,x.type||x.jeonhyeong,x.result].filter(Boolean).join(' · ')), pl=r.jp.plans||{};
+      $('ny-pd').innerHTML='<div class="ny-card"><h3>'+esc(r.s.name+' ('+r.k+', '+py+'학년도 '+pg+'학년)')+'</h3><b>내신</b>'+li(SEM.filter(k=>r.na[k]).map(k=>esc(k+'학기: 전과목 '+(r.na[k].all??'—')+' · 주요교과 '+(r.na[k].major??'—'))))+'<b>수시 지원</b>'+li(r.susi.map(app))+'<b>정시 지원</b>'+li(r.jeong.map(app))+'<b>정시 후보</b>'+li([].concat(...Object.keys(pl).map(k=>(pl[k]||[]).map(x=>esc(k+'군 · '+[x.univ,x.major,x.memo].filter(Boolean).join(' · '))))))+'<b>상담 기록</b>'+li(r.notes.map(n=>esc((n.date||'')+' '+(n.text||''))))+'<b>상담 일정</b>'+li(r.cs.map(c=>esc([c.date,c.time,c.purpose,c.done?'완료':'미완료'].filter(Boolean).join(' '))))+'</div>';
+      $('ny-pd').scrollIntoView({behavior:'smooth',block:'nearest'});
+    }
+    function pastXlsx(){ if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; } const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([HEAD].concat(prow.map(rowOf))),py+' '+pg+'학년'); XLSX.writeFile(wb,py+'학년도_'+pg+'학년_보관자료.xlsx'); }
+
+    return { render, isBusy:()=>busy, _t:{loadState,readLive,startRoll,doRoll,startUndo,doUndo,startMap,doMap,resume,match,orphans,guessEnding,state:()=>st} };
   })();
 
   /* ========================================================
