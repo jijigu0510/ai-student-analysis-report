@@ -63140,6 +63140,166 @@ if (EMBEDDED) {
     get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
     set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
   };
+  /* ========================================================
+     공용 데이터 안전 저장(KvSafe)
+     - 불러오기에 실패한 데이터는 저장하지 않는다(빈 값으로 덮어쓰기 방지).
+     - 저장 직전에 서버의 최신 값을 다시 읽어, 내가 바꾼 부분만 합쳐서 저장한다.
+     - 저장에 실패하면 화면 아래에 알리고, '다시 시도'할 때까지 입력분을 붙잡아 둔다.
+     사용: const sv=KvSafe.open(owner,key,label); sv.load() / sv.save(data[,지연ms])
+     ======================================================== */
+  const KvSafe = (function(){
+    const API='/api/calendar', all={};
+    const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+    const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+
+    /* ---- 3방향 병합: base(내가 불러온 값) → mine(내 화면) / theirs(지금 서버 값) ---- */
+    function eq(a,b){
+      if(a===b)return true;
+      if(Array.isArray(a)&&Array.isArray(b)) return a.length===b.length&&a.every((x,i)=>eq(x,b[i]));
+      if(isObj(a)&&isObj(b)){ const ka=Object.keys(a); return ka.length===Object.keys(b).length&&ka.every(k=>has(b,k)&&eq(a[k],b[k])); }
+      return false;
+    }
+    // 목록 원소를 구별하는 키(id 우선, 없으면 학번). 모두 있고 겹치지 않을 때만 원소별로 합친다.
+    function keyField(lists){
+      return ['id','hak'].find(f=>lists.every(l=>{ const seen=new Set(); return l.every(x=>{ if(!isObj(x)||x[f]==null||x[f]==='')return false; const k=String(x[f]); if(seen.has(k))return false; seen.add(k); return true; }); }))||null;
+    }
+    function isRecord(v){ return !isObj(v)||Object.keys(v).some(k=>v[k]===null||typeof v[k]!=='object'); }   // 값이 직접 들어 있으면 낱개 기록
+    function clash(a,b){   // 순번 id 가 겹친 '서로 다른 새 학생'인지
+      if(typeof a.id!=='number')return false;
+      const diff=f=>a[f]&&b[f]&&String(a[f])!==String(b[f]);
+      return !!(diff('name')||diff('hak'));
+    }
+    function mergeList(base,mine,theirs){
+      const lists=[base,mine,theirs];
+      if(lists.every(l=>l.every(x=>x===null||typeof x!=='object'))){
+        const B=new Set(base), M=new Set(mine), T=new Set(theirs);
+        const out=mine.filter(x=>T.has(x)||!B.has(x)).concat(theirs.filter(x=>!M.has(x)&&!B.has(x)));
+        const sorted=mine.every((x,i)=>!i||mine[i-1]<=x);
+        return sorted?out.sort((a,b)=>a<b?-1:a>b?1:0):out;
+      }
+      const f=keyField(lists); if(!f)return mine;
+      const map=l=>{ const m=new Map(); l.forEach(x=>m.set(String(x[f]),x)); return m; };
+      const B=map(base), M=map(mine), T=map(theirs), out=[];
+      mine.forEach(x=>{ const k=String(x[f]), b=B.get(k), t=T.get(k);
+        if(t===undefined){ if(b===undefined||!eq(x,b))out.push(x); return; }
+        if(b===undefined&&clash(x,t)) throw new Error('다른 선생님이 같은 때에 학생을 추가해 순번이 겹쳤습니다. 입력한 내용을 적어 두고 새로고침한 뒤 다시 입력해 주세요.');
+        out.push(merge(b,x,t)); });
+      theirs.forEach(x=>{ const k=String(x[f]); if(M.has(k))return; const b=B.get(k); if(b===undefined||!eq(x,b))out.push(x); });
+      return out;
+    }
+    function merge(base,mine,theirs,name){
+      if(eq(mine,base))return theirs;
+      if(eq(theirs,base)||eq(mine,theirs))return mine;
+      if(name==='seq'&&typeof mine==='number'&&typeof theirs==='number')return Math.max(mine,theirs);
+      if(Array.isArray(mine)&&Array.isArray(theirs)) return mergeList(Array.isArray(base)?base:[],mine,theirs);
+      if(isObj(mine)&&isObj(theirs)){
+        const b=isObj(base)?base:{}, out={};
+        new Set([...Object.keys(mine),...Object.keys(theirs)]).forEach(k=>{ const v=merge(b[k],mine[k],theirs[k],k); if(v!==undefined)out[k]=v; });
+        return out;
+      }
+      // 한쪽은 지우고 한쪽은 고친 경우: 묶음이면 안쪽까지 합치고, 낱개 기록이면 고친 쪽을 남긴다.
+      if(mine===undefined||theirs===undefined){
+        const kept=mine===undefined?theirs:mine;
+        const empty=Array.isArray(kept)?[]:{};
+        if(Array.isArray(kept)||!isRecord(kept)){ const v=merge(base,mine===undefined?empty:mine,theirs===undefined?empty:theirs); return (Array.isArray(v)?v.length:Object.keys(v).length)?v:undefined; }
+        return kept;
+      }
+      return mine;
+    }
+
+    /* ---- 서버 입출력 ---- */
+    async function call(params,body){
+      const qs=new URLSearchParams(params||{}).toString();
+      const r=await fetch(API+(qs?('?'+qs):''), body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{method:'GET'});
+      let j; try{ j=JSON.parse(await r.text()); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+      if(!r.ok||!j||j.ok===false) throw new Error((j&&j.error)||('HTTP '+r.status));
+      return j;
+    }
+    async function read(key){
+      const j=await call({action:'kv_get',key:key});
+      if(!has(j,'value')) throw new Error('서버 응답에 데이터가 없습니다.');
+      if(j.value==null||j.value==='')return null;
+      try{ return JSON.parse(j.value); }catch(_){ throw new Error('저장된 데이터를 읽을 수 없습니다.'); }
+    }
+
+    /* ---- 화면 아래 저장 상태 ---- */
+    let bar=null, hideT=null;
+    function show(text,kind,ms){
+      if(!bar){ bar=document.createElement('div'); bar.id='kvsafe-bar'; bar.setAttribute('role','status');
+        bar.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;font-size:.88rem;font-weight:600;line-height:1.5;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+        document.body.appendChild(bar); }
+      clearTimeout(hideT);
+      bar.style.background=kind==='err'?'#c92a2a':kind==='ok'?'#2b8a3e':'#495057';
+      bar.textContent=text; bar.style.display='block';
+      if(kind==='err'){ const b=document.createElement('button'); b.type='button'; b.textContent='다시 시도'; b.style.cssText='margin-left:10px;padding:4px 12px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;font:inherit;cursor:pointer';
+        b.onclick=()=>{ dirty().forEach(i=>i.flush().catch(()=>{})); }; bar.appendChild(b); }
+      if(ms)hideT=setTimeout(()=>{ bar.style.display='none'; },ms);
+    }
+    const dirty=()=>Object.keys(all).map(k=>all[k]).filter(i=>i.isDirty());
+    function status(merged){
+      const bad=dirty().filter(i=>i.error());
+      if(bad.length){ show('⚠ '+bad.map(i=>i.label).join(', ')+' 저장 실패: '+bad[0].error().message+' — 입력한 내용은 아직 이 화면에만 있습니다.','err'); return; }
+      if(dirty().length){ show('저장 중…','busy'); return; }
+      if(merged) show('✓ 다른 선생님이 수정한 내용과 합쳐 저장했습니다. 메뉴를 다시 열면 모두 보입니다.','ok',6000);
+      else show('✓ 저장됨','ok',1500);
+    }
+    window.addEventListener('beforeunload',e=>{ if(dirty().length){ e.preventDefault(); e.returnValue=''; } });
+
+    function open(owner,key,label){
+      const id=owner+'|'+key; if(all[id])return all[id];
+      let base=null, loaded=false, pending=null, timer=null, running=null, err=null, waiters=[];
+      function flush(){
+        clearTimeout(timer);
+        if(running)return running;
+        running=(async()=>{
+          let merged=false; const did=pending!=null;
+          try{
+            err=null; if(did)status();
+            while(pending!=null){
+              const snap=pending, mine=JSON.parse(snap);
+              const now=await read(key), theirs=now==null?base:now;
+              const out=theirs==null?mine:merge(base,mine,theirs);
+              if(!eq(out,mine))merged=true;
+              await call({},{action:'kv_set',key:key,value:JSON.stringify(out)});
+              base=mine;   // 내 화면이 아는 내용이 다음 비교의 기준
+              if(pending===snap)pending=null;
+            }
+            waiters.splice(0).forEach(w=>w.ok());
+          }catch(e){ err=e; waiters.splice(0).forEach(w=>w.no(e)); throw e; }
+          finally{ running=null; if(did)status(merged); }
+        })();
+        return running;
+      }
+      const inst={
+        label:label, isDirty:()=>pending!=null, error:()=>err, flush:flush,
+        async load(){
+          for(;;){
+            if(pending!=null) await flush();   // 못 올린 입력이 있으면 먼저 저장(실패하면 불러오지 않음)
+            const v=await read(key);
+            if(pending!=null)continue;
+            base=v==null?null:JSON.parse(JSON.stringify(v)); loaded=true; return v;
+          }
+        },
+        save(data,delay){
+          if(!loaded){ const e=new Error('데이터를 불러오지 못한 상태라 저장하지 않았습니다. 메뉴를 다시 열어 주세요.'); show('⚠ '+label+': '+e.message,'busy',7000); return Promise.reject(e); }
+          pending=JSON.stringify(data);
+          const p=new Promise((ok,no)=>waiters.push({ok:ok,no:no}));
+          clearTimeout(timer);
+          if(delay)timer=setTimeout(()=>flush().catch(()=>{}),delay); else flush().catch(()=>{});
+          return p;
+        }
+      };
+      return all[id]=inst;
+    }
+    // 불러오기 실패 화면(입력 칸을 보여 주지 않는다)
+    function fail(bodyId,e,retry){
+      const el=document.getElementById(bodyId); if(!el)return;
+      el.innerHTML='<div style="border:1px solid rgba(229,72,77,.35);background:rgba(229,72,77,.08);border-radius:12px;padding:16px;color:var(--text-primary);line-height:1.6"><b>데이터를 불러오지 못했습니다.</b><br><span></span><br>기존 데이터를 지키기 위해 입력을 잠시 막았습니다.<br><button type="button" style="margin-top:10px;padding:8px 16px;border:0;border-radius:8px;background:var(--accent-primary);color:#fff;font:inherit;font-weight:600;cursor:pointer">다시 불러오기</button></div>';
+      el.querySelector('span').textContent=(e&&e.message)||String(e); el.querySelector('button').onclick=retry;
+    }
+    return { open, fail, merge };
+  })();
+
   const WORK_MENU = [
     { key:'grade3',   group:'3학년부', icon:'🎓', items:[
       { id:'dashboard', name:'3학년부 홈', desc:'오늘 한눈에 보는 요약 화면입니다. 다가오는 일정, 야자 결석 주의 학생, 지원·합불 현황, 기초조사서·지원현황 입력 점검을 모아 보여 주고 각 메뉴로 바로 이동합니다.' },
@@ -64690,25 +64850,26 @@ if (EMBEDDED) {
     const GKEY=g=>'yaja_attend_'+g;                 // 학년별 저장 키
     let grade=(store.get('bago_attend_grade'))||'3';
     const cache={};                                 // 학년 → data (세그먼트 전환 시 재사용)
-    let data=null, loaded=false, saveT=null, saving=false, offline=false;
+    let data=null, loaded=false, saving=false, offline=false;
     let weekMon=null;                               // 현재 보고 있는 주의 월요일(ymd) — 주간 뷰
 
     function blank(){ const students=[]; for(let i=1;i<=12;i++) students.push({id:i,hak:'',name:''}); return {v:2,seq:13,students,dates:[],att:{},sign:{}}; }
     function norm(d){ if(!d.att)d.att={}; if(!d.dates)d.dates=[]; if(!d.students)d.students=[]; if(!d.sign)d.sign={}; if(!d.supv)d.supv={}; return d; }
     function nextSeq(){ if(!data.seq||data.seq<=0) data.seq=(data.students.reduce((m,s)=>Math.max(m,+s.id||0),0)||0)+1; return data.seq++; }
 
-    function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); clearTimeout(saveT); saveT=setTimeout(saveNow,800); }
-    function saveNow(){
-      const g=grade, clean=Object.assign({},data); delete clean.__offline;
-      api({},{action:'kv_set',key:GKEY(g),value:JSON.stringify(clean)})
-        .then(()=>{ saving=false; if(g===grade)paint('ok'); })
-        .catch(()=>{ saving=false; if(g===grade)paint('err'); });
+    function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); saveNow(800); }
+    const sv=g=>KvSafe.open('attend',GKEY(g),g+'학년 야자 출석부');
+    function saveNow(delay){
+      const g=grade, clean=Object.assign({},data); delete clean.__offline;   // 학년을 바꿔도 섞이지 않게 지금 내용을 넘긴다
+      sv(g).save(clean,delay)
+        .then(()=>{ saving=false; paint(); })
+        .catch(()=>{ saving=false; paint(g===grade?'err':undefined); });
     }
     function paint(state){
       const el=document.getElementById('att-save'); if(!el)return;
       if(offline){ el.className='att-save err'; el.textContent='⚠ 공유 서버 미연결(로컬)'; return; }
       if(saving){ el.className='att-save saving'; el.textContent='저장 중…'; return; }
-      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=saveNow; return; }
+      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=()=>saveNow(); return; }
       el.className='att-save ok'; el.textContent='✓ 저장됨 (모두 공유)';
     }
     function fmtDate(ds){ const [y,m,d]=ds.split('-').map(Number); const dow='일월화수목금토'[new Date(y,m-1,d).getDay()]; return {md:m+'/'+d,dow}; }
@@ -64775,14 +64936,13 @@ if (EMBEDDED) {
       if(cache[grade]){ data=cache[grade]; offline=!!data.__offline; loaded=true; draw(); paint(offline?undefined:'ok'); return; }
       const host=document.getElementById('att-scroll'); if(host)host.innerHTML='<div class="att-loading">불러오는 중…</div>';
       const g=grade;
-      api({action:'kv_get',key:GKEY(g)}).then(r=>{
+      sv(g).load().then(v=>{
         if(g!==grade)return;
-        let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ v=null; }
         data=norm((v&&v.students)?v:blank()); cache[grade]=data;
         offline=false; loaded=true; draw(); paint('ok');
       }).catch(()=>{
         if(g!==grade)return;
-        data=norm(blank()); data.__offline=true; cache[grade]=data; offline=true; loaded=true; draw(); paint();
+        data=norm(blank()); data.__offline=true; offline=true; loaded=true; draw(); paint();
       });
     }
 
@@ -64862,7 +65022,7 @@ if (EMBEDDED) {
     function weekdaysIn(start,end){ const out=[]; let d=new Date(start+'T00:00:00'); const e=new Date(end+'T00:00:00');
       while(d<=e){ const w=d.getDay(); if(w>=1&&w<=5) out.push(ymdLocal(d)); d.setDate(d.getDate()+1); if(out.length>31)break; } return out; }
     function fmtRange(a,b){ const f=s=>{ const [y,m,d]=s.split('-'); return y+'. '+(+m)+'. '+(+d)+'.'; }; return f(a)+' ~ '+f(b); }
-    function fetchGrade(g){ return api({action:'kv_get',key:GKEY(g)}).then(r=>{ let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ } return norm((v&&v.students)?v:blank()); }).catch(()=>norm(blank())); }
+    function fetchGrade(g){ return api({action:'kv_get',key:GKEY(g)}).then(r=>{ let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ } return norm((v&&v.students)?v:blank()); }); }
 
     async function doPrint(){
       const start=document.getElementById('att-pstart').value, end=document.getElementById('att-pend').value;
@@ -64875,10 +65035,10 @@ if (EMBEDDED) {
       const btn=document.getElementById('att-print'); const old=btn.textContent; btn.textContent='준비 중…'; btn.disabled=true;
       try{
         const datas={};
-        for(const g of grades){ datas[g] = (g===grade&&data) ? data : (cache[g] || await fetchGrade(g)); cache[g]=cache[g]||datas[g]; }
+        for(const g of grades){ datas[g] = (g===grade&&data) ? data : (cache[g] || await fetchGrade(g)); }
         buildPrintArea(grades, datas, start, end, days);
         window.print();
-      } finally { btn.textContent=old; btn.disabled=false; }
+      } catch(e){ alert('출석부를 불러오지 못해 인쇄하지 않았습니다.\n'+((e&&e.message)||e)); } finally { btn.textContent=old; btn.disabled=false; }
     }
     function buildPrintArea(grades, datas, start, end, days){
       const area=document.getElementById('att-print-area'); if(!area)return;
@@ -64996,7 +65156,7 @@ if (EMBEDDED) {
 
     let grade=(store.get('bago_roster_grade'))||'3';
     const cache={};
-    let data=null, loaded=false, offline=false, saveT=null, saving=false;
+    let data=null, loaded=false, offline=false, saving=false;
     let query='', sortKey='ban';
 
     function blank(){ return {v:1, seq:1, students:[], updated:'', by:''}; }
@@ -65022,8 +65182,7 @@ if (EMBEDDED) {
     }
 
     function fetchGrade(g){
-      return api({action:'kv_get',key:GKEY(g)}).then(r=>{
-        let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){}
+      return sv(g).load().then(v=>{
         offline=false; return norm(v||blank());
       }).catch(()=>{
         let v=null; try{ v=JSON.parse(localStorage.getItem(LKEY(g))||'null'); }catch(_){}
@@ -65032,18 +65191,19 @@ if (EMBEDDED) {
     }
     function mirror(g){ try{ localStorage.setItem(LKEY(g), JSON.stringify(data)); }catch(_){} }
 
-    function scheduleSave(){ if(!loaded)return; data.updated=new Date().toISOString(); saving=true; paint(); mirror(grade); if(offline){ saving=false; paint(); return; } clearTimeout(saveT); saveT=setTimeout(saveNow,700); }
-    function saveNow(){
-      const g=grade, clean=Object.assign({},data);
-      api({},{action:'kv_set',key:GKEY(g),value:JSON.stringify(clean)})
-        .then(()=>{ saving=false; if(g===grade)paint('ok'); })
-        .catch(()=>{ saving=false; offline=true; if(g===grade)paint('err'); });
+    function scheduleSave(){ if(!loaded)return; data.updated=new Date().toISOString(); saving=true; paint(); mirror(grade); if(offline){ saving=false; paint(); return; } saveNow(700); }
+    const sv=g=>KvSafe.open('roster',GKEY(g),g+'학년 명렬표');
+    function saveNow(delay){
+      const g=grade, clean=Object.assign({},data);   // 학년을 바꿔도 섞이지 않게 지금 내용을 넘긴다
+      sv(g).save(clean,delay)
+        .then(()=>{ saving=false; paint(); })
+        .catch(()=>{ saving=false; paint(g===grade?'err':undefined); });
     }
     function paint(state){
       const el=document.getElementById('rst-save'); if(!el)return;
       if(offline){ el.className='att-save err'; el.textContent='⚠ 공유 서버 미연결(로컬 저장)'; el.onclick=null; return; }
       if(saving){ el.className='att-save saving'; el.textContent='저장 중…'; el.onclick=null; return; }
-      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=saveNow; return; }
+      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=()=>saveNow(); return; }
       el.className='att-save ok'; el.textContent='✓ 저장됨 (모두 공유)'; el.onclick=null;
     }
 
@@ -65121,8 +65281,8 @@ if (EMBEDDED) {
     function loadGrade(){
       loaded=false; const g=grade;
       const tbl=content.querySelector('#rst-tbl'); if(tbl) tbl.innerHTML='<tbody><tr><td class="rst-empty">불러오는 중…</td></tr></tbody>';
-      const done=d=>{ if(g!==grade)return; data=d; cache[g]=d; loaded=true; paint(); draw(); };
-      if(cache[g]){ data=cache[g]; loaded=true; paint(); draw(); }
+      const done=d=>{ if(g!==grade)return; data=d; if(!offline)cache[g]=d; loaded=true; paint(); draw(); };
+      if(cache[g]){ data=cache[g]; offline=false; loaded=true; paint(); draw(); }
       else fetchGrade(g).then(done);
     }
 
@@ -65393,7 +65553,7 @@ if (EMBEDDED) {
     const GKEY=g=>'as_tt_'+g;
     let grade=(store.get('bago_as_grade'))||'1';
     const cache={};                       // 학년 → data
-    let data=null, loaded=false, offline=false, saveT=null, saving=false;
+    let data=null, loaded=false, offline=false, saving=false;
     let view={mode:'grid', slot:null};    // 'grid' | 'att'
     let entry='grid';                     // 진입 화면: 'grid'(시간표) | 'list'(교과별 출석부)
 
@@ -65407,18 +65567,19 @@ if (EMBEDDED) {
     function fmtDate(ds){ const [y,m,d]=ds.split('-').map(Number); const dow='일월화수목금토'[new Date(y,m-1,d).getDay()]; return {md:m+'/'+d,dow}; }
 
     /* ---- 저장/불러오기 ---- */
-    function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); clearTimeout(saveT); saveT=setTimeout(saveNow,800); }
-    function saveNow(){
-      const g=grade, clean=Object.assign({},data); delete clean.__offline;
-      api({},{action:'kv_set',key:GKEY(g),value:JSON.stringify(clean)})
-        .then(()=>{ saving=false; if(g===grade)paint('ok'); })
-        .catch(()=>{ saving=false; if(g===grade)paint('err'); });
+    function scheduleSave(){ if(!loaded||offline)return; saving=true; paint(); saveNow(800); }
+    const sv=g=>KvSafe.open('afterschool',GKEY(g),g+'학년 방과후');
+    function saveNow(delay){
+      const g=grade, clean=Object.assign({},data); delete clean.__offline;   // 학년을 바꿔도 섞이지 않게 지금 내용을 넘긴다
+      sv(g).save(clean,delay)
+        .then(()=>{ saving=false; paint(); })
+        .catch(()=>{ saving=false; paint(g===grade?'err':undefined); });
     }
     function paint(state){
       const el=document.getElementById('as-save'); if(!el)return;
       if(offline){ el.className='att-save err'; el.textContent='⚠ 공유 서버 미연결(로컬)'; return; }
       if(saving){ el.className='att-save saving'; el.textContent='저장 중…'; return; }
-      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=saveNow; return; }
+      if(state==='err'){ el.className='att-save err'; el.textContent='⚠ 저장 실패 — 다시 시도'; el.onclick=()=>saveNow(); return; }
       el.className='att-save ok'; el.textContent='✓ 저장됨 (모두 공유)';
     }
 
@@ -65443,14 +65604,13 @@ if (EMBEDDED) {
       if(cache[grade]){ data=cache[grade]; offline=!!data.__offline; loaded=true; drawEntry(); paint(offline?undefined:'ok'); return; }
       const body=document.getElementById('as-body'); if(body)body.innerHTML='<div class="att-loading">불러오는 중…</div>';
       const g=grade;
-      api({action:'kv_get',key:GKEY(g)}).then(r=>{
+      sv(g).load().then(v=>{
         if(g!==grade)return;
-        let v=null; try{ v=(r&&r.value)?JSON.parse(r.value):null; }catch(_){ v=null; }
         data=norm((v&&v.classes)?v:blank()); cache[grade]=data;
         offline=false; loaded=true; drawEntry(); paint('ok');
       }).catch(()=>{
         if(g!==grade)return;
-        data=norm(blank()); data.__offline=true; cache[grade]=data; offline=true; loaded=true; drawEntry(); paint();
+        data=norm(blank()); data.__offline=true; offline=true; loaded=true; drawEntry(); paint();
       });
     }
 
@@ -66867,13 +67027,13 @@ if (EMBEDDED) {
 
     /* ---- 상담 기록 (학번별 메모, 공용 kv 저장) ---- */
     function notesKey(g){ return 's360_notes_'+g; }
-    function saveNotes(g, all){ return api({}, {action:'kv_set', key:notesKey(g), value:JSON.stringify(all)}); }
+    const svNotes=g=>KvSafe.open('s360',notesKey(g),g+'학년 상담 기록');
+    function saveNotes(g, all){ return svNotes(g).save(all); }
     function loadNotes(s){
       const hak=s.hak, g=grade;
       const show=(all)=>{ if(selHak!==hak)return; notesCache[g]=all; renderNotes(hak,(all[hak]||[])); };
-      if(notesCache[g]){ show(notesCache[g]); return; }
       const el=document.getElementById('s360-notes-bd'); if(el) el.innerHTML='<div class="s360-muted">불러오는 중…</div>';
-      api({action:'kv_get',key:notesKey(g)}).then(r=>{ let v={}; try{ v=(r&&r.value)?JSON.parse(r.value):{}; }catch(_){ } show((v&&typeof v==='object'&&!Array.isArray(v))?v:{}); })
+      svNotes(g).load().then(v=>{ show((v&&typeof v==='object'&&!Array.isArray(v))?v:{}); })
         .catch(()=>{ const e2=document.getElementById('s360-notes-bd'); if(e2&&selHak===hak) e2.innerHTML='<div class="s360-muted">상담 기록을 불러오지 못했습니다(공유 서버 미연결).</div>'; });
     }
     function renderNotes(hak, list){
@@ -67401,8 +67561,9 @@ if (EMBEDDED) {
       const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
-    function save(){ return api({},{action:'kv_set',key:'naesin_'+grade,value:JSON.stringify(data)}).catch(()=>{}); }
+    const sv=g=>KvSafe.open('naesin','naesin_'+g,g+'학년 내신 성적');
+    let ready=false;   // 불러오기에 성공했을 때만 그리고 저장한다
+    function save(){ return sv(grade).save(data).catch(()=>{}); }
 
     function ensureCss(){
       if(document.getElementById('ng-style'))return;
@@ -67457,17 +67618,18 @@ if (EMBEDDED) {
     }
 
     function loadAll(){
-      const g=grade;
+      const g=grade; ready=false;
       const body=document.getElementById('ng-body'); if(body)body.innerHTML='<div class="ng-muted">불러오는 중…</div>';
-      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('naesin_'+g).catch(()=>null) ])
-        .then(([list,d])=>{ if(g!==grade)return; roster=(list||[]).slice().sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); data=d||{}; if(!selHak&&roster.length)selHak=String(roster[0].hak); draw(); });
+      Promise.all([ Roster.getStudents(g).catch(()=>[]), sv(g).load() ])
+        .then(([list,d])=>{ if(g!==grade)return; roster=(list||[]).slice().sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); data=d||{}; ready=true; if(!selHak&&roster.length)selHak=String(roster[0].hak); draw(); })
+        .catch(e=>{ if(g===grade)KvSafe.fail('ng-body',e,loadAll); });
     }
 
     function nameTag(s){ return s? ((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'')) : ''; }
     function cell(hak,k){ const r=data[String(hak)]; return (r&&r[k])?r[k]:null; }
 
     function draw(){
-      const body=document.getElementById('ng-body'); if(!body)return;
+      const body=document.getElementById('ng-body'); if(!body||!ready)return;
       body.innerHTML = (view==='board') ? boardHTML() : inputHTML();
       if(view==='board') wireBoard(); else wireInput();
     }
@@ -67597,8 +67759,9 @@ if (EMBEDDED) {
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
     const LKEY=()=>'listening_'+grade;
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
-    function save(){ return api({},{action:'kv_set',key:LKEY(),value:JSON.stringify(data)}).catch(()=>{}); }
+    const sv=()=>KvSafe.open('listening',LKEY(),grade+'학년 영어 듣기 챌린지');
+    let ready=false;   // 불러오기에 성공했을 때만 그리고 저장한다
+    function save(){ return sv().save(data).catch(()=>{}); }
 
     function norm(d){ d=d||{}; return { dates:Array.isArray(d.dates)?d.dates:[], students:Array.isArray(d.students)?d.students:[], rec:(d.rec&&typeof d.rec==='object')?d.rec:{} }; }
     function sortStudents(){ data.students.sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); }
@@ -67673,10 +67836,10 @@ if (EMBEDDED) {
       [...document.querySelectorAll('#lc-vseg button')].forEach(b=>b.classList.toggle('on',b.dataset.v===view));
     }
     function loadAll(){
-      const g=grade; const body=document.getElementById('lc-body'); if(body)body.innerHTML='<div class="lc-muted">불러오는 중…</div>';
-      kvGet(LKEY()).then(d=>{ if(g!==grade)return; data=norm(d); sortStudents(); sortDates(); if(!curDate()&&data.dates.length)selDate=data.dates[data.dates.length-1].id; draw(); }).catch(()=>{ data=norm(null); draw(); });
+      const g=grade; ready=false; const body=document.getElementById('lc-body'); if(body)body.innerHTML='<div class="lc-muted">불러오는 중…</div>';
+      sv().load().then(d=>{ if(g!==grade)return; data=norm(d); ready=true; sortStudents(); sortDates(); if(!curDate()&&data.dates.length)selDate=data.dates[data.dates.length-1].id; draw(); }).catch(e=>{ if(g===grade)KvSafe.fail('lc-body',e,loadAll); });
     }
-    function draw(){ const body=document.getElementById('lc-body'); if(!body)return; body.innerHTML=(view==='board')?boardHTML():inputHTML(); if(view==='board')wireBoard(); else wireInput(); }
+    function draw(){ const body=document.getElementById('lc-body'); if(!body||!ready)return; body.innerHTML=(view==='board')?boardHTML():inputHTML(); if(view==='board')wireBoard(); else wireInput(); }
 
     /* ---------- 일자별 입력 ---------- */
     function inputHTML(){
@@ -67834,8 +67997,9 @@ if (EMBEDDED) {
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
     const LKEY=()=>'vocab_'+grade;
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
-    function save(){ return api({},{action:'kv_set',key:LKEY(),value:JSON.stringify(data)}).catch(()=>{}); }
+    const sv=()=>KvSafe.open('vocab',LKEY(),grade+'학년 영단어 챌린지');
+    let ready=false;   // 불러오기에 성공했을 때만 그리고 저장한다
+    function save(){ return sv().save(data).catch(()=>{}); }
 
     function norm(d){ d=d||{}; return { dates:Array.isArray(d.dates)?d.dates:[], students:Array.isArray(d.students)?d.students:[], rec:(d.rec&&typeof d.rec==='object')?d.rec:{} }; }
     function sortStudents(){ data.students.sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); }
@@ -67910,10 +68074,10 @@ if (EMBEDDED) {
       [...document.querySelectorAll('#vc-vseg button')].forEach(b=>b.classList.toggle('on',b.dataset.v===view));
     }
     function loadAll(){
-      const g=grade; const body=document.getElementById('vc-body'); if(body)body.innerHTML='<div class="vc-muted">불러오는 중…</div>';
-      kvGet(LKEY()).then(d=>{ if(g!==grade)return; data=norm(d); sortStudents(); sortDates(); if(!curDate()&&data.dates.length)selDate=data.dates[data.dates.length-1].id; draw(); }).catch(()=>{ data=norm(null); draw(); });
+      const g=grade; ready=false; const body=document.getElementById('vc-body'); if(body)body.innerHTML='<div class="vc-muted">불러오는 중…</div>';
+      sv().load().then(d=>{ if(g!==grade)return; data=norm(d); ready=true; sortStudents(); sortDates(); if(!curDate()&&data.dates.length)selDate=data.dates[data.dates.length-1].id; draw(); }).catch(e=>{ if(g===grade)KvSafe.fail('vc-body',e,loadAll); });
     }
-    function draw(){ const body=document.getElementById('vc-body'); if(!body)return; body.innerHTML=(view==='board')?boardHTML():inputHTML(); if(view==='board')wireBoard(); else wireInput(); }
+    function draw(){ const body=document.getElementById('vc-body'); if(!body||!ready)return; body.innerHTML=(view==='board')?boardHTML():inputHTML(); if(view==='board')wireBoard(); else wireInput(); }
 
     /* ---------- 일자별 입력 ---------- */
     function inputHTML(){
@@ -68076,7 +68240,6 @@ if (EMBEDDED) {
       const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
 
     function ensureCss(){
       if(document.getElementById('ap-style'))return;
@@ -68148,13 +68311,15 @@ if (EMBEDDED) {
     function markGrade(){ [...document.querySelectorAll('#ap-gseg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
     function markMode(){ [...document.querySelectorAll('#ap-mseg button')].forEach(b=>b.classList.toggle('on',b.dataset.m===mode)); }
 
+    const sv=g=>KvSafe.open('apply','apply_'+g,g+'학년 지원 대학');
+    let ready=false;   // 불러오기에 성공했을 때만 그리고 저장한다
     function loadAll(){
-      const g=grade; const body=document.getElementById('ap-body'); if(body) body.innerHTML='<div class="ap-muted">불러오는 중…</div>';
-      Promise.all([Roster.getStudents(g), kvGet('apply_'+g)])
-        .then(([list, ap])=>{ if(grade!==g)return; roster=list||[]; data=(ap&&typeof ap==='object'&&!Array.isArray(ap))?ap:{}; drawMode(); })
-        .catch(()=>{ if(grade!==g)return; roster=[]; data={}; drawMode(); });
+      const g=grade; ready=false; const body=document.getElementById('ap-body'); if(body) body.innerHTML='<div class="ap-muted">불러오는 중…</div>';
+      Promise.all([Roster.getStudents(g), sv(g).load()])
+        .then(([list, ap])=>{ if(grade!==g)return; roster=list||[]; data=(ap&&typeof ap==='object'&&!Array.isArray(ap))?ap:{}; ready=true; drawMode(); })
+        .catch(e=>{ if(grade===g)KvSafe.fail('ap-body',e,loadAll); });
     }
-    function drawMode(){ if(mode==='edit') renderEdit(); else renderBoard(); }
+    function drawMode(){ if(!ready)return; if(mode==='edit') renderEdit(); else renderBoard(); }
 
     /* ---- 집계 ---- */
     function agg(){
@@ -68232,12 +68397,12 @@ if (EMBEDDED) {
       return {susi:susi, jeongsi:jeongsi};
     }
     function save(){
-      if(!curHak)return; const g=grade;
+      if(!curHak||!ready)return; const g=grade;
       const payload=collectForm();
       if(payload.susi.length||payload.jeongsi.length) data[curHak]=payload; else delete data[curHak];
       const st=document.getElementById('ap-status'); if(st){ st.textContent='저장 중…'; st.className='ap-status'; }
       const btn=document.getElementById('ap-save'); if(btn)btn.disabled=true;
-      api({},{action:'kv_set',key:'apply_'+g,value:JSON.stringify(data)})
+      sv(g).save(data)
         .then(()=>{ if(grade===g){ const s=document.getElementById('ap-status'); if(s){ s.textContent='저장됨 ✓'; s.className='ap-status ok'; } const b=document.getElementById('ap-save'); if(b)b.disabled=false; } })
         .catch(e=>{ const s=document.getElementById('ap-status'); if(s){ s.textContent='저장 실패: '+((e&&e.message)||e); s.className='ap-status err'; } const b=document.getElementById('ap-save'); if(b)b.disabled=false; });
     }
@@ -68292,7 +68457,7 @@ if (EMBEDDED) {
         dates.forEach(dt=>{ const r=recOf(s.hak,dt.id); const tot=+dt.total||0; if(r&&r.att==='O'){ present++; if(r.correct!=null&&tot>0){ c+=Math.min(r.correct,tot); t+=tot; } } });
         const attRate=dates.length?Math.round(present/dates.length*1000)/10:null;
         const acc=t?Math.round(c/t*1000)/10:null;
-        return { hak:s.hak, name:s.name, ban:s.ban, no:s.no, present:present, nDates:dates.length, absent:dates.length-present, attRate:attRate, acc:acc };
+        return { hak:s.hak, name:s.name, ban:s.ban, no:s.no, present:present, nDates:dates.length, absent:dates.filter(dt=>{ const r=recOf(s.hak,dt.id); return !!r&&r.att==='X'; }).length, attRate:attRate, acc:acc };
       });
       const avg=arr=>{ let s=0,n=0; arr.forEach(v=>{ if(v!=null){s+=v;n++;} }); return n?Math.round(s/n*10)/10:null; };
       let lastDate=''; dates.forEach(d=>{ if(String(d.date)>lastDate)lastDate=String(d.date); });
@@ -68464,7 +68629,7 @@ if (EMBEDDED) {
     const API='/api/calendar';
     const PASS=['최초합격','충원합격','등록'];
     const YAJA_THRESH=3;
-    const CHAL_ABSENT=3;   // 챌린지 불참(결석) 주의 기준 회수
+    const CHAL_ABSENT=3;   // 챌린지 결석 주의 기준 횟수
     let curGroup=null, curItem=null;
     let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
 
@@ -68563,9 +68728,9 @@ if (EMBEDDED) {
       const mon=ymd(new Date()).slice(0,7); const studs=(yaja&&yaja.students)||[]; const att=(yaja&&yaja.att)||{};
       const badY=studs.map(s=>{ let X=0; Object.keys(att).forEach(ds=>{ if(ds.slice(0,7)===mon && att[ds] && att[ds][s.id]==='X')X++; }); return {s:(byHak[String(s.hak)]||{name:s.name}), X:X}; }).filter(o=>o.X>=YAJA_THRESH).sort((a,b)=>b.X-a.X);
 
-      // 5) 챌린지 결석 주의(불참 CHAL_ABSENT회↑)
+      // 5) 챌린지 결석 주의('결석'으로 입력한 날만 셈 — 미입력은 제외)
       const chalBad=[];
-      ChallengeStats.DEFS.forEach(d=>{ const st=ChallengeStats.statsOf(chal[d.key]); st.per.forEach(p=>{ if(p.nDates>0 && p.absent>=CHAL_ABSENT){ const s=byHak[String(p.hak)]||{name:p.name,ban:p.ban,no:p.no}; chalBad.push({s:s, label:d.label, absent:p.absent}); } }); });
+      ChallengeStats.DEFS.forEach(d=>{ const st=ChallengeStats.statsOf(chal[d.key]); st.per.forEach(p=>{ if(p.nDates>0 && p.absent>=CHAL_ABSENT){ const s=byHak[String(p.hak)]||{name:p.name,ban:p.ban,no:p.no}; chalBad.push({s:s, label:d.label, menu:d.menu, absent:p.absent}); } }); });
       chalBad.sort((a,b)=>b.absent-a.absent);
 
       const total=unreg.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length+chalBad.length;
@@ -68583,8 +68748,8 @@ if (EMBEDDED) {
           : (gichoMissing.length? '<div class="td-chips">'+gichoMissing.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 기초조사서가 작성되어 있습니다. 👍</div>'));
       h+=card('🌙','야자 결석 주의 (이번 달 '+YAJA_THRESH+'회↑)', badY.length, 'yaja-attend', '야자 출석부',
         badY.length? '<div class="td-chips">'+badY.map(o=>chip(o.s, '결석 '+o.X)).join('')+'</div>' : '<div class="td-ok">결석 '+YAJA_THRESH+'회 이상 학생이 없습니다. 👍</div>');
-      h+=card('🎧','챌린지 결석 주의 (불참 '+CHAL_ABSENT+'회↑)', chalBad.length, 'listening', '영어 듣기 챌린지',
-        chalBad.length? '<div class="td-chips">'+chalBad.map(o=>chip(o.s, o.label+' 불참 '+o.absent)).join('')+'</div>' : '<div class="td-ok">챌린지에 '+CHAL_ABSENT+'회 이상 빠진 학생이 없습니다. 👍</div>');
+      h+=card('🎧','챌린지 결석 주의 (결석 '+CHAL_ABSENT+'회↑)', chalBad.length, chalBad.length?chalBad[0].menu:'listening', (chalBad.length?chalBad[0].label:'영어 듣기')+' 챌린지',
+        chalBad.length? '<div class="td-chips">'+chalBad.map(o=>chip(o.s, o.label+' 결석 '+o.absent)).join('')+'</div>' : '<div class="td-ok">챌린지에서 '+CHAL_ABSENT+'회 이상 결석으로 입력된 학생이 없습니다. 👍</div>');
 
       body.innerHTML=h;
       body.querySelectorAll('.td-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
@@ -68616,10 +68781,12 @@ if (EMBEDDED) {
       const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
-    function save(){ return api({},{action:'kv_set',key:'counsel_'+grade,value:JSON.stringify(data)}).catch(()=>{}); }
+    const sv=g=>KvSafe.open('counsel','counsel_'+g,g+'학년 상담 일정');
+    const svNotes=g=>KvSafe.open('counsel','s360_notes_'+g,g+'학년 상담 기록');
+    let ready=false;   // 불러오기에 성공했을 때만 그리고 저장한다
+    function save(){ return sv(grade).save(data).catch(()=>{}); }
     // 상담 기록은 학생360과 동일한 키(s360_notes_<g>)에 저장 → 두 화면 공유 + 백업 자동 포함
-    function saveNotes(){ return api({},{action:'kv_set',key:'s360_notes_'+grade,value:JSON.stringify(notes)}).catch(()=>{}); }
+    function saveNotes(){ return svNotes(grade).save(notes).catch(()=>{}); }
 
     function ensureCss(){
       if(document.getElementById('cs-style'))return;
@@ -68695,17 +68862,18 @@ if (EMBEDDED) {
     function markSeg(){ [...document.querySelectorAll('#cs-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
 
     function loadAll(){
-      const g=grade;
+      const g=grade; ready=false;
       const body=document.getElementById('cs-body'); if(body)body.innerHTML='<div class="cs-muted">불러오는 중…</div>';
-      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('counsel_'+g).catch(()=>null), kvGet('s360_notes_'+g).catch(()=>null) ])
-        .then(([list,d,nt])=>{ if(g!==grade)return; roster=list||[]; data=d||{}; notes=(nt&&typeof nt==='object'&&!Array.isArray(nt))?nt:{}; draw(); });
+      Promise.all([ Roster.getStudents(g).catch(()=>[]), sv(g).load(), svNotes(g).load() ])
+        .then(([list,d,nt])=>{ if(g!==grade)return; roster=list||[]; data=d||{}; notes=(nt&&typeof nt==='object'&&!Array.isArray(nt))?nt:{}; ready=true; draw(); })
+        .catch(e=>{ if(g===grade)KvSafe.fail('cs-body',e,loadAll); });
     }
 
     function stuOf(hak){ return roster.find(s=>String(s.hak)===String(hak)); }
     function nameTag(s){ return s? ((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'')) : ''; }
 
     function draw(){
-      const body=document.getElementById('cs-body'); if(!body)return;
+      const body=document.getElementById('cs-body'); if(!body||!ready)return;
       const today=todayStr();
       let doneStu=0, upStu=0, noneStu=0;
       roster.forEach(s=>{ const a=data[String(s.hak)]||[]; if(!a.length){noneStu++;return;} if(a.some(x=>x.done))doneStu++; if(a.some(x=>!x.done))upStu++; });
@@ -68847,7 +69015,7 @@ if (EMBEDDED) {
       const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
-    function kvRaw(key){ return api({action:'kv_get',key:key}).then(r=>(r&&r.value)||'').catch(()=>''); }
+    function kvRaw(key){ return api({action:'kv_get',key:key}).then(r=>{ if(!r||!('value' in r))throw new Error('서버 응답에 데이터가 없습니다.'); return r.value||''; }); }
     function kvPut(key,val){ return api({},{action:'kv_set',key:key,value:val}); }
 
     function ensureCss(){
@@ -68906,9 +69074,10 @@ if (EMBEDDED) {
     function doExport(){
       const btn=document.getElementById('br-export'), msg=document.getElementById('br-exmsg');
       btn.disabled=true; msg.className='br-msg'; msg.textContent='백업을 준비하는 중…';
-      const keys=allKeys(); const out={}; const got=[];
+      const keys=allKeys(); const out={}; const got=[]; const miss=[];
       (async()=>{
-        for(const o of keys){ try{ const v=await kvRaw(o.k); if(v){ out[o.k]=v; got.push(o.label); } }catch(_){ } }
+        for(const o of keys){ try{ const v=await kvRaw(o.k).catch(()=>kvRaw(o.k)); if(v){ out[o.k]=v; got.push(o.label); } }catch(_){ miss.push(o.label); } }
+        if(miss.length){ msg.className='br-msg err'; msg.textContent='백업하지 못했습니다 — 읽지 못한 항목: '+miss.join(', ')+'. 빠진 파일이 만들어지지 않도록 중단했습니다. 잠시 후 다시 시도해 주세요.'; btn.disabled=false; return; }
         const payload={ app:APPID, title:'부안고 교무실 백업', version:1, exportedAt:new Date().toISOString(), keys:Object.keys(out).length, data:out };
         const text=JSON.stringify(payload);
         try{
@@ -69187,8 +69356,9 @@ if (EMBEDDED) {
       const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
       return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
     }
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
-    function save(){ return api({},{action:'kv_set',key:'jeongsi_plan_'+grade,value:JSON.stringify(data)}).catch(()=>{}); }
+    const sv=g=>KvSafe.open('jeongsi','jeongsi_plan_'+g,g+'학년 정시 지원');
+    let ready=false;   // 불러오기에 성공했을 때만 그리고 저장한다
+    function save(){ return sv(grade).save(data).catch(()=>{}); }
 
     function ensureCss(){
       if(document.getElementById('jm-style'))return;
@@ -69261,10 +69431,11 @@ if (EMBEDDED) {
     }
 
     function loadAll(){
-      const g=grade;
+      const g=grade; ready=false;
       const body=document.getElementById('jm-body'); if(body)body.innerHTML='<div class="jm-muted">불러오는 중…</div>';
-      Promise.all([ Roster.getStudents(g).catch(()=>[]), kvGet('jeongsi_plan_'+g).catch(()=>null) ])
-        .then(([list,d])=>{ if(g!==grade)return; roster=(list||[]).slice().sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); data=d||{}; if(!selHak&&roster.length)selHak=String(roster[0].hak); draw(); });
+      Promise.all([ Roster.getStudents(g).catch(()=>[]), sv(g).load() ])
+        .then(([list,d])=>{ if(g!==grade)return; roster=(list||[]).slice().sort((a,b)=>(numi(a.ban)-numi(b.ban))||(numi(a.no)-numi(b.no))); data=d||{}; ready=true; if(!selHak&&roster.length)selHak=String(roster[0].hak); draw(); })
+        .catch(e=>{ if(g===grade)KvSafe.fail('jm-body',e,loadAll); });
     }
 
     function nameTag(s){ return s? ((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'')) : ''; }
@@ -69292,7 +69463,7 @@ if (EMBEDDED) {
     function jdgHTML(S, C){ const j=judge(S,C); return j?'<span class="jm-jdg '+j.cls+'" title="학생 백분위 '+S+' − 기준 '+C+'">'+j.text+'</span>':''; }
 
     function draw(){
-      const body=document.getElementById('jm-body'); if(!body)return;
+      const body=document.getElementById('jm-body'); if(!body||!ready)return;
       body.innerHTML = (view==='board') ? boardHTML() : (view==='ratio') ? ratioHTML() : inputHTML();
       if(view==='board') wireBoard(); else if(view==='ratio') wireRatio(); else wireInput();
     }
