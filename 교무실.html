@@ -63212,15 +63212,18 @@ if (EMBEDDED) {
       const qs=new URLSearchParams(params||{}).toString();
       const r=await fetch(API+(qs?('?'+qs):''), body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{method:'GET'});
       let j; try{ j=JSON.parse(await r.text()); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+      if(j&&j.conflict) return j;   // 내가 읽은 뒤 다른 저장이 있었음(최신 값이 함께 온다)
       if(!r.ok||!j||j.ok===false) throw new Error((j&&j.error)||('HTTP '+r.status));
       return j;
     }
-    async function read(key){
-      const j=await call({action:'kv_get',key:key});
+    // → {data, rev}. rev: 서버가 버전 비교 저장을 지원하면 그 버전, 아니면 null
+    function parse(j){
       if(!has(j,'value')) throw new Error('서버 응답에 데이터가 없습니다.');
-      if(j.value==null||j.value==='')return null;
-      try{ return JSON.parse(j.value); }catch(_){ throw new Error('저장된 데이터를 읽을 수 없습니다.'); }
+      let data=null;
+      if(j.value!=null&&j.value!==''){ try{ data=JSON.parse(j.value); }catch(_){ throw new Error('저장된 데이터를 읽을 수 없습니다.'); } }
+      return { data:data, rev:j.cas?(+j.updated||0):null };
     }
+    async function read(key){ return parse(await call({action:'kv_get',key:key})); }
 
     /* ---- 화면 아래 저장 상태 ---- */
     let bar=null, hideT=null;
@@ -63247,7 +63250,7 @@ if (EMBEDDED) {
 
     function open(owner,key,label){
       const id=owner+'|'+key; if(all[id])return all[id];
-      let base=null, loaded=false, pending=null, timer=null, running=null, err=null, waiters=[];
+      let base=null, seen=null, loaded=false, pending=null, timer=null, running=null, err=null, waiters=[];
       function flush(){
         clearTimeout(timer);
         if(running)return running;
@@ -63257,10 +63260,18 @@ if (EMBEDDED) {
             err=null; if(did)status();
             while(pending!=null){
               const snap=pending, mine=JSON.parse(snap);
-              const now=await read(key), theirs=now==null?base:now;
-              const out=theirs==null?mine:merge(base,mine,theirs);
-              if(!eq(out,mine))merged=true;
-              await call({},{action:'kv_set',key:key,value:JSON.stringify(out)});
+              // 버전 비교를 지원하는 서버면 마지막으로 본 값으로 바로 시도하고, 아니면 저장 직전에 다시 읽는다.
+              let now=(seen&&seen.rev!=null)?seen:await read(key);
+              for(let n=0;;n++){
+                const theirs=now.data==null?base:now.data;
+                const out=theirs==null?mine:merge(base,mine,theirs);
+                const body={action:'kv_set',key:key,value:JSON.stringify(out)}; if(now.rev!=null)body.ifUpdated=now.rev;
+                const res=await call({},body);
+                if(!res.conflict){ seen={data:out,rev:res.cas?(+res.updated||0):null}; if(!eq(out,mine))merged=true; break; }
+                if(n>=11) throw new Error('다른 저장이 계속 겹치고 있습니다. 잠시 후 다시 시도해 주세요.');
+                now=seen=parse(res);
+                await new Promise(r=>setTimeout(r,Math.random()*Math.min(2000,150*(n+1))));   // 같은 때에 다시 몰리지 않게 흩어 놓는다
+              }
               base=mine;   // 내 화면이 아는 내용이 다음 비교의 기준
               if(pending===snap)pending=null;
             }
@@ -63277,7 +63288,8 @@ if (EMBEDDED) {
             if(pending!=null) await flush();   // 못 올린 입력이 있으면 먼저 저장(실패하면 불러오지 않음)
             const v=await read(key);
             if(pending!=null)continue;
-            base=v==null?null:JSON.parse(JSON.stringify(v)); loaded=true; return v;
+            seen=v; base=v.data==null?null:JSON.parse(JSON.stringify(v.data)); loaded=true;
+            return base==null?null:JSON.parse(JSON.stringify(base));
           }
         },
         save(data,delay){
