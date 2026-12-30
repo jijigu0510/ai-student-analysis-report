@@ -1141,8 +1141,6 @@
 
       <!-- 연동 설정 -->
       <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;margin-bottom:1rem;">
-        <input id="compareGasUrl" type="text" placeholder="GAS URL (선택)" style="flex:1;min-width:200px;background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.5rem 0.8rem;font-size:0.83rem;">
-        <button id="compareGasUrlSaveBtn" style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.3);color:var(--accent-primary);padding:0.5rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">💾 URL 저장</button>
         <button id="compareLoadDataBtn" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;padding:0.5rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">🔄 데이터 갱신</button>
         <span id="compareGasStatus" style="font-size:0.8rem;color:var(--text-secondary);"></span>
       </div>
@@ -2077,7 +2075,6 @@ const getResultCategory = (result) => {
 
 // ─── 수능 최저학력기준 판정 ──────────────────────────────────────────────────
 // 모의고사 성적 시트 (앱의 '내신 & 모의고사 분석' 탭과 같은 스프레드시트)
-const MOCK_SHEET_ID = '1JbgXRiCB02XFeZnNR9pswLhihYY7wObCpjWreTYTe7s';
 const MOCK_SHEET_NAME = (year) => `${year}-3학년 모의고사 성적`;
 const roundNo = (r) => parseInt(String(r).replace(/[^0-9]/g, ''), 10) || 99;
 const KO_NUM = { '두': 2, '세': 3, '네': 4, '1': 1, '2': 2, '3': 3, '4': 4 };
@@ -2655,16 +2652,12 @@ const AdmissionAnalysis = () => {
       const loaded = {};
       const errors = [];
       for (const y of missing) {
-        const url = `https://docs.google.com/spreadsheets/d/${MOCK_SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(MOCK_SHEET_NAME(y))}`;
         try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const text = await res.text();
-          const json = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
+          const rows = (await window.__loadMockSheets())[MOCK_SHEET_NAME(y)];
+          if (!rows) throw new Error('성적은 Apps Script를 새 버전으로 배포해야 볼 수 있습니다.');
           const byStudent = {};
-          (json.table && json.table.rows ? json.table.rows : []).forEach(row => {
-            const cells = row.c || [];
-            const raw = (i) => (cells[i] && cells[i].v != null ? cells[i].v : '');
+          rows.forEach(cells => {
+            const raw = (i) => (cells[i] != null ? cells[i] : '');
             const toN = (i) => { const v = raw(i); if (v === '') return null; const n = parseFloat(String(v)); return isNaN(n) ? null : n; };
             if (!Number(raw(0))) return;                 // 2단 헤더행 걸러내기
             const key = `${raw(3)}-${raw(4)}`;
@@ -4740,7 +4733,7 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="card.js?v=100" defer></script>
-  <script src="app.js?v=113"></script>
+  <script src="app.js?v=114"></script>
   <script src="grade-rank.js?v=78"></script>
   <script src="univ-score.js"></script>
   <script src="admission_dist.js?v=2"></script>
