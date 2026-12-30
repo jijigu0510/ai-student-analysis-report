@@ -65503,6 +65503,11 @@ if (EMBEDDED) {
       if(d.length<3) return {ban:'',no:''};
       return { ban:String(+d.slice(1,-2)||''), no:String(+d.slice(-2)||'') };
     }
+    // 우리 학교 학번: 3학년 1반 1번 → 3101
+    const makeHak=(g,ban,no)=>String(g)+(+ban)+String(+no).padStart(2,'0');
+    // 30101과 3101은 같은 학생(3학년 1반 1번)
+    const hakKey=v=>{ const d=String(v||'').replace(/\D/g,''), q=parseHak(d); return q.ban&&q.no?d[0]+'-'+q.ban+'-'+q.no:String(v||'').trim(); };
+    const sameHak=(a,b)=>!!String(a||'').trim()&&hakKey(a)===hakKey(b);
 
     let grade=(store.get('bago_roster_grade'))||'3';
     const cache={};
@@ -65579,6 +65584,10 @@ if (EMBEDDED) {
       .rst-del:hover{background:var(--card-hover);color:#e5484d}
       .rst-empty{padding:2rem;text-align:center;color:var(--text-secondary)}
       .rst-sum{margin:.7rem 0;color:var(--text-secondary);font-size:.86rem;display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center}
+      .rst-pre{border:1px solid var(--panel-border);border-radius:var(--radius);background:var(--panel-bg);padding:14px 16px;margin:.8rem 0;color:var(--text-primary);font-size:.9rem;line-height:1.65}
+      .rst-pre h3{margin:0 0 6px;font-size:1rem}.rst-pre .g{border-top:1px solid var(--panel-border);padding:10px 0}
+      .rst-pre .m{color:var(--text-secondary);font-size:.84rem}.rst-pre .w{color:#b45309;font-size:.86rem}.rst-pre .e{color:#e5484d}
+      .rst-pre .b{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
       .rst-chip{display:inline-block;padding:.12rem .5rem;border:1px solid var(--panel-border);border-radius:999px;font-size:.8rem;color:var(--text-secondary)}
       `;
       document.head.appendChild(st);
@@ -65605,9 +65614,10 @@ if (EMBEDDED) {
             '<button class="btn" id="rst-add">＋ 행 추가</button>'+
             '<button class="btn" id="rst-fill" title="학번 끝 2자리=번호, 그 앞=반 규칙으로 빈 칸 채우기">학번→반·번호</button>'+
             '<button class="btn" id="rst-import">엑셀·CSV 가져오기</button>'+
-            '<input type="file" id="rst-file" accept=".xlsx,.xls,.csv" hidden>'+
+            '<input type="file" id="rst-file" accept=".xlsx,.xls,.csv" multiple hidden>'+
             '<button class="btn" id="rst-export">CSV 내보내기</button>'+
           '</div>'+
+          '<div id="rst-pre"></div>'+
           '<div class="rst-sum" id="rst-sum"></div>'+
           '<div class="rst-tablewrap"><table class="rst-tbl" id="rst-tbl"></table></div>'+
         '</div>';
@@ -65651,7 +65661,7 @@ if (EMBEDDED) {
       const list=filtered();
       let h='<thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>성별</th><th></th></tr></thead><tbody>';
       if(!list.length){
-        h+='<tr><td colspan="6" class="rst-empty">'+(query?'검색 결과가 없습니다.':'아직 명단이 없습니다. [＋ 행 추가] 또는 [엑셀·CSV 가져오기]로 채워 주세요.')+'</td></tr>';
+        h+='<tr><td colspan="6" class="rst-empty">'+(query?'검색 결과가 없습니다.':'아직 명단이 없습니다. [＋ 행 추가] 또는 [엑셀·CSV 가져오기]로 채워 주세요. 학교 반편성 파일은 1·2·3학년을 한꺼번에 골라도 됩니다.')+'</td></tr>';
       }else{
         list.forEach(s=>{
           h+='<tr data-id="'+s.id+'">'+
@@ -65730,15 +65740,108 @@ if (EMBEDDED) {
     }
 
     // ----- 엑셀·CSV 가져오기 (반·번호·학번·이름·성별 자동 인식, 없으면 학번에서 파생) -----
-    function onImport(e){
-      const f=e.target.files&&e.target.files[0]; if(!f)return;
-      const rd=new FileReader();
-      rd.onload=()=>{ try{ importBuf(rd.result); }catch(err){ alert('명단을 읽지 못했습니다.\n'+((err&&err.message)||err)); } e.target.value=''; };
-      rd.onerror=()=>{ alert('파일을 읽지 못했습니다.'); e.target.value=''; };
-      rd.readAsArrayBuffer(f);
+    async function onImport(e){
+      const files=[...(e.target.files||[])]; e.target.value=''; if(!files.length)return;
+      const got=[], bad=[];
+      for(const f of files){
+        try{ const buf=await f.arrayBuffer(), list=parseList(buf,{name:f.name,grade:files.length===1?grade:''}); got.push({file:f.name,list:list}); }
+        catch(err){ bad.push(f.name+': '+((err&&err.message)||err)); }
+      }
+      if(files.length===1&&got.length&&!got[0].list.block){ try{ importBuf(got[0].list); }catch(err){ alert('명단을 읽지 못했습니다.\n'+((err&&err.message)||err)); } return; }
+      got.filter(x=>!x.list.block).forEach(x=>bad.push(x.file+': 반별로 나란히 적힌 반편성 양식이 아닙니다. 이 파일은 학년을 고른 뒤 하나만 가져와 주세요.'));
+      preview(got.filter(x=>x.list.block),bad);
+    }
+
+    /* ---- 학교 반편성 양식(1반·2반…이 옆으로 나란한 표) ----
+       반 제목 줄에서 반마다 열 범위를 잡고, 그 안의 번호·이름 열을 읽는다. 이름 열에 제목이 없어도 된다. */
+    function parseBlocks(rows){
+      const banOf=c=>{ const m=/^(\d{1,2})\s*반$/.exec(cellv(c)); return m?String(+m[1]):''; };
+      const hangul=v=>/^[가-힣]{2,}/.test(v);
+      for(let i=0;i<Math.min(rows.length,15);i++){
+        const r=rows[i]||[], blocks=[]; for(let c=0;c<r.length;c++){ const b=banOf(r[c]); if(b)blocks.push({ban:b,from:c}); }
+        if(blocks.length<2||new Set(blocks.map(b=>b.ban)).size!==blocks.length)continue;
+        const width=rows.reduce((m,x)=>Math.max(m,(x||[]).length),0);
+        let hi=-1; for(let k=i+1;k<Math.min(rows.length,i+6)&&hi<0;k++)if((rows[k]||[]).filter(c=>/번\s*호$/.test(cellv(c))).length>=blocks.length)hi=k;
+        if(hi<0)continue;
+        const out=[], notes=[], gap=Math.min(...blocks.slice(1).map((b,n)=>b.from-blocks[n].from));
+        blocks.forEach((b,n)=>{
+          const to=n+1<blocks.length?blocks[n+1].from:Math.min(width,b.from+gap), cols=[]; for(let c=b.from;c<to;c++)cols.push(c);
+          const hd=c=>cellv((rows[hi]||[])[c]).replace(/\s/g,'');
+          const cNo=[cols.find(c=>/^(신|새)번호$/.test(hd(c))),cols.find(c=>/^번호$/.test(hd(c)))].find(c=>c!==undefined);
+          let cName=cols.find(c=>/^(이름|성명)$/.test(hd(c)));
+          if(cNo===undefined)return;
+          if(cName===undefined){ let best=0; cols.forEach(c=>{ if(c===cNo||hd(c))return; const k=rows.slice(hi+1).filter(x=>hangul(cellv((x||[])[c]))).length; if(k>best){ best=k; cName=c; } }); }
+          if(cName===undefined)return;
+          for(let k=hi+1;k<rows.length;k++){
+            const no=cellv((rows[k]||[])[cNo]), raw=cellv((rows[k]||[])[cName]); if(!/^\d{1,2}$/.test(no)||!+no||!hangul(raw))continue;
+            const note=(/[(（](.*?)[)）]/.exec(raw)||[])[1]||'';
+            let name=raw.replace(/[(（].*$/,'').replace(/\s+/g,''); const twin=/[A-Z]$/.test(name); name=name.replace(/[A-Z]$/,'');   // 홍길동B(부안) → 홍길동
+            if(note&&!twin)notes.push(b.ban+'반 '+(+no)+'번 '+name+': '+note);
+            out.push({ban:b.ban,no:String(+no),name:name});
+          }
+        });
+        if(out.length)return {list:out,notes:notes};
+      }
+      return null;
+    }
+    const gradeIn=t=>{ const m=/(?:^|\D)([1-3])\s*학년(?!도)/.exec(String(t||'')); return m?m[1]:''; };
+
+    /* ---- 가져오기 전 확인: 학년별로 무엇이 바뀌는지 보여 주고, 학번이 바뀌면 자료까지 옮기는 화면으로 보낸다 ---- */
+    let preTick=0;
+    async function preview(items,bad){
+      const box=content.querySelector('#rst-pre'), my=++preTick; if(!box)return;
+      box.innerHTML='<div class="rst-pre">지금 명렬표와 견주는 중…</div>';
+      const nm=v=>String(v||'').replace(/\s+/g,''), plans=[];
+      for(const x of items){
+        const g=x.list.grade, pl={g:g,file:x.file,list:x.list}; plans.push(pl);
+        if(!g){ pl.err='몇 학년 명단인지 알 수 없습니다. 파일 이름이나 제목에 ‘3학년’처럼 적어 주세요.'; continue; }
+        if(plans.some(q=>q!==pl&&q.g===g)){ pl.err=g+'학년 파일을 두 개 골랐습니다. 하나만 골라 주세요.'; continue; }
+        const seen=new Set(), dup=x.list.filter(s=>seen.has(s.hak)||!seen.add(s.hak)); if(dup.length){ pl.err='반·번호가 겹치는 학생이 있습니다: '+dup.map(s=>s.hak+' '+s.name).join(', '); continue; }
+        try{ pl.old=norm((await sv(g).load())||blank()); }catch(err){ pl.err='지금 명렬표를 불러오지 못해 바꾸지 않았습니다('+((err&&err.message)||err)+').'; continue; }
+        const cur=pl.old.students.filter(s=>cellv(s.hak)||nm(s.name)), byHak=new Map(cur.map(s=>[cellv(s.hak),s])), cnt={}, names=new Map();
+        x.list.forEach(s=>cnt[nm(s.name)]=(cnt[nm(s.name)]||0)+1); cur.forEach(s=>names.set(nm(s.name),(names.get(nm(s.name))||[]).concat(s)));
+        // 같은 학생인데 학번이 달라지는 경우(반이 바뀌었거나 30101 → 3101처럼 적는 방식이 바뀐 경우)
+        pl.move=x.list.filter(s=>{ const o=names.get(nm(s.name))||[]; return !o.some(q=>cellv(q.hak)===s.hak)&&(o.some(q=>sameHak(q.hak,s.hak))||o.length>0&&cnt[nm(s.name)]>=1); });
+        // 같은 학번을 다른 이름이 쓰게 되면, 그 학번의 예전 자료가 새 학생에게 붙는다
+        pl.taken=x.list.filter(s=>{ const o=byHak.get(s.hak); return o&&nm(o.name)&&nm(o.name)!==nm(s.name); });
+        pl.cur=cur; pl.add=x.list.filter(s=>!names.has(nm(s.name))).length; const now=new Set(x.list.map(s=>nm(s.name))); pl.gone=cur.filter(s=>!now.has(nm(s.name)));
+        pl.map=!!(pl.old.carried||pl.move.length||pl.taken.length);
+      }
+      if(my!==preTick||!box.isConnected)return;
+      const go=plans.filter(q=>!q.err&&!q.map);
+      box.innerHTML='<div class="rst-pre"><h3>반편성 파일을 읽었습니다</h3>'+
+        plans.map((q,i)=>{
+          const byBan={}; q.list.forEach(s=>byBan[s.ban]=(byBan[s.ban]||0)+1);
+          return '<div class="g"><b>'+(q.g?q.g+'학년':'학년 모름')+' '+q.list.length+'명</b> <span class="m">'+esc(q.file)+'</span><div>'+Object.keys(byBan).sort((a,b)=>a-b).map(b=>'<span class="rst-chip">'+b+'반 '+byBan[b]+'</span>').join(' ')+'</div>'+
+            '<div class="m">학번 예: '+q.list.slice(0,2).map(s=>esc(s.ban+'반 '+s.no+'번 '+s.name+' → '+(s.hak||'?'))).join(', ')+'</div>'+
+            (q.list.notes.length?'<div class="m">이름 옆 표시: '+esc(q.list.notes.join(', '))+' — 명단에는 이름만 넣습니다.</div>':'')+
+            (q.err?'<div class="e">'+esc(q.err)+'</div>':q.map?
+              '<div class="w">'+(q.move.length?'학번이 달라지는 학생이 '+q.move.length+'명 있습니다':q.taken.length?'지금 다른 학생이 쓰는 학번이 '+q.taken.length+'개 있습니다':'지금 명렬표는 작년 반·번호입니다')+'. 내신·지원·상담 자료가 학번으로 이어져 있어, 자료까지 새 학번으로 옮기는 <b>반 편성 반영</b>에서 넣어야 합니다.</div><div class="b"><button class="btn" data-map="'+i+'">'+q.g+'학년 반 편성 반영으로 이동</button></div>':
+              '<div class="m">'+(q.cur.length?'지금 '+q.cur.length+'명을 이 명단으로 바꿉니다. 새 학생 '+q.add+'명, 빠지는 학생 '+q.gone.length+'명'+(q.gone.length?'('+esc(q.gone.slice(0,10).map(s=>s.name||s.hak).join(', '))+(q.gone.length>10?' 외':'')+')':'')+'. 적어 둔 성별은 그대로 둡니다.':'지금 명단이 비어 있어 새로 넣습니다.')+'</div>')+'</div>'; }).join('')+
+        (bad.length?'<div class="g e">'+bad.map(esc).join('<br>')+'</div>':'')+
+        '<div class="b">'+(go.length?'<button class="btn" id="rst-pre-go" style="background:var(--accent-primary);color:#fff">'+go.map(q=>q.g+'학년').join('·')+' 명렬표에 넣기</button>':'')+'<button class="btn" id="rst-pre-x">닫기</button><span class="e" id="rst-pre-m" role="status"></span></div></div>';
+      box.querySelector('#rst-pre-x').onclick=()=>{ preTick++; box.innerHTML=''; };
+      box.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{ const q=plans[+b.dataset.map]; NewYear.openMap(q.g,q.list.map(s=>Object.assign({},s))); });
+      const g0=box.querySelector('#rst-pre-go'); if(g0)g0.onclick=async()=>{
+        box.querySelectorAll('button').forEach(b=>b.disabled=true); const m=box.querySelector('#rst-pre-m'), done=[]; m.textContent='저장 중…';
+        try{
+          for(const q of go){
+            const d=q.old, was=new Map(q.cur.map(s=>[cellv(s.hak),s]));
+            d.students=q.list.map(s=>{ const o=was.get(s.hak), keep=o&&nm(o.name)===nm(s.name)?o:null; return {id:keep?keep.id:d.seq++,ban:s.ban,no:s.no,hak:s.hak,name:s.name,sex:s.sex||(keep?keep.sex:'')||''}; });
+            d.updated=new Date().toISOString(); await sv(q.g).save(d); delete cache[q.g]; try{ localStorage.setItem(LKEY(q.g),JSON.stringify(d)); }catch(_){}
+            done.push(q.g+'학년 '+d.students.length+'명');
+          }
+        }catch(err){ if(box.isConnected){ m.textContent=(done.length?done.join(', ')+'은 넣었습니다. ':'')+'저장 실패: '+((err&&err.message)||err); box.querySelectorAll('button').forEach(b=>b.disabled=b.id==='rst-pre-go'); } return; }
+        const rest=plans.filter(q=>q.map&&!q.err);
+        if(!box.isConnected)return;
+        if(rest.length)await preview(rest.map(q=>({file:q.file,list:q.list})),[]); else box.innerHTML='';
+        const ok=document.createElement('div'); ok.className='rst-pre'; ok.setAttribute('role','status'); ok.textContent='✅ 명렬표에 넣었습니다: '+done.join(', '); box.prepend(ok);
+        if(!go.some(q=>q.g===grade)&&!rest.length){ grade=go[0].g; store.set('bago_roster_grade',grade); segPaint(); } loadGrade();
+      };
     }
     // 명단 파일 → [{ban,no,hak,name,sex}] (새 학년도 전환의 반 편성에서도 사용)
-    function parseList(buf){
+    function parseList(buf,opt){
+      opt=opt||{};
       if(!window.XLSX) throw new Error('엑셀 라이브러리를 불러오지 못했습니다.');
       const b=new Uint8Array(buf);
       const isZip=b.length>3&&b[0]===0x50&&b[1]===0x4B&&b[2]===0x03&&b[3]===0x04;
@@ -65746,8 +65849,18 @@ if (EMBEDDED) {
       let wb;
       if(isZip||isOle){ wb=XLSX.read(buf,{type:'array'}); }
       else{ let txt=new TextDecoder('utf-8').decode(b); if(txt.charCodeAt(0)===0xFEFF)txt=txt.slice(1); wb=XLSX.read(txt,{type:'string'}); }
-      const ws=wb.Sheets[wb.SheetNames[0]]; if(!ws) throw new Error('시트를 찾지 못했습니다.');
-      const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+      // 숨긴 시트는 뒤로 미룬다
+      const meta=(wb.Workbook&&wb.Workbook.Sheets)||[], order=wb.SheetNames.map((n,i)=>({n:n,hid:!!(meta[i]&&meta[i].Hidden)})).sort((a,b)=>a.hid-b.hid);
+      if(!order.length||!wb.Sheets[order[0].n]) throw new Error('시트를 찾지 못했습니다.');
+      const rowsOf=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+      for(const o of order){
+        if(o.hid&&order.some(x=>!x.hid))break;
+        const rs=rowsOf(o.n), b=parseBlocks(rs); if(!b)continue;
+        const g=gradeIn(rs.slice(0,6).map(x=>(x||[]).map(cellv).join(' ')).join(' '))||gradeIn(opt.name)||String(opt.grade||'');
+        const list=b.list.map(s=>({ban:s.ban,no:s.no,hak:g?makeHak(g,s.ban,s.no):'',name:s.name,sex:''}));
+        list.block=true; list.grade=g; list.notes=b.notes; return list;
+      }
+      const rows=rowsOf(order[0].n);
       // 머리글 행 찾기
       let hi=-1,cBan=-1,cNo=-1,cHak=-1,cName=-1,cSex=-1;
       for(let i=0;i<Math.min(rows.length,20);i++){
@@ -65791,9 +65904,8 @@ if (EMBEDDED) {
       if(!imported.length) throw new Error('학번·이름을 찾지 못했습니다.\n표에 ‘학번’, ‘이름(또는 성명)’ 머리글이 있는지 확인해 주세요.');
       return imported;
     }
-    function importBuf(buf){
+    function importBuf(imported){
       if(!loaded){ alert('명단을 먼저 불러온 뒤에 가져올 수 있습니다.'); return; }
-      const imported=parseList(buf);
       const hasData=data.students.some(s=>cellv(s.hak)||cellv(s.name));
       let replace=true;
       if(hasData) replace=confirm(imported.length+'명을 불러왔습니다.\n\n[확인] 기존 명단을 교체\n[취소] 기존 명단 뒤에 추가');
@@ -65803,7 +65915,7 @@ if (EMBEDDED) {
       alert(imported.length+'명을 '+(replace?'불러왔습니다.':'명단에 추가했습니다.')+(offline?'\n(로컬 미리보기 — 서버 저장은 배포 후 적용됩니다)':''));
     }
 
-    return { render, getStudents, parseList };
+    return { render, getStudents, parseList, makeHak, sameHak };
   })();
 
   /* ========================================================================
@@ -67401,7 +67513,7 @@ if (EMBEDDED) {
       const el=document.getElementById('s360-gicho-bd'); if(!el)return;
       const list=GichoSurvey.getUnlocked();
       if(list===null){ el.innerHTML='<div class="s360-muted">🔒 기초 조사서가 잠겨 있습니다. 위의 <b>기초 조사서 ›</b>에서 비밀번호로 잠금 해제한 뒤 이 화면을 다시 열면 요약이 표시됩니다.</div>'; return; }
-      const g=list.find(x=>String(x.hakbun||'')===String(s.hak));
+      const g=list.find(x=>Roster.sameHak(x.hakbun,s.hak));
       if(!g){ el.innerHTML='<div class="s360-muted">이 학생의 기초 조사서가 아직 작성되지 않았습니다.</div>'; return; }
       const univ=(g.univ||[]).filter(Boolean);
       const rows=[
@@ -69199,7 +69311,7 @@ if (EMBEDDED) {
       let gl=null; try{ gl=GichoSurvey.getUnlocked(); }catch(_){ }
       let gichoMini;
       if(gl===null){ gichoMini='<div class="db-mini"><b>🔒</b><small>기초조사서 잠김</small></div>'; }
-      else{ const set={}; gl.forEach(x=>{ set[String(x.hakbun||'')]=1; }); const miss=roster.filter(s=>!set[String(s.hak)]).length; gichoMini='<div class="db-mini'+(miss?' warn':'')+'"><b>'+miss+'</b><small>기초조사서 미작성</small></div>'; }
+      else{ const miss=roster.filter(s=>!gl.some(x=>Roster.sameHak(x.hakbun,s.hak))).length; gichoMini='<div class="db-mini'+(miss?' warn':'')+'"><b>'+miss+'</b><small>기초조사서 미작성</small></div>'; }
 
       let h='';
       // 카드1: 일정
@@ -69354,7 +69466,7 @@ if (EMBEDDED) {
       const noApply=roster.filter(s=>{ const a=apply[String(s.hak)]; return !(a && (a.susi||[]).concat(a.jeongsi||[]).some(e=>e.univ)); });
       // 3) 기초조사서 미작성
       let gichoMissing=null, gichoLocked=(gicho===null);
-      if(!gichoLocked){ const set={}; gicho.forEach(x=>{ set[String(x.hakbun||'')]=1; }); gichoMissing=roster.filter(s=>!set[String(s.hak)]); }
+      if(!gichoLocked)gichoMissing=roster.filter(s=>!gicho.some(x=>Roster.sameHak(x.hakbun,s.hak)));
       // 4) 야자 결석 주의(이번 달)
       const mon=ymd(new Date()).slice(0,7); const studs=(yaja&&yaja.students)||[]; const att=(yaja&&yaja.att)||{};
       const badY=studs.map(s=>{ let X=0; Object.keys(att).forEach(ds=>{ if(ds.slice(0,7)===mon && att[ds] && att[ds][s.id]==='X')X++; }); return {s:(byHak[String(s.hak)]||{name:s.name}), X:X}; }).filter(o=>o.X>=YAJA_THRESH).sort((a,b)=>b.X-a.X);
@@ -69963,7 +70075,7 @@ if (EMBEDDED) {
       const by={}, cnt={}; olds.forEach(o=>(by[nm(o.name)]=by[nm(o.name)]||[]).push(o)); news.forEach(n=>cnt[nm(n.name)]=(cnt[nm(n.name)]||0)+1);
       return news.map(n=>{
         const all=nm(n.name)?(by[nm(n.name)]||[]):[], ok=all.filter(o=>!(n.sex&&o.sex&&n.sex!==o.sex));
-        const same=all.find(o=>hk(o)===hk(n)); if(same)return {hak:hk(same),amb:false};
+        const same=all.find(o=>hk(o)===hk(n))||all.find(o=>Roster.sameHak(o.hak,n.hak)); if(same)return {hak:hk(same),amb:false};
         if(!all.length)return {hak:'',amb:false};
         if(all.length===1&&ok.length===1&&cnt[nm(n.name)]===1)return {hak:hk(ok[0]),amb:false};
         return {hak:'',amb:true,cands:all.map(hk)};
@@ -70109,15 +70221,18 @@ if (EMBEDDED) {
     }
 
     /* ---- ② 반 편성 ---- */
-    let mg='3';
+    let mg='3', handed=null;
     function drawMap(){
-      $('ny-body').innerHTML='<div class="ny-card"><h3>반 편성 반영</h3><p>새 학급 명단(학번·이름이 있는 엑셀·CSV)을 올리면 <b>이름으로 작년 학생과 짝지어</b> 내신·상담 기록 등을 새 학번으로 옮기고 명렬표를 새 명단으로 바꿉니다. 이름이 같은 학생은 직접 고르게 표시합니다.</p>'+
+      $('ny-body').innerHTML='<div class="ny-card"><h3>반 편성 반영</h3><p>새 학급 명단(학교 반편성 파일 또는 학번·이름이 있는 엑셀·CSV)을 올리면 <b>이름으로 작년 학생과 짝지어</b> 내신·상담 기록 등을 새 학번으로 옮기고 명렬표를 새 명단으로 바꿉니다. 이름이 같은 학생은 직접 고르게 표시합니다.</p>'+
         '<div class="ny-row"><label>학년 <select id="ny-g">'+['2','3','1'].map(g=>'<option value="'+g+'"'+(g===mg?' selected':'')+'>'+g+'학년</option>').join('')+'</select></label><input type="file" id="ny-file" accept=".xlsx,.xls,.csv"></div>'+
         '<div class="ny-row"><span class="ny-muted">이미 명렬표를 새 명단으로 바꾸었다면</span><button class="ny-btn sec" id="ny-cur">현재 명렬표로 맞추기</button></div><div id="ny-map"></div><div id="ny-prog"></div></div>';
       $('ny-g').onchange=e=>{ mg=e.target.value; $('ny-map').innerHTML=''; $('ny-file').value=''; };
-      $('ny-file').onchange=e=>{ const f=e.target.files[0]; if(f)f.arrayBuffer().then(b=>pair(Roster.parseList(b))).catch(mapErr); };
+      $('ny-file').onchange=e=>{ const f=e.target.files[0]; if(f)f.arrayBuffer().then(b=>pair(Roster.parseList(b,{name:f.name,grade:mg}))).catch(mapErr); };
       $('ny-cur').onclick=()=>pair(null).catch(mapErr);
+      if(handed){ const l=handed; handed=null; pair(l).catch(mapErr); }
     }
+    // 명렬표에서 읽은 반편성 명단을 넘겨받아 바로 짝짓기 화면을 연다
+    function openMap(g,list){ if(busy)return; mg=String(g); tab='map'; handed=list; const b=document.querySelector('.nav-item[data-id="new-year"]'); if(b)b.click(); }
     function mapErr(e){ const el=$('ny-map'); if(el)el.innerHTML='<p class="ny-err">'+esc((e&&e.message)||e)+'</p>'; }
     // 현재 명렬표에는 없지만 자료가 남아 있는 작년 학번(명렬표를 먼저 바꾼 경우)
     function orphans(g,cur,arRoster,dataRaws){ const have=new Set(cur.map(hk)), used=new Set(); dataRaws.forEach(r=>Object.keys(parse(r)||{}).forEach(h=>used.add(h))); return arRoster.filter(s=>hk(s)&&!have.has(hk(s))&&used.has(hk(s))); }
@@ -70131,7 +70246,7 @@ if (EMBEDDED) {
       news=news.map(s=>({ban:String(s.ban||''),no:String(s.no||''),hak:hk(s),name:String(s.name||'').trim(),sex:s.sex||''}));
       const no=news.filter(s=>!s.hak||!s.name); if(no.length)throw new Error('학번이나 이름이 빈 학생이 '+no.length+'명 있습니다. 명단을 고친 뒤 다시 올려 주세요.');
       const seen=new Set(), dup=news.filter(s=>seen.has(s.hak)||!seen.add(s.hak)); if(dup.length)throw new Error('학번이 겹치는 학생이 있습니다: '+dup.map(s=>s.hak+' '+s.name).join(', '));
-      const wrong=news.filter(s=>s.hak.length===5&&s.hak[0]!==g); if(wrong.length)throw new Error(g+'학년 학번이 아닌 학생이 '+wrong.length+'명 있습니다(예: '+wrong[0].hak+' '+wrong[0].name+'). 학년과 파일을 확인해 주세요.');
+      const wrong=news.filter(s=>/^\d{4,5}$/.test(s.hak)&&s.hak[0]!==g); if(wrong.length)throw new Error(g+'학년 학번이 아닌 학생이 '+wrong.length+'명 있습니다(예: '+wrong[0].hak+' '+wrong[0].name+'). 학년과 파일을 확인해 주세요.');
       const pools=[];
       if(!useCur&&cur.length)pools.push({olds:cur,label:'기존 학생'});
       if(orp.length)pools.push({olds:orp,label:'작년 학생'});
@@ -70204,7 +70319,7 @@ if (EMBEDDED) {
     }
     function pastXlsx(){ if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; } const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([HEAD].concat(prow.map(rowOf))),py+' '+pg+'학년'); XLSX.writeFile(wb,py+'학년도_'+pg+'학년_보관자료.xlsx'); }
 
-    return { render, isBusy:()=>busy, _t:{loadState,readLive,startRoll,doRoll,startUndo,doUndo,startMap,doMap,resume,match,orphans,guessEnding,state:()=>st} };
+    return { render, openMap, isBusy:()=>busy, _t:{loadState,readLive,startRoll,doRoll,startUndo,doUndo,startMap,doMap,resume,match,orphans,guessEnding,state:()=>st} };
   })();
 
   /* ========================================================
