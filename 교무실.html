@@ -67758,14 +67758,29 @@ if (EMBEDDED) {
       const f1='<tr><td class="lft" colspan="2">날짜별 출석(명)</td>'+D.map(dt=>'<td>'+dateAttCount(dt.id)+'</td>').join('')+'<td>—</td><td>—</td></tr>';
       const aa=avgOf(stuAttRate), ab=avgOf(stuAcc);
       const f2='<tr><td class="lft" colspan="2">날짜별 정답률 / 전체 평균</td>'+D.map(dt=>{ const a=dateAcc(dt); return '<td>'+(a==null?'—':a+'%')+'</td>'; }).join('')+'<td>'+(aa==null?'—':aa+'%')+'</td><td>'+(ab==null?'—':ab+'%')+'</td></tr>';
-      return bar+'<div class="lc-card"><div class="lc-tblwrap"><table class="lc-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+f1+f2+'</tfoot></table></div>'+
+      return bar+awardHTML()+'<div class="lc-card"><div class="lc-tblwrap"><table class="lc-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+f1+f2+'</tfoot></table></div>'+
         '<div class="lc-muted" style="margin-top:8px">정답률 = 출석한 날의 맞힌 개수 합 ÷ 문항 수 합. 출석률 = 출석일 ÷ 전체 진행일. (결석일은 정답률 계산에서 제외)</div></div>';
     }
     function wireBoard(){
       const x=document.getElementById('lc-xlsx'); if(x)x.onclick=exportXlsx;
       const c=document.getElementById('lc-csv'); if(c)c.onclick=exportCsv;
       const p=document.getElementById('lc-print'); if(p)p.onclick=printBoard;
+      const aw=document.getElementById('lc-award'); if(aw)aw.onclick=exportAward;
     }
+    function topList(){
+      return data.students.map(s=>({s:s, acc:stuAcc(s.hak), att:stuAttRate(s.hak), present:stuPresent(s.hak)}))
+        .filter(o=>o.acc!=null).sort((a,b)=>(b.acc-a.acc)||((b.att||0)-(a.att||0)));
+    }
+    function awardHTML(){
+      const tops=topList();
+      let h='<div class="lc-card"><div class="lc-bar" style="margin-bottom:10px"><b>🏆 우수자 TOP5</b> <span class="lc-sub">정답률 기준(동률 시 출석률)</span><span class="sp"></span><button class="pr" id="lc-award">⬇ 우수자 명단(엑셀)</button></div>';
+      if(!tops.length) return h+'<div class="lc-muted">아직 집계할 기록이 없습니다.</div></div>';
+      h+='<div class="lc-tblwrap"><table class="lc-t"><thead><tr><th>순위</th><th class="lft">반·번호</th><th class="lft">이름</th><th>정답률</th><th>출석률</th></tr></thead><tbody>'+
+        tops.slice(0,5).map((o,i)=>'<tr><td>'+(i+1)+'</td><td class="lft">'+esc((o.s.ban?o.s.ban+'반 ':'')+(o.s.no?o.s.no+'번':''))+'</td><td class="lft">'+esc(o.s.name||'')+'</td><td class="lc-hi">'+o.acc+'%</td><td>'+(o.att==null?'—':o.att+'%')+'</td></tr>').join('')+
+        '</tbody></table></div></div>';
+      return h;
+    }
+    function exportAward(){ if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; } const tops=topList(); const aoa=[['순위','반·번호','이름','정답률(%)','출석률(%)','출석일','전체일']].concat(tops.map((o,i)=>[i+1,(o.s.ban?o.s.ban+'반 ':'')+(o.s.no?o.s.no+'번':''),o.s.name||'',o.acc,(o.att==null?'':o.att),o.present,data.dates.length])); const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,grade+'학년 우수자'); XLSX.writeFile(wb,'영어듣기챌린지_우수자_'+grade+'학년_'+today()+'.xlsx'); }
 
     function buildAOA(){
       const D=data.dates;
@@ -67980,14 +67995,29 @@ if (EMBEDDED) {
       const f1='<tr><td class="lft" colspan="2">날짜별 출석(명)</td>'+D.map(dt=>'<td>'+dateAttCount(dt.id)+'</td>').join('')+'<td>—</td><td>—</td></tr>';
       const aa=avgOf(stuAttRate), ab=avgOf(stuAcc);
       const f2='<tr><td class="lft" colspan="2">날짜별 정답률 / 전체 평균</td>'+D.map(dt=>{ const a=dateAcc(dt); return '<td>'+(a==null?'—':a+'%')+'</td>'; }).join('')+'<td>'+(aa==null?'—':aa+'%')+'</td><td>'+(ab==null?'—':ab+'%')+'</td></tr>';
-      return bar+'<div class="vc-card"><div class="vc-tblwrap"><table class="vc-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+f1+f2+'</tfoot></table></div>'+
+      return bar+awardHTML()+'<div class="vc-card"><div class="vc-tblwrap"><table class="vc-t"><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+f1+f2+'</tfoot></table></div>'+
         '<div class="vc-muted" style="margin-top:8px">정답률 = 출석한 날의 맞힌 단어 합 ÷ 단어 수 합. 출석률 = 출석일 ÷ 전체 진행일. (결석일은 정답률 계산에서 제외)</div></div>';
     }
     function wireBoard(){
       const x=document.getElementById('vc-xlsx'); if(x)x.onclick=exportXlsx;
       const c=document.getElementById('vc-csv'); if(c)c.onclick=exportCsv;
       const p=document.getElementById('vc-print'); if(p)p.onclick=printBoard;
+      const aw=document.getElementById('vc-award'); if(aw)aw.onclick=exportAward;
     }
+    function topList(){
+      return data.students.map(s=>({s:s, acc:stuAcc(s.hak), att:stuAttRate(s.hak), present:stuPresent(s.hak)}))
+        .filter(o=>o.acc!=null).sort((a,b)=>(b.acc-a.acc)||((b.att||0)-(a.att||0)));
+    }
+    function awardHTML(){
+      const tops=topList();
+      let h='<div class="vc-card"><div class="vc-bar" style="margin-bottom:10px"><b>🏆 우수자 TOP5</b> <span class="vc-sub">정답률 기준(동률 시 출석률)</span><span class="sp"></span><button class="pr" id="vc-award">⬇ 우수자 명단(엑셀)</button></div>';
+      if(!tops.length) return h+'<div class="vc-muted">아직 집계할 기록이 없습니다.</div></div>';
+      h+='<div class="vc-tblwrap"><table class="vc-t"><thead><tr><th>순위</th><th class="lft">반·번호</th><th class="lft">이름</th><th>정답률</th><th>출석률</th></tr></thead><tbody>'+
+        tops.slice(0,5).map((o,i)=>'<tr><td>'+(i+1)+'</td><td class="lft">'+esc((o.s.ban?o.s.ban+'반 ':'')+(o.s.no?o.s.no+'번':''))+'</td><td class="lft">'+esc(o.s.name||'')+'</td><td class="vc-hi">'+o.acc+'%</td><td>'+(o.att==null?'—':o.att+'%')+'</td></tr>').join('')+
+        '</tbody></table></div></div>';
+      return h;
+    }
+    function exportAward(){ if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다.'); return; } const tops=topList(); const aoa=[['순위','반·번호','이름','정답률(%)','출석률(%)','출석일','전체일']].concat(tops.map((o,i)=>[i+1,(o.s.ban?o.s.ban+'반 ':'')+(o.s.no?o.s.no+'번':''),o.s.name||'',o.acc,(o.att==null?'':o.att),o.present,data.dates.length])); const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,grade+'학년 우수자'); XLSX.writeFile(wb,'영단어챌린지_우수자_'+grade+'학년_'+today()+'.xlsx'); }
 
     function buildAOA(){
       const D=data.dates;
@@ -68245,6 +68275,32 @@ if (EMBEDDED) {
      3학년부 · 대시보드 홈 — 오늘 한눈에 (일정·야자결석·지원현황·입력점검)
      여러 모듈의 공용 데이터를 읽어 요약만 보여 주고 바로가기 제공
      ======================================================== */
+  /* ========================================================
+     챌린지(영어 듣기·영단어) 공용 통계 헬퍼 — 홈 요약·할 일 연동에서 함께 사용
+     각 모듈과 동일한 산식: 출석률=출석일/전체일, 정답률=Σ맞힌/Σ총(출석·점수 있는 날만)
+     ======================================================== */
+  const ChallengeStats = (function(){
+    const DEFS=[{key:'listening',label:'영어 듣기',menu:'listening'},{key:'vocab',label:'영단어',menu:'vocab'}];
+    function statsOf(raw){
+      raw=raw||{};
+      const dates=Array.isArray(raw.dates)?raw.dates:[];
+      const students=Array.isArray(raw.students)?raw.students:[];
+      const rec=(raw.rec&&typeof raw.rec==='object')?raw.rec:{};
+      function recOf(hak,did){ const r=rec[String(hak)]; return (r&&r[did])?r[did]:null; }
+      const per=students.map(s=>{
+        let present=0,c=0,t=0;
+        dates.forEach(dt=>{ const r=recOf(s.hak,dt.id); const tot=+dt.total||0; if(r&&r.att==='O'){ present++; if(r.correct!=null&&tot>0){ c+=Math.min(r.correct,tot); t+=tot; } } });
+        const attRate=dates.length?Math.round(present/dates.length*1000)/10:null;
+        const acc=t?Math.round(c/t*1000)/10:null;
+        return { hak:s.hak, name:s.name, ban:s.ban, no:s.no, present:present, nDates:dates.length, absent:dates.length-present, attRate:attRate, acc:acc };
+      });
+      const avg=arr=>{ let s=0,n=0; arr.forEach(v=>{ if(v!=null){s+=v;n++;} }); return n?Math.round(s/n*10)/10:null; };
+      let lastDate=''; dates.forEach(d=>{ if(String(d.date)>lastDate)lastDate=String(d.date); });
+      return { nStudents:students.length, nDates:dates.length, lastDate:lastDate, avgAtt:avg(per.map(p=>p.attRate)), avgAcc:avg(per.map(p=>p.acc)), per:per };
+    }
+    return { DEFS, statsOf };
+  })();
+
   const Dashboard = (function(){
     const API='/api/calendar';
     const YAJA_THRESH=3;
@@ -68297,6 +68353,10 @@ if (EMBEDDED) {
       .db-links button{font-size:.82rem;font-weight:600;color:var(--accent-primary);background:transparent;border:0;cursor:pointer;font-family:inherit;padding:0}
       .db-links button:hover{text-decoration:underline}
       .db-muted{color:var(--text-muted);font-size:.86rem;line-height:1.6}
+      .db-chal{padding:9px 0;border-bottom:1px solid var(--panel-border)}
+      .db-chal:last-child{border-bottom:0}
+      .db-chal-t{display:flex;align-items:center;font-weight:600;color:var(--text-primary);font-size:.9rem;margin-bottom:8px}
+      .db-chal-t .db-go{margin-left:auto}
       @media(max-width:820px){.db-grid{grid-template-columns:1fr}}
       `;
       document.head.appendChild(st);
@@ -68331,12 +68391,15 @@ if (EMBEDDED) {
         api({action:'list',from:from,to:to}).then(j=>(j&&j.events)||[]).catch(()=>[]),
         kvGet('yaja_attend_'+g).catch(()=>null),
         kvGet('apply_'+g).catch(()=>null),
-        Roster.getStudents(g).catch(()=>[])
-      ]).then(([events,yaja,apply,roster])=>{ if(grade!==g)return; draw(events||[], yaja||{}, apply||{}, roster||[], from, to); });
+        Roster.getStudents(g).catch(()=>[]),
+        kvGet('listening_'+g).catch(()=>null),
+        kvGet('vocab_'+g).catch(()=>null)
+      ]).then(([events,yaja,apply,roster,listening,vocab])=>{ if(grade!==g)return; draw(events||[], yaja||{}, apply||{}, roster||[], from, to, {listening:listening,vocab:vocab}); });
     }
 
-    function draw(events, yaja, apply, roster, from, to){
+    function draw(events, yaja, apply, roster, from, to, chal){
       const grid=document.getElementById('db-grid'); if(!grid)return;
+      chal=chal||{};
       const mon=from.slice(0,7);
       // 일정
       const up=events.filter(e=>e.date>=from&&e.date<=to).sort((a,b)=>(String(a.date).localeCompare(String(b.date)))||(String(a.time||'').localeCompare(String(b.time||'')))).slice(0,7);
@@ -68373,6 +68436,18 @@ if (EMBEDDED) {
         '<div class="db-minis"><div class="db-mini'+(missingApply?' warn':'')+'"><b>'+missingApply+'</b><small>지원현황 미입력</small></div>'+gichoMini+'</div>'+
         '<div class="db-links"><button class="db-go" data-go="apply-track">지원 입력 ›</button><button class="db-go" data-go="gicho-survey">기초 조사서 ›</button><button class="db-go" data-go="student360">학생 통합 보기 ›</button></div>'+
       '</div>';
+      // 카드5: 챌린지 현황(영어 듣기·영단어)
+      const chalRows=ChallengeStats.DEFS.map(d=>{
+        const st=ChallengeStats.statsOf(chal[d.key]);
+        const body = st.nDates? ('<div class="db-minis">'+
+            '<div class="db-mini"><b>'+st.nStudents+'</b><small>참가</small></div>'+
+            '<div class="db-mini"><b>'+(st.lastDate?mmdd(st.lastDate):'–')+'</b><small>최근 회차</small></div>'+
+            '<div class="db-mini"><b>'+(st.avgAtt==null?'–':st.avgAtt+'%')+'</b><small>평균 출석률</small></div>'+
+            '<div class="db-mini"><b>'+(st.avgAcc==null?'–':st.avgAcc+'%')+'</b><small>평균 정답률</small></div>'+
+          '</div>') : '<div class="db-muted">아직 진행한 회차가 없습니다.</div>';
+        return '<div class="db-chal"><div class="db-chal-t">'+esc(d.label)+' 챌린지 <button class="db-go" data-go="'+d.menu+'">열기 ›</button></div>'+body+'</div>';
+      }).join('');
+      h+='<div class="db-card"><h3>🏆 챌린지 현황 <small>'+grade+'학년</small></h3>'+chalRows+'</div>';
       grid.innerHTML=h;
       grid.querySelectorAll('.db-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
     }
@@ -68389,6 +68464,7 @@ if (EMBEDDED) {
     const API='/api/calendar';
     const PASS=['최초합격','충원합격','등록'];
     const YAJA_THRESH=3;
+    const CHAL_ABSENT=3;   // 챌린지 불참(결석) 주의 기준 회수
     let curGroup=null, curItem=null;
     let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
 
@@ -68459,16 +68535,19 @@ if (EMBEDDED) {
       Promise.all([
         Roster.getStudents(g).catch(()=>[]),
         kvGet('apply_'+g).catch(()=>null),
-        kvGet('yaja_attend_'+g).catch(()=>null)
-      ]).then(([roster,apply,yaja])=>{
+        kvGet('yaja_attend_'+g).catch(()=>null),
+        kvGet('listening_'+g).catch(()=>null),
+        kvGet('vocab_'+g).catch(()=>null)
+      ]).then(([roster,apply,yaja,listening,vocab])=>{
         if(g!==grade)return;
         let gicho=null; try{ gicho=GichoSurvey.getUnlocked(); }catch(_){ }
-        draw(roster||[], apply||{}, yaja||{}, gicho);
+        draw(roster||[], apply||{}, yaja||{}, gicho, {listening:listening,vocab:vocab});
       });
     }
 
-    function draw(roster, apply, yaja, gicho){
+    function draw(roster, apply, yaja, gicho, chal){
       const body=document.getElementById('td-body'); if(!body)return;
+      chal=chal||{};
       const byHak={}; roster.forEach(s=>{ byHak[String(s.hak)]=s; });
       function chip(s, extra){ return '<span class="td-chip">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'(이름없음)'))+(extra?' <em>'+esc(extra)+'</em>':'')+'</span>'; }
 
@@ -68484,7 +68563,12 @@ if (EMBEDDED) {
       const mon=ymd(new Date()).slice(0,7); const studs=(yaja&&yaja.students)||[]; const att=(yaja&&yaja.att)||{};
       const badY=studs.map(s=>{ let X=0; Object.keys(att).forEach(ds=>{ if(ds.slice(0,7)===mon && att[ds] && att[ds][s.id]==='X')X++; }); return {s:(byHak[String(s.hak)]||{name:s.name}), X:X}; }).filter(o=>o.X>=YAJA_THRESH).sort((a,b)=>b.X-a.X);
 
-      const total=unreg.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length;
+      // 5) 챌린지 결석 주의(불참 CHAL_ABSENT회↑)
+      const chalBad=[];
+      ChallengeStats.DEFS.forEach(d=>{ const st=ChallengeStats.statsOf(chal[d.key]); st.per.forEach(p=>{ if(p.nDates>0 && p.absent>=CHAL_ABSENT){ const s=byHak[String(p.hak)]||{name:p.name,ban:p.ban,no:p.no}; chalBad.push({s:s, label:d.label, absent:p.absent}); } }); });
+      chalBad.sort((a,b)=>b.absent-a.absent);
+
+      const total=unreg.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length+chalBad.length;
       const sum=document.getElementById('td-sum'); if(sum) sum.innerHTML=total? ('확인할 일 <b>'+total+'</b>건') : '<b>모두 정리됨</b> 🎉';
 
       function card(ic,title,count,go,goLabel,inner){ return '<div class="td-card"><div class="td-h"><span class="td-ic">'+ic+'</span><b>'+title+'</b><span class="td-n'+(count?' on':'')+'">'+count+'</span>'+(go?'<button class="td-go" data-go="'+go+'">'+goLabel+' ›</button>':'')+'</div><div class="td-body">'+inner+'</div></div>'; }
@@ -68499,6 +68583,8 @@ if (EMBEDDED) {
           : (gichoMissing.length? '<div class="td-chips">'+gichoMissing.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 기초조사서가 작성되어 있습니다. 👍</div>'));
       h+=card('🌙','야자 결석 주의 (이번 달 '+YAJA_THRESH+'회↑)', badY.length, 'yaja-attend', '야자 출석부',
         badY.length? '<div class="td-chips">'+badY.map(o=>chip(o.s, '결석 '+o.X)).join('')+'</div>' : '<div class="td-ok">결석 '+YAJA_THRESH+'회 이상 학생이 없습니다. 👍</div>');
+      h+=card('🎧','챌린지 결석 주의 (불참 '+CHAL_ABSENT+'회↑)', chalBad.length, 'listening', '영어 듣기 챌린지',
+        chalBad.length? '<div class="td-chips">'+chalBad.map(o=>chip(o.s, o.label+' 불참 '+o.absent)).join('')+'</div>' : '<div class="td-ok">챌린지에 '+CHAL_ABSENT+'회 이상 빠진 학생이 없습니다. 👍</div>');
 
       body.innerHTML=h;
       body.querySelectorAll('.td-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
