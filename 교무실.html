@@ -117,6 +117,9 @@
       }); lrec[s.hak]=o; });
       kv['listening_3']=JSON.stringify({dates:ldates, students:lstud, rec:lrec});
 
+      // 메뉴 업데이트 표시(노란 점) 데모: 몇 개 메뉴를 '다른 선생님이 방금 수정'한 것처럼 보이게
+      (function(){ var n=Date.now(); kv['menu_signals']=JSON.stringify({ 'naesin_3':n-3600000, 'apply_3':n-7200000, 'counsel_3':n-1800000 }); })();
+
       // 정시 지원 관리(수능 성적 + 가·나·다군 후보)
       kv['jeongsi_plan_3']=JSON.stringify({
         '30101':{csat:{kor:{std:131,pct:94,grade:2},math:{std:137,pct:96,grade:1},eng:{grade:2},t1:{std:66,pct:90,grade:2},t2:{std:64,pct:85,grade:3},hist:{grade:2}},
@@ -164,12 +167,12 @@
       function evSave(a){ try{ localStorage.setItem(EV, JSON.stringify(a)); }catch(e){} }
       (function seed(){
         try{
-          var verChanged = localStorage.getItem('bago_demo_seeded')!=='9';
+          var verChanged = localStorage.getItem('bago_demo_seeded')!=='10';
           if(verChanged){
             var cur=kvAll(); Object.keys(kv).forEach(function(k){ if(cur[k]==null) cur[k]=kv[k]; }); kvSave(cur);
             if(!evAll()) evSave(events);
             ['bago_attend_grade','bago_as_grade','bago_s360_grade','bago_roster_grade','bago_apply_grade','bago_listening_grade'].forEach(function(k){ localStorage.setItem(k,'3'); });
-            localStorage.setItem('bago_demo_seeded','9');
+            localStorage.setItem('bago_demo_seeded','10');
           }
           /* 날짜 민감 데이터(일정·야자·방과후 출결)는 달이 바뀌면 오늘 기준으로 새로 고침 → 데모가 항상 '현재'로 보이게 */
           if(verChanged || localStorage.getItem('bago_demo_month')!==MON){
@@ -284,7 +287,8 @@
     }
     window.fetch = async function(input, init){
       var url = (typeof input === 'string') ? input : (input && input.url) || '';
-      if (window.__DEMO && window.__demoFetch){ var __dm = window.__demoFetch(url, init); if (__dm) return __dm; }  // 체험 모드: 가상 응답
+      var __sig = (window.__sigInfo) ? window.__sigInfo(url, init) : null;   // 저장(kv_set) 감지 → 변경 신호
+      if (window.__DEMO && window.__demoFetch){ var __dm = window.__demoFetch(url, init); if (__dm){ if (__sig && window.__bumpSignal) window.__bumpSignal(__sig.key); return __dm; } }  // 체험 모드: 가상 응답
       if (url.indexOf('/api/calendar') !== 0 && url.indexOf('/api/mock') !== 0) return raw(input, init);
       if (await checkReq()){ if (!window.__getAppKey()) await ensureKey(); }
       var res = await raw(input, withKeyInit(init));
@@ -292,6 +296,7 @@
         window.__setAppKey('');
         if (promptKey('비밀번호가 맞지 않습니다. 다시 입력하세요.')) res = await raw(input, withKeyInit(init));
       }
+      if (__sig && res && res.ok && window.__bumpSignal) window.__bumpSignal(__sig.key);
       return res;
     };
     // 페이지를 열 때 비밀번호가 필요하면 미리 받아둔다(불필요하면 아무 일도 없음).
@@ -466,6 +471,11 @@
       content:"";position:absolute;left:1.5rem;top:50%;transform:translateY(-50%);
       width:4px;height:4px;border-radius:50%;background:var(--accent-primary);
     }
+    /* 업데이트 알림(노란 점): 다른 선생님/다른 탭에서 내용이 바뀌면 메뉴 옆에 표시 */
+    .nav-group-head{position:relative;}
+    @keyframes bagoNavPulse{0%{box-shadow:0 0 0 0 rgba(245,158,11,.5);}70%{box-shadow:0 0 0 4px rgba(245,158,11,0);}100%{box-shadow:0 0 0 0 rgba(245,158,11,0);}}
+    .nav-item.has-update::after{content:"";position:absolute;top:50%;right:.7rem;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#f59e0b;animation:bagoNavPulse 1.8s ease-out infinite;}
+    .nav-group-head.has-update::after{content:"";position:absolute;top:50%;right:1.7rem;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#f59e0b;animation:bagoNavPulse 1.8s ease-out infinite;}
     .nav-empty{color:var(--text-muted);font-size:.78rem;padding:.4rem .7rem .5rem 2.5rem;font-style:italic;}
 
     /* 단일 항목(진학) */
@@ -63206,13 +63216,13 @@ if (EMBEDDED) {
           head.classList.add('direct');
           head.dataset.id=g.direct.id;
           head.innerHTML=`<span class="ico">${g.icon}</span><span>${g.group}</span>`;
-          head.onclick=()=>{ selectWorkItem(g,g.direct); setActive(head); closeMobile(); };
+          head.onclick=()=>{ selectWorkItem(g,g.direct); setActive(head); closeMobile(); window.__menuSeen&&window.__menuSeen(g.direct.id); };
           groupEl.appendChild(head);
           nav.appendChild(groupEl);
           return;
         }
         head.innerHTML=`<span class="ico">${g.icon}</span><span>${g.group}</span><span class="caret">▶</span>`;
-        head.onclick=()=>groupEl.classList.toggle('open');
+        head.onclick=()=>{ groupEl.classList.toggle('open'); window.__paintMenuDots&&window.__paintMenuDots(); };
         const sub=document.createElement('div');
         sub.className='nav-sub';
         if(g.items.length===0){
@@ -63223,7 +63233,7 @@ if (EMBEDDED) {
           g.items.forEach(it=>{
             const b=document.createElement('button');
             b.className='nav-item';b.textContent=it.name;b.dataset.id=it.id;
-            b.onclick=()=>{ selectWorkItem(g,it); setActive(b); closeMobile(); };
+            b.onclick=()=>{ selectWorkItem(g,it); setActive(b); closeMobile(); window.__menuSeen&&window.__menuSeen(it.id); };
             sub.appendChild(b);
           });
         }
@@ -63241,6 +63251,7 @@ if (EMBEDDED) {
         nav.appendChild(b);
       });
     }
+    window.__paintMenuDots&&window.__paintMenuDots();
   }
 
   function setActive(el){
@@ -63251,6 +63262,109 @@ if (EMBEDDED) {
     nav.querySelectorAll('.nav-flat.flat-active').forEach(n=>n.classList.remove('flat-active'));
     if(el) el.classList.add('flat-active');
   }
+
+  /* ---------- 메뉴 업데이트 표시(노란 점) ----------
+     다른 선생님이 저장하거나 다른 탭에서 내용이 바뀌면 해당 메뉴 옆에 노란 점을 켠다.
+     원리: 모든 저장(kv_set)이 지나는 중앙 window.fetch 래퍼가 변경을 감지해
+     공용 kv 'menu_signals'={데이터키:저장시각} 에 기록(모듈 수정 불필요).
+     각 브라우저는 주기적으로 이 값을 읽어, 내가 그 메뉴를 마지막으로 연 시각
+     (localStorage bago_mseen_*)보다 나중이면 점을 켠다. 내가 한 저장은 바로
+     '본 것'으로 처리하므로 내 화면엔 점이 생기지 않는다. */
+  (function(){
+    const SIGKEY='menu_signals';
+    function keyToMenus(key){
+      if(/^naesin_/.test(key)) return ['naesin'];
+      if(/^listening_/.test(key)) return ['listening'];
+      if(/^yaja_attend_/.test(key) || key==='yaja_2027') return ['yaja-attend'];
+      if(/^roster_/.test(key)) return ['roster'];
+      if(/^as_tt_/.test(key)) return ['as-timetable','as-attend'];
+      if(/^apply_/.test(key)) return ['apply-track'];
+      if(/^counsel_/.test(key)) return ['counsel'];
+      if(/^s360_notes_/.test(key)) return ['student360','counsel'];
+      if(key==='gicho_survey_v1') return ['gicho-survey'];
+      if(key==='academic_schedule') return ['schedule'];
+      if(key==='curriculum') return ['curr-student'];
+      return [];
+    }
+    let signals={};        // {dataKey: ts}  최근 서버 값 캐시
+    let updated={};        // {menuId: ts}   아직 안 본 변경
+    window.__menuSignals=signals; window.__menuUpdated=updated;
+
+    function seenOf(k){ try{ return +(localStorage.getItem('bago_mseen_'+k)||0); }catch(e){ return 0; } }
+    function setSeen(k,ts){ try{ localStorage.setItem('bago_mseen_'+k, String(ts)); }catch(e){} }
+
+    function recompute(){
+      const out={};
+      Object.keys(signals).forEach(function(k){
+        const ts=+signals[k]||0; if(!ts) return;
+        if(ts>seenOf(k)){ keyToMenus(k).forEach(function(m){ out[m]=Math.max(out[m]||0,ts); }); }
+      });
+      updated=out; window.__menuUpdated=updated; paint();
+    }
+    function paint(){
+      try{
+        const navEl=document.getElementById('nav'); if(!navEl) return;
+        navEl.querySelectorAll('.nav-item').forEach(function(b){ b.classList.toggle('has-update', !!updated[b.dataset.id]); });
+        navEl.querySelectorAll('.nav-group').forEach(function(g){
+          let any=false; g.querySelectorAll('.nav-item').forEach(function(b){ if(updated[b.dataset.id]) any=true; });
+          const head=g.querySelector('.nav-group-head');
+          if(head) head.classList.toggle('has-update', any && !g.classList.contains('open'));
+        });
+      }catch(e){}
+    }
+    window.__paintMenuDots=paint;
+
+    // 메뉴를 열면 그 메뉴에 연결된 모든 데이터키를 '지금 봤음'으로 기록 → 점 제거
+    window.__menuSeen=function(menuId){
+      const now=Date.now();
+      Object.keys(signals).forEach(function(k){ if(keyToMenus(k).indexOf(menuId)>=0) setSeen(k, Math.max(+signals[k]||0, now)); });
+      recompute();
+    };
+
+    // 중앙 fetch 래퍼가 호출: 저장(kv_set) 감지 정보 반환
+    window.__sigInfo=function(url, init){
+      try{
+        if(String(url).indexOf('/api/calendar')!==0) return null;
+        const method=((init&&init.method)||'GET').toUpperCase(); if(method!=='POST') return null;
+        let bd={}; try{ bd=JSON.parse((init&&init.body)||'{}'); }catch(e){ return null; }
+        let sp; try{ sp=new URL(url, location.origin).searchParams; }catch(e){ sp=new URLSearchParams(); }
+        const action=sp.get('action')||bd.action||''; if(action!=='kv_set') return null;
+        const key=bd.key||sp.get('key')||''; if(!key||key===SIGKEY) return null;
+        if(keyToMenus(key).length===0) return null;
+        return {key:key};
+      }catch(e){ return null; }
+    };
+    // 저장 성공 직후 호출: 내 변경을 신호로 올리되 '내가 본 것'으로도 표시
+    window.__bumpSignal=function(key){
+      try{
+        const ts=Date.now();
+        signals[key]=ts; setSeen(key, ts); recompute();
+        fetch('/api/calendar?action=kv_get&key='+SIGKEY).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+          let cur={}; try{ cur=(j&&j.value)?JSON.parse(j.value):{}; }catch(e){ cur={}; }
+          if((+cur[key]||0) < ts) cur[key]=ts;
+          return fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'kv_set',key:SIGKEY,value:JSON.stringify(cur)})});
+        }).catch(function(){});
+      }catch(e){}
+    };
+
+    function readSignals(){
+      if(window.__DEMO) return fetch('/api/calendar?action=kv_get&key='+SIGKEY).then(function(r){ return r.ok?r.json():null; });
+      const k=(window.__getAppKey&&window.__getAppKey())||'';
+      const raw=window.__rawFetch||fetch;   // 폴링은 원시 fetch 사용 → 비밀번호 창을 띄우지 않음
+      return raw('/api/calendar?action=kv_get&key='+SIGKEY, k?{headers:{'x-app-key':k}}:undefined).then(function(r){ return (r&&r.ok)?r.json():null; });
+    }
+    function poll(){
+      readSignals().then(function(j){
+        if(!j) return; let v={}; try{ v=(j.value)?JSON.parse(j.value):{}; }catch(e){ v={}; }
+        Object.keys(signals).forEach(function(k){ if(!(k in v) || (+signals[k]||0)>(+v[k]||0)) v[k]=signals[k]; }); // 내 최신 기록 보존
+        signals=v; window.__menuSignals=signals; recompute();
+      }).catch(function(){});
+    }
+    window.__pollMenuSignals=poll;
+    setTimeout(poll, 2500);
+    setInterval(poll, 45000);
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden) poll(); });
+  })();
 
   // 진학 탭 전환: iframe이 준비됐으면 postMessage, 아니면 src로 지정
   function openAdmissionTab(tab){
