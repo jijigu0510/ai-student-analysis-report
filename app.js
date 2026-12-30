@@ -15887,6 +15887,19 @@ ${univPromptSupplement}
     };
   }
 
+  // 수능 최저 자동 점검(csat-check.js)이 쓰는 모의고사 등급. 한 번 읽은 자료를 다시 쓴다.
+  let _mockScoresPromise = null;
+  window.__loadMockScores = function (force) {
+    if (!force && compareGlobalData && compareGlobalData.mock && compareGlobalData.mock.length) return Promise.resolve(compareGlobalData.mock);
+    if (force || !_mockScoresPromise) {
+      _mockScoresPromise = fetchMockDataViaGviz()
+        .catch(() => fetchGpaMockJsonp(DEFAULT_GPA_GAS_URL, { action: 'getStudentData' }))
+        .then(d => { if (!d || d.error || !Array.isArray(d.mock)) throw new Error((d && d.error) || '응답에 성적이 없습니다.'); return d.mock; });
+      _mockScoresPromise.catch(() => { _mockScoresPromise = null; });
+    }
+    return _mockScoresPromise;
+  };
+
   async function initGpaMockCompare() {
     if (isCompareInitialized) return;
 
