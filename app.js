@@ -5417,8 +5417,6 @@ ${lines.join('\n')}
   // ===================== 생기부 PDF 통합 업로드 =====================
   // 나이스 '학교생활세부사항기록부' PDF 1개에서 이수과목·세특·창체·행특을 추출한다.
   // 주민등록번호·주소 등 개인식별정보는 애초에 수집하지 않는다.
-  const recordPdfUpload = document.getElementById("record-pdf-upload");
-  const recordPdfStatus = document.getElementById("record-pdf-status");
 
   // PDF를 행(y좌표) 단위로 묶고, 각 행의 조각을 x좌표 순으로 정렬해 반환
   async function srReadRows(file) {
@@ -5692,13 +5690,6 @@ ${lines.join('\n')}
     if (numberInput) numberInput.value = rec.number || "";
     if (nameInput) nameInput.value = rec.name || "";
 
-    if (studentSelect && rec.name) {
-      const label = `${rec.grade || "?"}학년 ${rec.klass || "?"}반 ${rec.number || "?"}번 ${rec.name} (PDF)`;
-      let opt = Array.from(studentSelect.options).find(o => o.value === "__pdf__");
-      if (!opt) { opt = document.createElement("option"); opt.value = "__pdf__"; studentSelect.appendChild(opt); }
-      opt.textContent = label;
-      studentSelect.value = "__pdf__";
-    }
     window.currentStudentSubjects = rec.courses.map(c => c.subject);
     if (typeof renderCourseTable === "function") {
       try {
@@ -5709,30 +5700,6 @@ ${lines.join('\n')}
         })));
       } catch (e) { console.warn("[생기부 PDF] 표 렌더 건너뜀", e); }
     }
-  }
-
-  if (recordPdfUpload) {
-    recordPdfUpload.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const setStatus = (msg, color) => {
-        if (!recordPdfStatus) return;
-        recordPdfStatus.textContent = msg;
-        recordPdfStatus.style.color = color || "var(--text-secondary)";
-      };
-      setStatus("PDF를 읽는 중입니다...");
-      try {
-        const rec = await srParseRecordPdf(file);
-        srApplyRecord(rec);
-        try { await StorageManager.save("individualPdfRecord", rec); } catch (_) {}   // 로컬 저장(새로고침 후 복원)
-        setStatus(`✅ ${rec.name || "학생"} — 이수과목 ${rec.courses.length}개 · 세특 ${rec.setuk.length}건 · 창체 ${rec.creative.length}건 · 행특 ${rec.behavior.length}건을 불러왔습니다. (브라우저에 저장됨 · 주민등록번호·주소는 수집하지 않음)`, "#7ddc9a");
-      } catch (err) {
-        console.error("[생기부 PDF]", err);
-        setStatus("❌ " + err.message, "#ff8888");
-      } finally {
-        e.target.value = "";
-      }
-    });
   }
 
   // 면접 문항 생성 탭에서도 같은 파서로 생기부 PDF를 직접 받는다.
@@ -5807,154 +5774,286 @@ ${lines.join('\n')}
     });
   }
 
+  // ===================== 학생부 자료 (모의서류평가 탭) =====================
+  // 엑셀 학생은 이름, PDF 학생은 '__pdf__:학번·이름'을 목록 값으로 쓴다.
+  let indPdfRecords = [];
+  window.getIndPdfRecord = v => indPdfRecords.find(r => pdfKey(r) === v) || null;
+  function pdfKey(r) { return "__pdf__:" + [r.grade, r.klass, r.number, r.name].join("-"); }
+  function hakLabel(g, c, n, name) {
+    return [g && g + "학년", c && c + "반", n && n + "번", name].filter(Boolean).join(" ");
+  }
+
+  function renderStudentOptions() {
+    if (!studentSelect) return;
+    const cur = studentSelect.value;
+    studentSelect.innerHTML = "";
+    const add = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; studentSelect.appendChild(o); return o; };
+    const ph = add("", students.length || indPdfRecords.length ? "학생을 선택하세요" : "학생부를 올리면 목록이 나타납니다");
+    ph.disabled = true; ph.selected = true;
+    students.forEach(s => {
+      const o = add(s.name, hakLabel(s.grade, s.class, s.number, s.name));
+      o.dataset.grade = s.grade || ""; o.dataset.class = s.class || ""; o.dataset.number = s.number || "";
+    });
+    indPdfRecords.forEach(r => add(pdfKey(r), hakLabel(r.grade, r.klass, r.number, r.name) + " (PDF)"));
+    if (cur && Array.from(studentSelect.options).some(o => o.value === cur)) studentSelect.value = cur;
+  }
+
+  // 학생을 바꾸면 앞 학생의 자료를 먼저 모두 비운다(섞이면 엉뚱한 학생부로 분석된다)
+  function applyStudent(value) {
+    [gradeInput, classInput, numberInput, nameInput, coursesInput, achievementOnlyInput, averageGradeInput,
+      document.getElementById("average-formula"), subjectInput, creativeInput, behaviorInput].forEach(el => { if (el) el.value = ""; });
+    const table = document.getElementById("course-table-container");
+    if (table) table.innerHTML = "";
+    window.currentStudentSubjects = [];
+    const rec = window.getIndPdfRecord(value);
+    if (rec) {
+      srApplyRecord(rec);
+    } else if (value) {
+      const o = Array.from(studentSelect.options).find(x => x.value === value);
+      if (gradeInput) gradeInput.value = o?.dataset.grade || "";
+      if (classInput) classInput.value = o?.dataset.class || "";
+      if (numberInput) numberInput.value = o?.dataset.number || "";
+      if (nameInput) nameInput.value = value;
+      if (globalCourseJson) extractCourseData(globalCourseJson, value, true);
+      if (globalBatchJsons.length) extractBatchData(globalBatchJsons, value);
+      // 이수과목 파일이 없을 때만 수시진학관리의 일반등급을 대신 보여 준다
+      const m = !coursesInput?.value && pfStudents.find(s => s.name === value);
+      const g = m && [m.genGrade && m.genGrade !== "-" ? m.genGrade : "", m.genGrade5 && m.genGrade5 !== "-" ? m.genGrade5 + "(5등급)" : ""].filter(Boolean).join(" / ");
+      if (g && averageGradeInput) averageGradeInput.value = g;
+    }
+    updateRecordSummary();
+  }
+
+  const batchKind = rows => {
+    // 제목과 머리글만 본다(본문에도 '영역' 같은 말이 나온다)
+    const sq = r => (r || []).join("").replace(/\s+/g, ""), top = (rows || []).slice(0, 20);
+    const hi = top.findIndex(r => /성명|이름/.test(sq(r)));
+    const t = top.slice(0, hi < 0 ? 3 : hi + 1).map(sq).join("");
+    return /행동특성|종합의견/.test(t) ? "행특" : /세부능력/.test(t) ? "교과 세특" : /창의적체험활동|영역/.test(t) ? "창체" : "교과 세특";
+  };
+
+  function updateRecordSummary() {
+    const who = document.getElementById("mr-who");
+    if (!who) return;
+    const opt = studentSelect?.selectedOptions[0], picked = !!(opt && opt.value);
+    who.textContent = picked ? opt.textContent : "아직 고른 학생이 없습니다";
+    [["subject", subjectInput], ["creative", creativeInput], ["behavior", behaviorInput]].forEach(([k, el]) => {
+      const b = document.getElementById("ind-trigger-" + k), n = (el?.value || "").replace(/\s/g, "").length;
+      b.disabled = !n;
+      b.querySelector(".status-text").textContent = n ? n.toLocaleString() + "자 보기" : "없음";
+    });
+    const n = document.querySelectorAll("#course-table-container .course-item").length;
+    document.getElementById("mr-course-n").textContent = n ? n + "과목" : picked ? "자료 없음" : "";
+    if (!n) document.getElementById("course-table-container").innerHTML = "";
+
+    const kinds = new Set(globalBatchJsons.map(b => batchKind(b.jsonData)));
+    const ul = document.getElementById("record-loaded");
+    ul.innerHTML = "";
+    const chip = (on, text) => { const li = document.createElement("li"); li.className = on ? "on" : ""; li.textContent = text; ul.appendChild(li); };
+    if (indPdfRecords.length) chip(true, "PDF " + indPdfRecords.length + "명");
+    if (students.length || globalCourseJson || kinds.size) {
+      chip(!!students.length, students.length ? "학생 명단 " + students.length + "명" : "학생 명단 없음");
+      chip(!!globalCourseJson, globalCourseJson ? "이수 과목" : "이수 과목 없음");
+      ["교과 세특", "창체", "행특"].forEach(k => chip(kinds.has(k), kinds.has(k) ? k : k + " 없음"));
+    }
+    updateNeed();
+  }
+
+  const hasRecord = () => [coursesInput, subjectInput, creativeInput, behaviorInput].some(el => el && el.value.trim());
+  function updateNeed() {
+    const el = document.getElementById("mr-need");
+    if (!el) return;
+    const need = [];
+    if (!hasRecord()) need.push("학생부");
+    if (!universitySelect?.value || !majorSelect?.value) need.push("대학·학과");
+    if (!apiKeyInput?.value.trim()) need.push("API 키(화면 위쪽)");
+    const t = need.length ? "아직 필요한 것: " + need.join(", ") : "";
+    if (el.textContent !== t) el.textContent = t;
+  }
+  ["input", "change", "click"].forEach(ev => document.addEventListener(ev, () => setTimeout(updateNeed, 0)));
+
+  async function readRows(file, firstOnly) {
+    const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: "array" });
+    return [].concat(...wb.SheetNames.slice(0, firstOnly ? 1 : undefined).map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1 })));
+  }
+
+  // 성명 열이 있는 표에서 학생 명단을 뽑는다
+  function parseRoster(rows) {
+    const sq = c => String(c ?? "").replace(/\s+/g, "");
+    const hi = rows.slice(0, 20).findIndex(r => r && /성명|이름/.test(sq(r.join(""))));
+    if (hi < 0) return [];
+    const head = Array.from(rows[hi], sq);
+    const nameCol = head.findIndex(c => /성명|이름/.test(c)), col = k => head.indexOf(k);
+    const g = col("학년"), c = col("반"), n = head.findIndex(x => x.includes("번호")), h = head.findIndex(x => x.includes("학번"));
+    const num = (r, i) => i < 0 ? "" : String(r[i] ?? "").replace(/[^0-9]/g, "");
+    return rows.slice(hi + 1).map(r => {
+      const name = String(r?.[nameCol] ?? "").trim();
+      if (!name || /^(성명|이름|undefined)$/.test(sq(name))) return null;
+      const s = { name, grade: num(r, g), class: num(r, c), number: num(r, n) }, hak = num(r, h);
+      if (hak.length >= 4) {
+        s.grade = s.grade || hak[0];
+        s.class = s.class || hak.substring(1, 3).replace(/^0+/, "");
+        s.number = s.number || hak.substring(3).replace(/^0+/, "");
+      }
+      return s;
+    }).filter(Boolean);
+  }
+
+  async function setRoster(list) {
+    students = list;
+    localStorage.setItem("individualStudentsData", JSON.stringify(students));
+    await StorageManager.save("individualStudents", students);
+    renderStudentOptions();
+    const hxView = document.getElementById("view-hexagon");
+    if (window.initHexagonTab && hxView && !hxView.classList.contains("hidden")) { try { window.initHexagonTab(); } catch (e) { /* ignore */ } }
+  }
+
+  // 양식(머리글)이 같은 이수과목 파일은 이어 붙이고, 다른 것은 쓰지 않고 돌려준다
+  async function setCourses(files) {
+    const headOf = rows => { const r = rows.slice(0, 15).find(x => x && x.some(c => /^(성명|이름)$/.test(String(c ?? "").replace(/\s+/g, "")))); return r ? Array.from(r, c => String(c ?? "").replace(/\s+/g, "")).join("|") : ""; };
+    let all = null, head = ""; const skipped = [];
+    for (const f of files) {
+      const rows = await readRows(f), h = headOf(rows);
+      if (!h || (all && h !== head)) { skipped.push(f.name); continue; }
+      all = (all || []).concat(rows); head = h;
+    }
+    if (all) {
+      globalCourseJson = all; window.spCourseJson = all;
+      await StorageManager.save("globalCourseJson", all);
+    }
+    return skipped;
+  }
+
+  // 새로 올린 종류만 바꾸고 나머지 종류는 그대로 둔다(세특을 올린 뒤 창체를 따로 올려도 남아 있게)
+  async function setBatch(files) {
+    const add = [];
+    for (const f of files) { const rows = await readRows(f); add.push({ fileName: f.name, jsonData: rows }); }
+    const kinds = new Set(add.map(a => batchKind(a.jsonData)));
+    globalBatchJsons = globalBatchJsons.filter(b => !kinds.has(batchKind(b.jsonData))).concat(add);
+    await StorageManager.save("globalBatchJsons", globalBatchJsons);
+  }
+
+  // 명단 파일을 올리지 않았으면 이수과목·세특 파일의 이름으로 명단을 만든다
+  async function deriveRoster() {
+    if (students.length && !students.every(s => s.derived)) return;
+    const seen = new Map();
+    [globalCourseJson].concat(globalBatchJsons.map(b => b.jsonData)).filter(Boolean).forEach(rows => parseRoster(rows).forEach(s => {
+      const o = seen.get(s.name);
+      if (!o) seen.set(s.name, { name: s.name, grade: "", class: s.class, number: s.number, derived: true });
+      else { o.class = o.class || s.class; o.number = o.number || s.number; }
+    }));
+    if (seen.size) await setRoster([...seen.values()]);
+  }
+
+  async function handleRecordFiles(list) {
+    const files = Array.from(list || []);
+    if (!files.length) return;
+    const drop = document.getElementById("record-drop"), box = document.getElementById("record-status");
+    const bad = [], got = [], g = { roster: [], course: [], batch: [] };
+    let lastPdf = null;
+    drop.classList.add("busy");
+    box.textContent = "파일을 읽는 중입니다…";
+    try {
+      for (const f of files) {
+        try {
+          if (/\.pdf$/i.test(f.name)) {
+            box.textContent = f.name + " 읽는 중입니다…";
+            const rec = await srParseRecordPdf(f);
+            if (!rec.name) rec.name = f.name.replace(/\.pdf$/i, "");
+            indPdfRecords = indPdfRecords.filter(r => pdfKey(r) !== pdfKey(rec)).concat(rec);
+            lastPdf = pdfKey(rec);
+          } else if (/\.xlsx?$/i.test(f.name)) {
+            const k = await classifyRecordFile(f);
+            if (g[k]) g[k].push(f); else bad.push(f.name + ": 학생부 자료로 보이지 않습니다");
+          } else bad.push(f.name + ": PDF와 엑셀(xlsx, xls)만 올릴 수 있습니다");
+        } catch (err) { console.error("[학생부 업로드]", err); bad.push(f.name + ": " + err.message); }
+      }
+      if (lastPdf) { await StorageManager.save("individualPdfRecords", indPdfRecords); renderStudentOptions(); }
+      const step = async (arr, fn) => { if (arr.length) try { await fn(); } catch (err) { console.error("[학생부 업로드]", err); bad.push(arr.map(f => f.name).join(", ") + ": 읽지 못했습니다 (" + err.message + ")"); } };
+      await step(g.roster, async () => {
+        const all = new Map();
+        for (const f of g.roster) {
+          const l = parseRoster(await readRows(f, true));
+          if (!l.length) bad.push(f.name + ": 학생 이름을 찾지 못했습니다");
+          l.forEach(s => all.set([s.grade, s.class, s.number, s.name].join("|"), s));
+        }
+        if (all.size) await setRoster([...all.values()]);
+      });
+      await step(g.course, async () => (await setCourses(g.course)).forEach(n => bad.push(n + ": 다른 이수과목 파일과 양식이 달라 쓰지 않았습니다")));
+      await step(g.batch, () => setBatch(g.batch));
+      if (g.course.length || g.batch.length) await deriveRoster();
+      const nPdf = files.filter(f => /\.pdf$/i.test(f.name)).length - bad.filter(b => /\.pdf: /i.test(b)).length;
+      if (nPdf) got.push("PDF " + nPdf + "개");
+      const nX = g.roster.length + g.course.length + g.batch.length;
+      if (nX) got.push("엑셀 " + nX + "개");
+
+      const has = v => v && Array.from(studentSelect.options).some(o => o.value === v);
+      const next = lastPdf || (has(studentSelect.value) ? studentSelect.value : students.length === 1 ? students[0].name : "");
+      if (next) studentSelect.value = next;
+      applyStudent(next);
+      saveState();
+    } finally {
+      drop.classList.remove("busy");
+      box.textContent = "";
+      const line = (t, cls) => { const p = document.createElement("div"); p.textContent = t; if (cls) p.className = cls; box.appendChild(p); };
+      if (got.length) line(got.join(", ") + "를 읽었습니다." + (studentSelect.value ? "" : " 아래에서 학생을 고르세요."));
+      bad.forEach(b => line(b, "bad"));
+    }
+  }
+
+  (function setupRecordUpload() {
+    const drop = document.getElementById("record-drop"), input = document.getElementById("record-files");
+    if (!drop || !input) return;
+    input.addEventListener("change", async () => { const f = Array.from(input.files); input.value = ""; await handleRecordFiles(f); });
+    let depth = 0;
+    drop.addEventListener("dragenter", e => { e.preventDefault(); depth++; drop.classList.add("over"); });
+    drop.addEventListener("dragover", e => e.preventDefault());
+    drop.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; drop.classList.remove("over"); } });
+    drop.addEventListener("drop", e => { e.preventDefault(); depth = 0; drop.classList.remove("over"); handleRecordFiles(e.dataTransfer.files); });
+    // 칸에서 Enter를 눌러도 분석이 시작되지 않게 한다
+    document.getElementById("major-search")?.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+    document.getElementById("strat-major-hint")?.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); window.analyzeAdmissionStrategy(); } });
+    updateRecordSummary();
+  })();
+
   if (excelUpload) {
-    excelUpload.addEventListener("change", (e) => {
+    excelUpload.addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async function (evt) {
-        try {
-          const workbook = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
-          const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
-          console.log("[excelUpload] Parsed jsonData from excel:", jsonData.slice(0, 10));
-          if (!studentSelect) return;
-          studentSelect.innerHTML = "<option value='' disabled selected>\ud559\uc0dd\uc744 \uc120\ud0dd\ud558\uc138\uc694</option>";
-          students = [];
-          let studentCount = 0;
-          let headerRowIndex = -1;
-          for (let i = 0; i < Math.min(jsonData.length, 20); i++) {
-            if (!jsonData[i]) continue;
-            const rowStr = jsonData[i].join("").replace(/\s+/g, "");
-            if (rowStr.includes("성명") || rowStr.includes("이름")) { headerRowIndex = i; break; }
-          }
-          if (headerRowIndex !== -1) {
-            const headerRow = jsonData[headerRowIndex];
-            const nameCol = headerRow.findIndex(c => c && (String(c).replace(/\s+/g, "").includes("성명") || String(c).replace(/\s+/g, "").includes("이름")));
-            const gradeCol = headerRow.findIndex(c => c && String(c).replace(/\s+/g, "") === "\ud559\ub144");
-            const classCol = headerRow.findIndex(c => c && String(c).replace(/\s+/g, "") === "\ubc18");
-            const numCol = headerRow.findIndex(c => c && String(c).replace(/\s+/g, "").includes("\ubc88\ud638"));
-            const hakbunCol = headerRow.findIndex(c => c && String(c).replace(/\s+/g, "").includes("\ud559\ubc88"));
-            for (let i = headerRowIndex + 1; i < jsonData.length; i++) {
-              const row = jsonData[i];
-              if (!row) continue;
-              let sName = nameCol !== -1 ? String(row[nameCol] || "").trim() : "";
-              if (!sName || sName === "undefined") continue;
-              let sGrade = gradeCol !== -1 ? String(row[gradeCol] || "").replace(/[^0-9]/g, "") : "";
-              let sClass = classCol !== -1 ? String(row[classCol] || "").replace(/[^0-9]/g, "") : "";
-              let sNum = numCol !== -1 ? String(row[numCol] || "").replace(/[^0-9]/g, "") : "";
-              if (hakbunCol !== -1 && row[hakbunCol]) {
-                let hakbun = String(row[hakbunCol]).replace(/[^0-9]/g, "");
-                if (hakbun.length >= 4) {
-                  if (!sGrade) sGrade = hakbun.substring(0, 1);
-                  if (!sClass) sClass = hakbun.substring(1, 3).replace(/^0+/, "");
-                  if (!sNum) sNum = hakbun.substring(3).replace(/^0+/, "");
-                }
-              }
-              const option = document.createElement("option");
-              option.value = sName;
-              option.dataset.grade = sGrade; option.dataset.class = sClass; option.dataset.number = sNum;
-              let label = [];
-              if (sGrade) label.push(sGrade + "\ud559\ub144");
-              if (sClass) label.push(sClass + "\ubc18");
-              if (sNum) label.push(sNum + "\ubc88");
-              label.push(sName);
-              option.textContent = label.join(" ");
-              studentSelect.appendChild(option);
-              students.push({ name: sName, grade: sGrade, class: sClass, number: sNum });
-              studentCount++;
-            }
-          }
-          if (studentCount > 0) {
-            localStorage.setItem("individualStudentsData", JSON.stringify(students));
-            await StorageManager.save("individualStudents", students); // redundant but safe
-            // \uc721\uac01\ud615 \ud0ed\uc774 \uc5f4\ub824 \uc788\uc73c\uba74 \ud559\uc0dd \ub4dc\ub86d\ub2e4\uc6b4 \uac31\uc2e0
-            const hxView = document.getElementById("view-hexagon");
-            if (window.initHexagonTab && hxView && !hxView.classList.contains("hidden")) {
-              try { window.initHexagonTab(); } catch (e) { /* ignore */ }
-            }
-            alert("\ucd1d " + studentCount + "\uba85\uc758 \uc778\uc801\uc0ac\ud56d\uc774 \ubd88\ub7ec\uc640\uc84c\uc2b5\ub2c8\ub2e4. \uc544\ub798\uc5d0\uc11c \ud559\uc0dd\uc744 \uc120\ud0dd\ud558\uc138\uc694.");
-            studentSelect.focus();
-          } else {
-            alert("\uc778\uc801\uc0ac\ud56d \ub370\uc774\ud130\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uac70\ub098 \ud574\ub2f9 \ud615\uc2dd\uc744 \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.");
-          }
-        } catch (error) { console.error(error); alert("\ud30c\uc77c \uc77d\ub294 \uc911 \uc624\ub958\uac00 \ubc1c\uc0dd\ud588\uc2b5\ub2c8\ub2e4."); }
-      };
-      reader.readAsArrayBuffer(file);
+      try {
+        const list = parseRoster(await readRows(file, true));
+        if (!list.length) { alert("인적사항에서 학생 이름을 찾지 못했습니다. 파일을 확인해 주세요."); return; }
+        await setRoster(list);
+        applyStudent(studentSelect.value);
+        alert("총 " + list.length + "명의 인적사항이 불러와졌습니다. 학생을 선택해 주세요.");
+      } catch (error) { console.error(error); alert("파일을 읽는 중 오류가 발생했습니다."); }
     });
   }
 
   if (studentSelect) {
     studentSelect.addEventListener("change", () => {
-      console.log("studentSelect change event triggered.");
+      // 앞 학생의 지원 전략이 새 학생 것으로 보이지 않게 지운다
+      lastStrategyData = null;
+      document.getElementById("strat-result-container").innerHTML = "";
+      document.getElementById("strat-pdf-btn").style.display = "none";
+      applyStudent(studentSelect.value);
       saveState();
-      const selected = studentSelect.options[studentSelect.selectedIndex];
-      if (!selected || selected.disabled) return;
-      if (gradeInput) gradeInput.value = selected.dataset.grade || "";
-      if (classInput) classInput.value = selected.dataset.class || "";
-      if (numberInput) numberInput.value = selected.dataset.number || "";
-      if (nameInput) nameInput.value = selected.value || "";
-      const targetName = nameInput.value.trim();
-      if (targetName) {
-        // Clear course table first when changing students
-        const tableContainer = document.getElementById("course-table-container");
-        if (tableContainer) tableContainer.innerHTML = "";
-
-        // Reset individual tab triggers
-        ["ind-trigger-subject", "ind-trigger-creative", "ind-trigger-behavior"].forEach(id => {
-          updateTriggerState(id, false);
-        });
-
-        if (globalCourseJson) extractCourseData(globalCourseJson, targetName);
-        if (globalBatchJsons.length > 0) extractBatchData(globalBatchJsons, targetName);
-
-        // 엑셀(수시진학관리)에서 추출된 '일반등급' 연동
-        if (pfStudents.length > 0) {
-          const matched = pfStudents.find(s => s.name === targetName);
-          if (matched) {
-            let displayGrades = [];
-            if (matched.genGrade && matched.genGrade !== "-") displayGrades.push(matched.genGrade);
-            if (matched.genGrade5 && matched.genGrade5 !== "-") displayGrades.push(matched.genGrade5 + "(5등급)");
-
-            if (displayGrades.length > 0 && averageGradeInput) {
-              averageGradeInput.value = displayGrades.join(" / ");
-              console.log(`[Sync] Found genGrade for ${targetName}: ${averageGradeInput.value}`);
-            }
-          }
-        }
-      }
     });
   }
 
   if (courseExcelUpload) {
-    courseExcelUpload.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async function (evt) {
-        try {
-          const workbook = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
-          const allRows = [];
-          for (const sheetName of workbook.SheetNames) {
-            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1 });
-            console.log("[courseExcelUpload] Sheet:", sheetName, "Rows:", rows.slice(0, 5));
-            if (rows.length > 0) allRows.push(...rows);
-          }
-          globalCourseJson = allRows;
-          window.spCourseJson = globalCourseJson; // 진로 과목 탭 접근용
-          await StorageManager.save("globalCourseJson", globalCourseJson);
-          const targetName = nameInput ? nameInput.value.trim() : "";
-          if (targetName) {
-            extractCourseData(globalCourseJson, targetName);
-          } else {
-            alert("이수과목 파일이 불러와졌습니다. 먼저 학생을 선택하시면 이수과목이 자동 추출됩니다.");
-          }
-          saveState();
-        } catch (error) {
-          console.error("Course file read error:", error);
-          alert("이수과목 파일 읽는 중 오류 발생:\n" + error.message + "\n\n파일 형식이 올바른지 확인해주세요.");
-        }
-      };
-      reader.readAsArrayBuffer(file);
+    courseExcelUpload.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      try {
+        if ((await setCourses(files)).length) { alert("이수과목 파일에서 성명 열을 찾을 수 없습니다."); return; }
+        await deriveRoster();
+        applyStudent(studentSelect.value);
+        saveState();
+      } catch (error) {
+        console.error("Course file read error:", error);
+        alert("이수과목 파일 읽는 중 오류 발생:\n" + error.message + "\n\n파일 형식이 올바른지 확인해주세요.");
+      }
     });
   }
 
@@ -6203,27 +6302,13 @@ ${lines.join('\n')}
   if (batchExcelUpload) {
     batchExcelUpload.addEventListener("change", async (e) => {
       const files = Array.from(e.target.files);
-      if (files.length === 0) return;
-      globalBatchJsons = [];
-      for (const file of files) {
-        try {
-          const buffer = await file.arrayBuffer();
-          const workbook = XLSX.read(new Uint8Array(buffer), { type: "array" });
-          // \ubaa8\ub4e0 \uc2dc\ud2b8\uc758 \ub370\uc774\ud130\ub97c \ud1b5\ud569
-          const allSheetData = [];
-          for (const sheetName of workbook.SheetNames) {
-            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1 });
-            console.log("[courseExcelUpload] Sheet:", sheetName, "Rows:", rows.slice(0, 5));
-            if (rows.length > 0) allSheetData.push(...rows);
-          }
-          globalBatchJsons.push({ fileName: file.name, jsonData: allSheetData });
-        } catch (err) { console.error(err); }
-      }
-      await StorageManager.save("globalBatchJsons", globalBatchJsons);
-      const targetName = nameInput ? nameInput.value.trim() : "";
-      if (targetName) { extractBatchData(globalBatchJsons, targetName); }
-      else { alert("\uc138\ubd80\ub2a5\ub825 \uae30\ub85d \ud30c\uc77c\uc774 \ubd88\ub7ec\uc640\uc84c\uc2b5\ub2c8\ub2e4. \ud559\uc0dd\uc744 \uc120\ud0dd\ud558\uc2dc\uba74 \uc790\ub3d9 \ucd94\ucd9c\ub429\ub2c8\ub2e4."); }
-      saveState();
+      if (!files.length) return;
+      try {
+        await setBatch(files);
+        await deriveRoster();
+        applyStudent(studentSelect.value);
+        saveState();
+      } catch (err) { console.error(err); alert("세특·창체·행특 파일을 읽는 중 오류가 발생했습니다."); }
     });
   }
 
@@ -6240,15 +6325,15 @@ ${lines.join('\n')}
       const n = blob.replace(/\s+/g, "");
       if (/세부능력|창의적체험활동|행동특성및종합의견/.test(n)) return "batch";   // 세특·창체·행특
       if (/학기교과과목|석차등급|학점수|단위수|성취도|원점수/.test(n)) return "course"; // 교과학습발달상황(이수과목)
-      return "roster";                                                            // 인적사항
-    } catch (err) { console.error("[classifyRecordFile]", err); return "roster"; }
+      return /성명|이름/.test(n) ? "roster" : "unknown";                             // 인적사항
+    } catch (err) { console.error("[classifyRecordFile]", err); return "unknown"; }
   }
 
   async function handleCombinedRecordFiles(fileList, statusEl) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
     if (statusEl) statusEl.textContent = "파일 분류 중...";
-    const groups = { roster: [], course: [], batch: [] };
+    const groups = { roster: [], course: [], batch: [], unknown: [] };
     for (const f of files) { groups[await classifyRecordFile(f)].push(f); }
 
     const feed = (id, arr) => {
@@ -6273,7 +6358,7 @@ ${lines.join('\n')}
     }
   }
 
-  ["record-excel-combined", "iv-record-excel-combined", "hx-record-excel-combined"].forEach(id => {
+  ["iv-record-excel-combined", "hx-record-excel-combined"].forEach(id => {
     const inp = document.getElementById(id);
     if (inp) inp.addEventListener("change", (e) => handleCombinedRecordFiles(e.target.files, document.getElementById(id + "-status")));
   });
@@ -6466,12 +6551,9 @@ ${lines.join('\n')}
       }
     }
 
-    // Update individual tab triggers
-    updateTriggerState("ind-trigger-subject", !!(subjectInput && subjectInput.value));
-    updateTriggerState("ind-trigger-creative", !!(creativeInput && creativeInput.value));
-    updateTriggerState("ind-trigger-behavior", !!(behaviorInput && behaviorInput.value));
   }
 
+  const resultFrame = document.getElementById("dashboardViewer");
   evalForm.addEventListener("submit", async function (e) {
     e.preventDefault();
     const formData = {
@@ -6490,6 +6572,10 @@ ${lines.join('\n')}
       behavioralRecords: document.getElementById("behavioral-records").value.trim()
     };
     if (!formData.university || !formData.major || !formData.apiKey) { alert("API \ud0a4, \ubaa9\ud45c \ub300\ud559 \ubc0f \uc9c0\uc6d0 \ud559\uacfc\ub97c \ubaa8\ub450 \uc785\ub825\ud558\uc138\uc694."); return; }
+    if (!hasRecord()) { alert("학생부를 올리고 학생을 먼저 선택해 주세요."); return; }
+    // 결과 틀은 보고서 창으로 옮겨져 있을 수 있다. 창을 비우기 전에 제자리로 되돌린다.
+    document.getElementById("resultContainer").appendChild(resultFrame);
+    resultFrame.classList.add("hidden");
     evalForm.classList.add("processing");
     analyzeBtn.disabled = true;
     analyzeBtn.innerHTML = "<span class='spinner' style='width:20px;height:20px;border-width:2px;margin:0;'></span> \uc2ec\uce35 \ubd84\uc11d \uc911...";
@@ -6610,7 +6696,7 @@ ${lines.join('\n')}
       loadingState.classList.add("hidden");
     } finally {
       analyzeBtn.disabled = false;
-      analyzeBtn.innerHTML = "<span class='btn-text'>\ub2e4\uc2dc \ubd84\uc11d\ud558\uae30</span><span class='btn-icon'>\u2726</span>";
+      analyzeBtn.innerHTML = "<span class='btn-text'>다시 분석하기</span>";
       evalForm.classList.remove("processing");
     }
   });
@@ -10107,19 +10193,6 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
       const savedIndividualData = await StorageManager.load("individualStudents") || JSON.parse(localStorage.getItem("individualStudentsData") || "[]");
       if (Array.isArray(savedIndividualData) && savedIndividualData.length > 0) {
         students = savedIndividualData;
-        studentSelect.innerHTML = '<option value="">-- 학생 선택 --</option>';
-        students.forEach((s) => {
-          const opt = document.createElement("option");
-          opt.value = s.name;
-          opt.dataset.grade = s.grade; opt.dataset.class = s.class; opt.dataset.number = s.number;
-          let label = [];
-          if (s.grade) label.push(s.grade + "학년");
-          if (s.class) label.push(s.class + "반");
-          if (s.number) label.push(s.number + "번");
-          label.push(s.name);
-          opt.textContent = label.join(" ");
-          studentSelect.appendChild(opt);
-        });
       }
 
       // 2. Pass/Fail Students
@@ -10143,31 +10216,16 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
 
       console.log("All data loaded from storage.");
 
-      // 4. Restore last-selected student
-      const savedConfig = JSON.parse(localStorage.getItem("appConfigState") || "{}");
-      const lastStudent = savedConfig.selectedStudent;
-      if (lastStudent && studentSelect) {
-        const matchingOpt = Array.from(studentSelect.options).find(o => o.value === lastStudent);
-        if (matchingOpt) {
-          studentSelect.value = lastStudent;
-          if (gradeInput) gradeInput.value = matchingOpt.dataset.grade || "";
-          if (classInput) classInput.value = matchingOpt.dataset.class || "";
-          if (numberInput) numberInput.value = matchingOpt.dataset.number || "";
-          if (nameInput) nameInput.value = lastStudent;
-          if (globalCourseJson) extractCourseData(globalCourseJson, lastStudent, true);
-          if (globalBatchJsons.length > 0) extractBatchData(globalBatchJsons, lastStudent);
-          console.log("[loadAllData] Restored last selected student:", lastStudent);
-        }
-      }
-
-      // 4-b. 생기부 PDF로 불러온 기록 복원 (엑셀 학생이 복원되지 않았을 때만)
-      const pdfStudentRestored = !!(lastStudent && studentSelect && Array.from(studentSelect.options).some(o => o.value === lastStudent));
-      if (!pdfStudentRestored) {
-        const savedPdfRec = await StorageManager.load("individualPdfRecord");
-        if (savedPdfRec && typeof srApplyRecord === "function") {
-          try { srApplyRecord(savedPdfRec); console.log("[loadAllData] 생기부 PDF 기록 복원"); }
-          catch (e) { console.warn("PDF 기록 복원 실패:", e); }
-        }
+      // 4. 학생부 PDF와 마지막으로 고른 학생 복원 (예전에는 PDF 한 명만 저장했다)
+      const onePdf = await StorageManager.load("individualPdfRecord");
+      indPdfRecords = await StorageManager.load("individualPdfRecords") || (onePdf ? [onePdf] : []);
+      renderStudentOptions();
+      const last = JSON.parse(localStorage.getItem("appConfigState") || "{}").selectedStudent;
+      if (studentSelect) {
+        const pick = last && Array.from(studentSelect.options).some(o => o.value === last) ? last
+          : (!last || last === "__pdf__") && indPdfRecords.length ? pdfKey(indPdfRecords[indPdfRecords.length - 1]) : "";
+        if (pick) studentSelect.value = pick;
+        applyStudent(pick);
       }
 
       // 5. Mock Exam Data
@@ -10227,6 +10285,8 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
             categorySelect.dispatchEvent(new Event("change"));
             setTimeout(() => {
               if (config.major && majorSelect) majorSelect.value = config.major;
+              saveState();   // 위의 change가 학과를 빈칸으로 저장해 두었다
+              updateNeed();
             }, 100);
           }
         }, 100);
@@ -10667,7 +10727,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
     const apiKey = (document.getElementById('api-key') || { value: '' }).value.trim()
                  || localStorage.getItem('uni-api-key') || '';
     if (!apiKey) {
-      alert('API 키를 먼저 입력해주세요 (상단 API 키 설정 또는 개인 분석 탭 API 키 입력란).');
+      alert('API 키를 먼저 입력해주세요 (화면 위쪽 API Key 칸).');
       return;
     }
     const avgGrade    = document.getElementById('average-grade')?.value || '';
@@ -10677,14 +10737,15 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
     const behavioral  = document.getElementById('behavioral-records')?.value || '';
     const majorFromSelect = document.getElementById('major')?.value?.trim() || '';
     const majorFromHint   = document.getElementById('strat-major-hint')?.value?.trim() || '';
-    const majorHint       = majorFromSelect || majorFromHint || '';
+    const majorHint       = majorFromHint || majorFromSelect || '';   // 직접 적은 학과가 우선
 
     if (!avgGrade && !subjectRec && !coursesRaw) {
-      alert('먼저 위 개인 분석 폼에서 학생을 선택하고 생기부 데이터를 불러오세요.');
+      alert('학생부를 올리고 학생을 먼저 선택해 주세요.');
       return;
     }
 
     const btn = document.getElementById('strat-analyze-btn');
+    const askedFor = studentSelect.value;   // 기다리는 사이 학생을 바꾸면 결과를 버린다
     const container = document.getElementById('strat-result-container');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner" style="width:18px;height:18px;border-width:2px;margin:0;display:inline-block;"></span> AI 분석 중...';
@@ -10948,16 +11009,18 @@ ${uniTypeGuide}
         try { parsed = JSON.parse(cleanAIJsonResponse(resultText)); }
         catch (e2) { throw new Error('AI 응답 형식 오류: ' + e2.message); }
       }
+      if (studentSelect.value !== askedFor) return;
       lastStrategyData = parsed;
       renderStrategyResult(parsed, container, gradeInfoMap, excludedUnis);
 
     } catch (err) {
+      if (studentSelect.value !== askedFor) return;
       container.innerHTML = `<div style="color:var(--error-color);background:rgba(255,71,87,0.06);border:1px solid rgba(255,71,87,0.2);border-radius:10px;padding:1.2rem;">
         <strong>⚠️ 분석 오류</strong><br><span style="font-size:0.88rem;">${err.message}</span>
       </div>`;
     } finally {
       btn.disabled = false;
-      btn.innerHTML = '🔍 AI 지원 전략 분석하기';
+      btn.innerHTML = '지원 전략 분석';
     }
   };
 
@@ -12286,8 +12349,8 @@ ${fd.content}
       let studentRecordText = "";
 
       // 이 탭에서 직접 올린 생기부 PDF가 있으면 그것을 우선 사용한다
-      if (studentIdx === "__pdf__") {
-        const rec = window.ivPdfRecord;
+      if (studentIdx.startsWith("__pdf__")) {
+        const rec = studentIdx === "__pdf__" ? window.ivPdfRecord : window.getIndPdfRecord(studentIdx);
         if (!rec) { alert("업로드한 생기부 PDF를 찾을 수 없습니다. PDF를 다시 올려주세요."); return; }
         const NL = "\n";
         const gradeLine = rec.courses
@@ -12313,7 +12376,7 @@ ${fd.content}
         } catch (err) { }
       }
 
-      if (studentIdx !== "__pdf__" && (!studentRecordText || studentRecordText.includes("undefined"))) {
+      if (!studentIdx.startsWith("__pdf__") && (!studentRecordText || studentRecordText.includes("undefined"))) {
         // Fallback to currently selected in DOM if same student
         const domStudentIdx = document.getElementById("student-select")?.value;
         if (domStudentIdx === studentIdx) {
@@ -15669,8 +15732,10 @@ ${univPromptSupplement}
 
 업로드 기능은 각 분석 탭 안으로 들어가 있습니다. (한 번 올리면 브라우저에 저장되어 다시 올릴 필요가 없습니다.)
 
-**1) 생기부 EXCEL 업로드 — 「모의서류평가」·「면접 문항 생성」 탭**
-한 칸에 아래 파일들을 **여러 개 한꺼번에** 올리면 종류를 **자동으로 분류**합니다.
+**1) 학생부 올리기 — 「모의서류평가」·「면접 문항 생성」 탭**
+「모의서류평가」는 **한 칸에 PDF와 엑셀을 함께** 올리면 종류를 **자동으로 구분**합니다. 「면접 문항 생성」은 PDF와 엑셀 칸이 따로 있습니다.
+ - PDF: 나이스 학교생활세부사항기록부 PDF 하나면 성적·세특·창체·행특이 모두 채워집니다(학생마다 한 개, 여러 명 가능).
+ - 엑셀: 아래 파일들을 여러 개 한꺼번에 올립니다.
  - 인적사항: NEIS - 학급담임 - 학교생활기록부 - 학생부 항목별 조회 - 인적·학적사항 - 인적사항 → XLS 다운
  - 교과학습발달상황(이수과목): 위 경로 - 교과학습발달상황 - 교과학습발달상황 → XLS 다운
  - 세특·창체·행특: ① 창의적체험활동 ② 세부능력및특기사항 ③ 행동특성및종합의견 (각각 XLS 다운)
