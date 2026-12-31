@@ -65512,7 +65512,8 @@ if (EMBEDDED) {
     let grade=(store.get('bago_roster_grade'))||'3';
     const cache={};
     let data=null, loaded=false, offline=false, saving=false;
-    let query='', sortKey='ban';
+    let query='', sortKey='ban', banView='';   // banView: ''=전체
+    const NOBAN='미기재', banOf=s=>String(s.ban==null?'':s.ban).trim()||NOBAN, banName=b=>b===NOBAN?b:b+'반';
 
     function blank(){ return {v:1, seq:1, students:[], updated:'', by:''}; }
     function norm(d){
@@ -65579,11 +65580,15 @@ if (EMBEDDED) {
       .rst-in{width:100%;box-sizing:border-box;padding:.3rem .4rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-primary);font:inherit}
       .rst-in:focus{border-color:var(--accent-primary);background:var(--bg-color);outline:none}
       .rst-in.c-ban{width:3.2rem}.rst-in.c-no{width:3.4rem}.rst-in.c-hak{width:6rem}
-      .rst-sex{width:3.6rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-primary);padding:.25rem;font:inherit}
       .rst-del{border:none;background:transparent;color:var(--text-muted);cursor:pointer;font-size:1rem;padding:.1rem .4rem;border-radius:6px}
       .rst-del:hover{background:var(--card-hover);color:#e5484d}
       .rst-empty{padding:2rem;text-align:center;color:var(--text-secondary)}
       .rst-sum{margin:.7rem 0;color:var(--text-secondary);font-size:.86rem;display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center}
+      .rst-bans{display:flex;flex-wrap:wrap;gap:6px}
+      .rst-ban{padding:.4rem .8rem;border:1px solid var(--panel-border);border-radius:999px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-weight:600;cursor:pointer}
+      .rst-ban small{font-weight:400;color:var(--text-secondary)}
+      .rst-ban:hover{background:var(--card-hover)}
+      .rst-ban.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}.rst-ban.on small{color:#fff}
       .rst-pre{border:1px solid var(--panel-border);border-radius:var(--radius);background:var(--panel-bg);padding:14px 16px;margin:.8rem 0;color:var(--text-primary);font-size:.9rem;line-height:1.65}
       .rst-pre h3{margin:0 0 6px;font-size:1rem}.rst-pre .g{border-top:1px solid var(--panel-border);padding:10px 0}
       .rst-pre .m{color:var(--text-secondary);font-size:.84rem}.rst-pre .w{color:#b45309;font-size:.86rem}.rst-pre .e{color:#e5484d}
@@ -65635,7 +65640,7 @@ if (EMBEDDED) {
 
       loadGrade();
     }
-    function segPaint(){ const seg=content.querySelector('#rst-seg'); if(!seg)return; seg.querySelectorAll('button').forEach(b=>b.classList.toggle('active', b.getAttribute('data-g')===grade)); }
+    function segPaint(){ const seg=content.querySelector('#rst-seg'); if(!seg)return; seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.getAttribute('data-g')===grade)); }
 
     function switchGrade(g){ if(g===grade)return; grade=g; store.set('bago_roster_grade',g); segPaint(); loadGrade(); }
     function loadGrade(){
@@ -65647,7 +65652,7 @@ if (EMBEDDED) {
     }
 
     function filtered(){
-      let list=data.students.slice();
+      let list=data.students.filter(s=>!banView||banOf(s)===banView);
       const q=query.trim().toLowerCase();
       if(q) list=list.filter(s=>[s.name,s.hak,s.ban].some(v=>String(v||'').toLowerCase().includes(q)));
       const nb=s=>+String(s.ban).replace(/\D/g,'')||0, nn=s=>+String(s.no).replace(/\D/g,'')||0, nh=s=>+String(s.hak).replace(/\D/g,'')||0;
@@ -65658,10 +65663,11 @@ if (EMBEDDED) {
     }
     function draw(){
       const tbl=content.querySelector('#rst-tbl'); if(!tbl||!loaded)return;
+      if(banView&&!data.students.some(s=>banOf(s)===banView))banView='';
       const list=filtered();
-      let h='<thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th>성별</th><th></th></tr></thead><tbody>';
+      let h='<thead><tr><th>반</th><th>번호</th><th>학번</th><th>이름</th><th></th></tr></thead><tbody>';
       if(!list.length){
-        h+='<tr><td colspan="6" class="rst-empty">'+(query?'검색 결과가 없습니다.':'아직 명단이 없습니다. [＋ 행 추가] 또는 [엑셀·CSV 가져오기]로 채워 주세요. 학교 반편성 파일은 1·2·3학년을 한꺼번에 골라도 됩니다.')+'</td></tr>';
+        h+='<tr><td colspan="5" class="rst-empty">'+(query?'검색 결과가 없습니다.':'아직 명단이 없습니다. [＋ 행 추가] 또는 [엑셀·CSV 가져오기]로 채워 주세요. 학교 반편성 파일은 1·2·3학년을 한꺼번에 골라도 됩니다.')+'</td></tr>';
       }else{
         list.forEach(s=>{
           h+='<tr data-id="'+s.id+'">'+
@@ -65669,7 +65675,6 @@ if (EMBEDDED) {
             '<td><input class="rst-in c-no" data-f="no" value="'+escA(s.no)+'" inputmode="numeric"></td>'+
             '<td><input class="rst-in c-hak" data-f="hak" value="'+escA(s.hak)+'" inputmode="numeric"></td>'+
             '<td><input class="rst-in c-name" data-f="name" value="'+escA(s.name)+'"></td>'+
-            '<td><select class="rst-sex" data-f="sex"><option value=""'+(s.sex?'':' selected')+'>-</option><option value="남"'+(s.sex==='남'?' selected':'')+'>남</option><option value="여"'+(s.sex==='여'?' selected':'')+'>여</option></select></td>'+
             '<td><button class="rst-del" title="행 삭제">✕</button></td>'+
           '</tr>';
         });
@@ -65685,12 +65690,12 @@ if (EMBEDDED) {
     }
     function drawSum(){
       const el=content.querySelector('#rst-sum'); if(!el)return;
-      const ss=data.students, byBan={};
-      ss.forEach(s=>{ const b=String(s.ban||'').trim()||'미기재'; byBan[b]=(byBan[b]||0)+1; });
+      const ss=data.students, byBan={}; if(banView)byBan[banView]=0;
+      ss.forEach(s=>{ const b=banOf(s); byBan[b]=(byBan[b]||0)+1; });
       const bans=Object.keys(byBan).sort((a,b)=>(+a||999)-(+b||999));
-      el.innerHTML='<b style="color:var(--text-primary)">총 '+ss.length+'명</b>'+
-        (data.carried?'<span style="color:#b45309;font-weight:600">작년 반·번호입니다. 새 명단은 여기서 가져오지 말고 [3학년부 → 새 학년도 전환 → 반 편성 반영]에 올려야 내신이 함께 옮겨집니다.</span>':'')+
-        bans.map(b=>'<span class="rst-chip">'+esc(b==='미기재'?b:b+'반')+' '+byBan[b]+'</span>').join('');
+      el.innerHTML=(data.carried?'<span style="color:#b45309;font-weight:600">작년 반·번호입니다. 새 명단은 여기서 가져오지 말고 [3학년부 → 새 학년도 전환 → 반 편성 반영]에 올려야 내신이 함께 옮겨집니다.</span>':'')+
+        '<div class="rst-bans" role="group" aria-label="반별로 보기">'+[''].concat(bans).map(b=>'<button type="button" class="rst-ban'+(b===banView?' on':'')+'" data-b="'+escA(b)+'" aria-pressed="'+(b===banView)+'">'+(b?esc(banName(b)):'전체')+' <small>'+(b?byBan[b]:ss.length)+'명</small></button>').join('')+'</div>';
+      el.querySelectorAll('.rst-ban').forEach(x=>x.onclick=()=>{ banView=x.dataset.b; draw(); const on=el.querySelector('.rst-ban.on'); if(on)on.focus(); });
     }
     function findStu(id){ return data.students.find(s=>s.id===id); }
     function onCellInput(e){
@@ -65698,7 +65703,7 @@ if (EMBEDDED) {
       const tr=inp.closest('tr'); if(!tr)return;
       const s=findStu(+tr.getAttribute('data-id')); if(!s)return;
       s[inp.getAttribute('data-f')]=inp.value;
-      if(e.type==='change' && inp.getAttribute('data-f')==='sex'){ scheduleSave(); return; }
+      if(e.type==='change' && inp.getAttribute('data-f')==='ban') drawSum();
       scheduleSave();
     }
     function onHakBlur(e){
@@ -65712,9 +65717,10 @@ if (EMBEDDED) {
     }
     function addRow(){
       if(!loaded)return;
-      data.students.push({id:nextSeq(),ban:'',no:'',hak:'',name:'',sex:''});
+      const id=nextSeq(); if(query){ query=''; const q=content.querySelector('#rst-q'); if(q)q.value=''; }
+      data.students.push({id:id,ban:banView===NOBAN?'':banView,no:'',hak:'',name:'',sex:''});
       scheduleSave(); draw();
-      const tb=content.querySelector('#rst-tbl tbody'); if(tb){ const last=tb.querySelector('tr:last-child .c-name'); if(last)last.focus(); }
+      const nm=content.querySelector('#rst-tbl tr[data-id="'+id+'"] .c-name'); if(nm)nm.focus();
     }
     function delRow(id){
       const s=findStu(id); if(!s)return;
@@ -65732,11 +65738,12 @@ if (EMBEDDED) {
 
     function exportCsv(){
       if(!loaded)return;
-      const rows=[['반','번호','학번','이름','성별']];
-      filtered().forEach(s=>rows.push([s.ban,s.no,s.hak,s.name,s.sex]));
+      const list=filtered(), sx=list.some(s=>s.sex);   // 화면에는 없지만 적어 둔 성별이 있으면 파일에는 남긴다
+      const rows=[['반','번호','학번','이름'].concat(sx?['성별']:[])];
+      list.forEach(s=>rows.push([s.ban,s.no,s.hak,s.name].concat(sx?[s.sex]:[])));
       const csv='\uFEFF'+rows.map(r=>r.map(c=>{ c=String(c==null?'':c); return /[",\n]/.test(c)?('"'+c.replace(/"/g,'""')+'"'):c; }).join(',')).join('\r\n');
       const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob);
-      const a=document.createElement('a'); a.href=url; a.download='명렬표_'+grade+'학년.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const a=document.createElement('a'); a.href=url; a.download='명렬표_'+grade+'학년'+(banView?'_'+banName(banView):'')+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
 
     // ----- 엑셀·CSV 가져오기 (반·번호·학번·이름·성별 자동 인식, 없으면 학번에서 파생) -----
@@ -65817,7 +65824,7 @@ if (EMBEDDED) {
             (q.list.notes.length?'<div class="m">이름 옆 표시: '+esc(q.list.notes.join(', '))+' — 명단에는 이름만 넣습니다.</div>':'')+
             (q.err?'<div class="e">'+esc(q.err)+'</div>':q.map?
               '<div class="w">'+(q.move.length?'학번이 달라지는 학생이 '+q.move.length+'명 있습니다':q.taken.length?'지금 다른 학생이 쓰는 학번이 '+q.taken.length+'개 있습니다':'지금 명렬표는 작년 반·번호입니다')+'. 내신·지원·상담 자료가 학번으로 이어져 있어, 자료까지 새 학번으로 옮기는 <b>반 편성 반영</b>에서 넣어야 합니다.</div><div class="b"><button class="btn" data-map="'+i+'">'+q.g+'학년 반 편성 반영으로 이동</button></div>':
-              '<div class="m">'+(q.cur.length?'지금 '+q.cur.length+'명을 이 명단으로 바꿉니다. 새 학생 '+q.add+'명, 빠지는 학생 '+q.gone.length+'명'+(q.gone.length?'('+esc(q.gone.slice(0,10).map(s=>s.name||s.hak).join(', '))+(q.gone.length>10?' 외':'')+')':'')+'. 적어 둔 성별은 그대로 둡니다.':'지금 명단이 비어 있어 새로 넣습니다.')+'</div>')+'</div>'; }).join('')+
+              '<div class="m">'+(q.cur.length?'지금 '+q.cur.length+'명을 이 명단으로 바꿉니다. 새 학생 '+q.add+'명, 빠지는 학생 '+q.gone.length+'명'+(q.gone.length?'('+esc(q.gone.slice(0,10).map(s=>s.name||s.hak).join(', '))+(q.gone.length>10?' 외':'')+')':'')+'.':'지금 명단이 비어 있어 새로 넣습니다.')+'</div>')+'</div>'; }).join('')+
         (bad.length?'<div class="g e">'+bad.map(esc).join('<br>')+'</div>':'')+
         '<div class="b">'+(go.length?'<button class="btn" id="rst-pre-go" style="background:var(--accent-primary);color:#fff">'+go.map(q=>q.g+'학년').join('·')+' 명렬표에 넣기</button>':'')+'<button class="btn" id="rst-pre-x">닫기</button><span class="e" id="rst-pre-m" role="status"></span></div></div>';
       box.querySelector('#rst-pre-x').onclick=()=>{ preTick++; box.innerHTML=''; };
