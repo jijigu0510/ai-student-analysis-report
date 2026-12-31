@@ -3789,6 +3789,18 @@ header.header { padding: 0.75rem 0 0.5rem !important; text-align: left !importan
 body:not(.light-mode) .pf-report .pf-b0 { fill: #2f6fbd; }
 body:not(.light-mode) .pf-report .pf-b1 { fill: #6aa9ee; }
 body:not(.light-mode) .pf-report .pf-b2 { fill: #c3defb; }
+body:not(.light-mode) .pf-report .pf-l0 { stroke: #338ced; }
+body:not(.light-mode) .pf-report .pf-l1 { stroke: #e76624; }
+body:not(.light-mode) .pf-report circle.pf-l0 { fill: #338ced; }
+body:not(.light-mode) .pf-report circle.pf-l1 { fill: #e76624; }
+body:not(.light-mode) .pf-report circle.pf-hol { fill: #141726; }
+.pf-pick { margin-bottom: 1.1rem; display: grid; gap: 0.45rem; }
+.pf-pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.pf-pick-row > span { flex: 0 0 3.2rem; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+.pf-pick .sm-seg { padding: 0.38rem 0.75rem; border: 1px solid var(--input-border); border-radius: 7px; background: transparent; color: var(--text-secondary); font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+.pf-pick .sm-seg:hover { border-color: var(--accent-primary); }
+.pf-pick .sm-seg.active { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
+@media (max-width: 620px) { .pf-pick-row > span { flex-basis: 100%; } }
 
 /* 분석 보고서 모달 (모의서류평가 / 학종 합불) */
 .rpt-modal-overlay { position: fixed; inset: 0; z-index: 980; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
