@@ -4141,3 +4141,28 @@ html.bago-embed .app-topnav .app-headbar { justify-content: flex-end !important;
   .view-section .glass-panel { padding: 1.1rem 1rem; }
 }
 @media print { .pg-head { display: none !important; } }
+
+/* ===== 진학 휴대폰 화면 ===== */
+body.light-mode #view-univ-score [style*="color:#e2e8f0"], body.light-mode #view-univ-score [style*="color:#f1f5f9"] { color: var(--text-primary) !important; }
+body.light-mode #view-univ-score [style*="color:#fbbf24"] { color: #b45309 !important; }
+@media (max-width: 760px) {
+  /* 나란히 놓인 칸은 위아래로 */
+  #view-school-mock-status [style*="grid-template-columns"]:not(#subjDistGrid),
+  #view-admission-analysis [style*="grid-template-columns"],
+  #react-passfail-root [style*="3fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  #subjDistGrid { grid-template-columns: minmax(0, 1fr) !important; }
+  #view-admission-analysis [style*="padding:0 1.5rem"] { padding: 0 !important; }
+  #view-admission-analysis [style*="position:sticky"] { position: static !important; margin: 0 0 1rem !important; }
+  .csat-filters { display: grid; grid-template-columns: 1fr 1fr; padding: 1rem; gap: 0.8rem; margin-bottom: 1.2rem; }
+  .csat-filters > :first-child, .csat-filters > :last-child { grid-column: 1 / -1; }
+  #si-root .si-kpis { grid-template-columns: 1fr 1fr; }
+  #view-grade-rank .formula-box { flex-wrap: wrap; justify-content: flex-start; padding: 0.9rem 1rem; }
+  #view-grade-rank .card-header { flex-wrap: wrap; gap: 0.4rem; }
+  .btn-row > select { flex: 1 1 40%; }
+  /* 상담카드 용지는 줄이지 않고 옆으로 밀어서 본다 */
+  #cardPanel { padding: 1rem; }
+  .card-sheet { overflow-x: auto; padding: 1rem; }
+  .card-inner { width: 960px; }
+  .card-toolbar .card-hint::after { content: " 아래 표는 옆으로 밀어서 볼 수 있습니다."; }
+}
+@media print { .card-inner { width: 100%; } }

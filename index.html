@@ -34,7 +34,7 @@
     });
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
   <!-- 학년부 온라인 교무실(교무실.html) iframe 내장 모드: 중복 메뉴/상단바 숨김 -->
   <script>
     (function(){
@@ -3223,7 +3223,7 @@ const AdmissionAnalysis = () => {
                           dataKey="chartTypeX"
                           domain={[-0.5, 2.5]}
                           ticks={[0, 1, 2]}
-                          tickFormatter={(v) => CHART_TYPES[v] || ''}
+                          tickFormatter={(v) => window.innerWidth < 760 ? (['교과', '종합', '실기/실적'][v] || '') : (CHART_TYPES[v] || '')}
                           tickLine={false}
                           axisLine={{ stroke: t.border }}
                           tick={{ fill: t.chartText, fontSize: 12, fontWeight: 600 }}
@@ -4656,7 +4656,7 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="card.js?v=101" defer></script>
-  <script src="app.js?v=119"></script>
+  <script src="app.js?v=120"></script>
   <script src="grade-rank.js?v=79"></script>
   <script src="univ-score.js"></script>
   <script src="admission_dist.js?v=3"></script>
