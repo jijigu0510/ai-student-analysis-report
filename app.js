@@ -15942,7 +15942,7 @@ ${univPromptSupplement}
       const sortedGrades = (data.grades || []).sort((a, b) => b - a);
       sortedGrades.forEach(g => {
         const option = document.createElement('option');
-        option.value = option.text = g;
+        option.value = g; option.text = g + "학년";
         gradeSelect.appendChild(option);
       });
       // 데이터가 있으면 가장 높은 학년(보통 3학년)을 기본값으로 설정
@@ -16666,7 +16666,7 @@ ${univPromptSupplement}
       const sortedGrades = (compareGlobalData.grades || []).sort((a, b) => b - a);
       sortedGrades.forEach(g => {
         const opt = document.createElement('option');
-        opt.value = opt.text = g;
+        opt.value = g; opt.text = g + "학년";
         gradeSelect.appendChild(opt);
       });
       if (sortedGrades.length > 0) {

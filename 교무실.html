@@ -508,8 +508,8 @@
 
     /* ===== 콘텐츠 ===== */
     .content{
-      margin-left:var(--sidebar-w);flex:1;height:calc(100% - var(--topbar-h) - var(--demo-h));
-      overflow-y:auto;padding:2.2rem 2.4rem 3rem;
+      margin-left:var(--sidebar-w);flex:1;min-width:0;height:100%;   /* 상단바 높이는 .shell 여백이 이미 뺀다 */
+      overflow-y:auto;padding:2.2rem 2.4rem 5.5rem;
     }
     .content::-webkit-scrollbar{width:10px;}
     .content::-webkit-scrollbar-thumb{background:rgba(148,163,184,.2);border-radius:5px;}
@@ -1267,10 +1267,12 @@
       .topbar-date{display:none;}
       .segment button{padding:.4rem .95rem;font-size:.85rem;}
       /* 드로어: shell 밖 + 불투명 배경 → backdrop 위에서 선명하게, 탭 정상 동작 */
-      .sidebar{transform:translateX(-100%);background:var(--panel-bg);box-shadow:4px 0 24px rgba(0,0,0,.4);}
-      body.menu-open .sidebar{transform:translateX(0);}
-      body.menu-open .backdrop{display:block;}
-      .content{margin-left:0;padding:1.4rem 1.1rem 3rem;}
+      .sidebar{transform:translateX(-100%);background:var(--panel-bg);}
+      body.menu-open .sidebar{transform:translateX(0);box-shadow:4px 0 24px rgba(0,0,0,.4);}
+      body.menu-open .backdrop{display:block;} body:not(.menu-open) .theme-switch{display:none;} /* 좁은 화면에선 내용을 가리므로 메뉴를 열었을 때만 */
+      .content{margin-left:0;padding:1.4rem 1.1rem 5.5rem;}
+      .topbar-spacer{display:none;}
+      .brand{flex:1 1 0;}
     }
     @media(max-width:420px){
       .topbar{padding:0 .7rem;gap:.45rem;}
@@ -14552,6 +14554,31 @@ html.bago-embed .app-topnav .app-headbar { justify-content: flex-end !important;
 }
 @media print { .pg-head { display: none !important; } }
 
+/* ===== 진학 휴대폰 화면 ===== */
+body.light-mode #view-univ-score [style*="color:#e2e8f0"], body.light-mode #view-univ-score [style*="color:#f1f5f9"] { color: var(--text-primary) !important; }
+body.light-mode #view-univ-score [style*="color:#fbbf24"] { color: #b45309 !important; }
+@media (max-width: 760px) {
+  /* 나란히 놓인 칸은 위아래로 */
+  #view-school-mock-status [style*="grid-template-columns"]:not(#subjDistGrid),
+  #view-admission-analysis [style*="grid-template-columns"],
+  #react-passfail-root [style*="3fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  #subjDistGrid { grid-template-columns: minmax(0, 1fr) !important; }
+  #view-admission-analysis [style*="padding:0 1.5rem"] { padding: 0 !important; }
+  #view-admission-analysis [style*="position:sticky"] { position: static !important; margin: 0 0 1rem !important; }
+  .csat-filters { display: grid; grid-template-columns: 1fr 1fr; padding: 1rem; gap: 0.8rem; margin-bottom: 1.2rem; }
+  .csat-filters > :first-child, .csat-filters > :last-child { grid-column: 1 / -1; }
+  #si-root .si-kpis { grid-template-columns: 1fr 1fr; }
+  #view-grade-rank .formula-box { flex-wrap: wrap; justify-content: flex-start; padding: 0.9rem 1rem; }
+  #view-grade-rank .card-header { flex-wrap: wrap; gap: 0.4rem; }
+  .btn-row > select { flex: 1 1 40%; }
+  /* 상담카드 용지는 줄이지 않고 옆으로 밀어서 본다 */
+  #cardPanel { padding: 1rem; }
+  .card-sheet { overflow-x: auto; padding: 1rem; }
+  .card-inner { width: 960px; }
+  .card-toolbar .card-hint::after { content: " 아래 표는 옆으로 밀어서 볼 수 있습니다."; }
+}
+@media print { .card-inner { width: 100%; } }
+
 </style>
   <!-- 학년부 온라인 교무실(교무실.html) iframe 내장 모드: 중복 메뉴/상단바 숨김 -->
   <script>
@@ -17741,7 +17768,7 @@ const AdmissionAnalysis = () => {
                           dataKey="chartTypeX"
                           domain={[-0.5, 2.5]}
                           ticks={[0, 1, 2]}
-                          tickFormatter={(v) => CHART_TYPES[v] || ''}
+                          tickFormatter={(v) => window.innerWidth < 760 ? (['교과', '종합', '실기/실적'][v] || '') : (CHART_TYPES[v] || '')}
                           tickLine={false}
                           axisLine={{ stroke: t.border }}
                           tick={{ fill: t.chartText, fontSize: 12, fontWeight: 600 }}
@@ -36845,7 +36872,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
       const sortedGrades = (data.grades || []).sort((a, b) => b - a);
       sortedGrades.forEach(g => {
         const option = document.createElement('option');
-        option.value = option.text = g;
+        option.value = g; option.text = g + "학년";
         gradeSelect.appendChild(option);
       });
       // 데이터가 있으면 가장 높은 학년(보통 3학년)을 기본값으로 설정
@@ -37569,7 +37596,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
       const sortedGrades = (compareGlobalData.grades || []).sort((a, b) => b - a);
       sortedGrades.forEach(g => {
         const opt = document.createElement('option');
-        opt.value = opt.text = g;
+        opt.value = g; opt.text = g + "학년";
         gradeSelect.appendChild(opt);
       });
       if (sortedGrades.length > 0) {
@@ -70506,7 +70533,7 @@ if (EMBEDDED) {
       .jm-add button{padding:7px;border:1px solid var(--accent-primary);background:var(--accent-primary);color:#fff;border-radius:7px;cursor:pointer;font-weight:600;font-family:inherit;font-size:.84rem}
       .jm-muted{color:var(--text-muted);font-size:.86rem}
       .jm-empty{color:var(--text-muted);font-size:.82rem;text-align:center;padding:6px 0}
-      @media(max-width:760px){.jm-guns{grid-template-columns:1fr}}
+      @media(max-width:760px){.jm-guns{grid-template-columns:1fr}.jm-card{overflow-x:auto;padding:12px}table.jm-t th,table.jm-t td{padding:6px 4px}table.jm-t input{width:100%;min-width:3rem;box-sizing:border-box}}
       `;
       document.head.appendChild(st);
     }
