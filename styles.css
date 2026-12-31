@@ -4052,3 +4052,92 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 .rec-up-h { font-size: 1rem; font-weight: 700; margin: 0 0 0.3rem; color: var(--text-primary); }
 .rec-up-note { font-size: 0.86rem; line-height: 1.6; margin: 0 0 0.8rem; color: var(--text-secondary); }
 .rec-up summary:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+/* =====================================================================
+   진학 공통 화면 틀 — 모든 메뉴가 같은 제목 자리, 같은 칸, 같은 버튼을 쓴다
+   ===================================================================== */
+.pg-head { padding: 1.5rem 1.5rem 1.1rem; }
+.pg-head h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; margin: 0; color: var(--text-primary); }
+.pg-head p { font-size: 0.94rem; line-height: 1.6; margin: 0.25rem 0 0; color: var(--text-secondary); max-width: 46rem; }
+.pg-jump { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.8rem; }
+.pg-jump:empty { display: none; }
+.pg-jump button { padding: 0.2rem 0; font: inherit; font-size: 0.88rem; color: var(--clr-h4-blue); background: none; border: 0; border-bottom: 1px solid transparent; cursor: pointer; }
+.pg-jump button:hover { border-bottom-color: currentColor; }
+
+.app-layout { padding: 0 1.5rem 2.5rem !important; }
+.view-section.active:not(#view-card) { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 1.25rem !important; padding: 0 !important; align-content: start; }
+#view-individual.active .mr { padding-top: 0; }
+.view-section .glass-panel { padding: 1.4rem 1.5rem; margin-bottom: 0 !important; scroll-margin-top: 4.5rem; }
+.view-section.active { flex: 1 1 0; min-width: 0; }
+.view-section .setech-cols { gap: 1.25rem; }
+#react-passfail-root, #react-passfail-root > div { padding: 0 !important; }
+#react-passfail-root > div { min-height: 0 !important; background: none !important; }
+#view-gpa-mock-compare select { padding-right: 2rem !important; }
+#adist-root, #si-root { padding: 0 !important; }
+.gr-container { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+
+/* 모서리·그림자 통일(동그란 점과 알약 모양은 그대로) */
+.view-section [style*="border-radius"]:not([style*="50%"]):not([style*="999px"]),
+#si-root .si-panel, #si-root .si-kpi, #si-root .si-fig, #si-root .si-tablewrap, #si-root select, #si-root input, #si-root button, .history-panel, .card-sheet, .gr-container .card, .gr-container .controls, .course-item, .csat-filters, .cc-seg button { border-radius: 2px !important; }
+#si-root .si-panel, #si-root .si-fig, .history-panel, .card-sheet, .gr-container .card, .gr-container .controls, #adist-root [style*="box-shadow"] { box-shadow: none !important; }
+.view-section [style*="backdrop-filter"], .si-panel { backdrop-filter: none !important; }
+
+/* 구역 제목과 설명 */
+.sec-h { font-size: 1.08rem; font-weight: 700; line-height: 1.4; margin: 0 0 0.3rem; color: var(--text-primary); }
+.sec-p { font-size: 0.88rem; line-height: 1.65; margin: 0 0 1.1rem; color: var(--text-secondary); }
+.view-section .section-title { font-size: 1.08rem; margin-bottom: 1rem; padding-bottom: 0; border: 0; }
+.row-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+.row-between .sec-p { margin: 0; }
+
+/* 보조 버튼과 도구 줄 */
+.btn-line { padding: 0.5rem 0.95rem; font: inherit; font-size: 0.88rem; font-weight: 600; white-space: nowrap; color: var(--text-primary); background: transparent; border: 1px solid var(--input-border); border-radius: 2px; cursor: pointer; }
+.btn-line:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+.btn-line.main { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
+.btn-line.main:hover { filter: brightness(1.08); }
+.btn-line.danger:hover { border-color: var(--error-color); color: var(--error-color); }
+.btn-line:disabled { opacity: 0.55; cursor: default; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.btn-line:focus-visible, .pg-jump button:focus-visible, .tab-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.view-section .glass-panel.pick-bar { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.9rem; padding: 1rem 1.5rem; }
+.pick-bar label { margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); }
+.pick-bar select { width: auto; max-width: 100%; }
+.btn-primary { margin-top: 0; }
+form .btn-primary { margin-top: 1rem; }
+#hx-analyze-btn { width: auto; }
+
+.view-section .btn-green { background: transparent !important; color: var(--text-primary) !important; border: 1px solid var(--input-border) !important; }
+.view-section .btn-green:hover { border-color: var(--accent-primary) !important; color: var(--accent-primary) !important; }
+#view-school-mock-status label, #view-school-mock-status h3 + div span { white-space: nowrap; }
+
+#view-school-mock-status .glass-panel, #view-school-mock-status .glass-panel div { min-width: 0; max-width: 100%; }
+#view-school-mock-status div:has(> .mock-table) { overflow-x: auto; }
+.app-topnav ~ #show-tabs-btn, #show-tabs-btn.tab-toggle-float { display: none !important; }
+
+/* 작은 올리기 칸 */
+.mr-drop.sm { padding: 1.1rem 1rem; }
+.mr-drop.sm strong { font-size: 0.94rem; }
+.pf-files { margin: 0 0 1.25rem; }
+.pf-files .mr-drop { margin-top: 0.7rem; }
+.gr-container .controls .mr-drop { flex: 1 1 340px; }
+input[type="file"]:not(.mr-file)::file-selector-button { font: inherit; font-size: 0.84rem; margin-right: 0.8rem; padding: 0.3rem 0.8rem; color: var(--text-primary); background: transparent; border: 1px solid var(--input-border); cursor: pointer; }
+
+/* 메뉴 묶음 */
+.tab-group { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); padding: 1rem 0.95rem 0.3rem; }
+.tabs-container .app-tabs .tab-btn { padding: 0.5rem 0.95rem !important; }
+
+/* 위쪽 도구 줄: 교무실 안에서는 접속 현황이 허브에 이미 있다 */
+html.bago-embed #visitor-counter { display: none; }
+html.bago-embed .app-topnav .app-headbar { justify-content: flex-end !important; }
+.app-apikey label { margin: 0; }
+
+/* 아래쪽 제작 표시 */
+.footer { margin-top: 1rem; padding: 1.1rem 0; background: none !important; }
+.footer-sig { font-size: 0.86rem; font-weight: 500; margin: 0; color: var(--text-secondary); }
+.sig-name { background: none; -webkit-text-fill-color: currentColor; color: inherit; font-weight: 600; letter-spacing: 0; }
+.footer-sub { font-size: 0.78rem; margin: 0; }
+@media (max-width: 760px) {
+  .pg-head { padding: 1.1rem 1rem 0.9rem; }
+  .app-layout { padding: 0 1rem 2rem !important; }
+  .view-section .glass-panel { padding: 1.1rem 1rem; }
+}
+@media print { .pg-head { display: none !important; } }

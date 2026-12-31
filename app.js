@@ -250,7 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } finally {
         if (pfLoadEl) pfLoadEl.classList.add("hidden");
         pfBtn.disabled = false;
-        pfBtn.innerHTML = "<span class='btn-text'>AI 합불합 원인 분석하기</span><span class='btn-icon'>✧</span>";
+        pfBtn.innerHTML = "<span class='btn-text'>AI 합불 원인 분석하기</span>";
       }
     });
   }
@@ -560,10 +560,32 @@ document.addEventListener("DOMContentLoaded", () => {
   const allTabs = [tabIndividual, tabPassFail, tabPassFailExamples, tabSetech, tabSubjectPath, tabCsat, tabInterview, tabMockExam, tabGpaMockCompare, tabGradeRank, tabUnivScore, tabAdmissionDist, tabSusiIpgyeol, tabSchoolMockStatus, tabHexagon, tabAdmissionAnalysis, tabCard].filter(Boolean);
   const allViews = [viewIndividual, viewPassFail, viewPassFailExamples, viewSetech, viewSubjectPath, viewCsat, viewInterview, viewMockExam, viewGpaMockCompare, viewGradeRank, viewUnivScore, viewAdmissionDist, viewSusiIpgyeol, viewSchoolMockStatus, viewHexagon, viewAdmissionAnalysis, viewCard].filter(Boolean);
 
+  // 구역이 많은 화면은 제목 아래에 바로 가기를 둔다
+  function renderPageJump(view) {
+    const nav = document.getElementById("pg-jump");
+    nav.innerHTML = "";
+    if (!view || view.id !== "view-school-mock-status") return;
+    view.querySelectorAll("section h3.sec-h").forEach(h => {
+      const sec = h.closest("section");
+      if (sec.id === "schoolMockReportSection") return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = h.firstChild.textContent.trim();
+      b.addEventListener("click", () => { sec.classList.remove("mock-collapsed"); sec.scrollIntoView({ block: "start" }); });
+      nav.appendChild(b);
+    });
+  }
+
   function switchTabTo(activeTab, activeView) {
     // 상단 고정 바의 제목을 현재 탭 이름으로 갱신
     const topTitle = document.getElementById("current-tab-title");
     if (topTitle && activeTab) topTitle.textContent = activeTab.textContent.trim();
+    if (activeTab) {
+      document.getElementById("pg-title").textContent = activeTab.textContent.trim();
+      document.getElementById("pg-desc").textContent = activeTab.dataset.desc || "";
+      renderPageJump(activeView);
+      window.scrollTo(0, 0);
+    }
     allTabs.forEach(t => t.classList.remove("active"));
     allViews.forEach(v => {
       v.classList.add("hidden");
@@ -776,10 +798,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function setupUniversalUploader() {
     const mappings = [
       { uniId: 'uni-pf-results-upload', targetId: 'pf-results-upload' },
-      { uniId: 'uni-pf-course', targetId: 'pf-upload-course' },
-      { uniId: 'uni-pf-subject', targetId: 'pf-upload-subject' },
-      { uniId: 'uni-pf-creative', targetId: 'pf-upload-creative' },
-      { uniId: 'uni-pf-behavior', targetId: 'pf-upload-behavior' },
       { uniId: 'uni-mock-upload', targetId: 'mockFileInput' },
       { uniId: 'uni-grade-upload', targetId: 'fileInput' }
     ];
@@ -2366,7 +2384,7 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error('오답 분석 오류:', err);
       alert('분석 중 오류가 발생했습니다:\n' + err.message);
     } finally {
-      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = '📊 문항별 오답 분석'; }
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = '문항별 오답 분석'; }
     }
   }
 
@@ -5867,8 +5885,8 @@ ${lines.join('\n')}
   async function handleRecordFiles(list, drop) {
     const files = Array.from(list || []);
     if (!files.length) return;
-    const box = drop.parentElement.querySelector(".mr-status"), drops = document.querySelectorAll(".mr-drop");
-    document.querySelectorAll(".mr-status").forEach(el => { el.textContent = ""; });
+    const box = drop.parentElement.querySelector(".mr-status"), drops = document.querySelectorAll(".mr-drop[data-rec]");
+    document.querySelectorAll(".mr-status[data-rec]").forEach(el => { el.textContent = ""; });
     const bad = [], got = [], g = { roster: [], course: [], batch: [] };
     let lastPdf = null;
     drops.forEach(d => d.classList.add("busy"));   // 읽는 동안 다른 탭에서도 올리지 못하게 한다
@@ -5920,7 +5938,7 @@ ${lines.join('\n')}
   }
 
   (function setupRecordUpload() {
-    document.querySelectorAll(".mr-drop").forEach(drop => {
+    document.querySelectorAll(".mr-drop[data-rec]").forEach(drop => {
       const input = drop.querySelector("input");
       input.addEventListener("change", async () => { const f = Array.from(input.files); input.value = ""; await handleRecordFiles(f, drop); });
       let depth = 0;
@@ -6596,42 +6614,60 @@ ${lines.join('\n')}
     updatePfStudentDetails(s, rec);
   }
 
-  function setupPfFileUpload(id, key) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener("change", async (e) => {
-      const files = e.target.files;
-      if (!files.length) return;
-      // cumulative append mode
-      Array.from(files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = async (evt) => {
-          try {
-            console.log(`[PF] Loading ${file.name} into ${key}`);
-            const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
-            let allData = [];
-            wb.SheetNames.forEach(name => {
-              const data = XLSX.utils.sheet_to_json(wb.Sheets[name]);
-              allData = allData.concat(data);
-              console.log(`[PF] Sheet "${name}" extracted ${data.length} rows.`);
-            });
-            pfDetails[key] = pfDetails[key].concat(allData);
-            await StorageManager.save("pfDetails", pfDetails);
-            if (pfStudentSelect.value !== "") {
-              const s = pfStudents[pfStudentSelect.value];
-              if (s) showPfStudent(s);
-            }
-          } catch (err) { console.error(err); }
-        };
-        reader.readAsArrayBuffer(file);
-      });
+  // 그 밖의 올리기 칸도 파일을 끌어 놓을 수 있게 한다
+  document.querySelectorAll(".mr-drop:not([data-rec])").forEach(drop => {
+    const input = drop.querySelector("input[type=file]");
+    ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", e => {
+      e.preventDefault();
+      drop.classList.remove("over");
+      if (!e.dataTransfer.files.length) return;
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-  }
+  });
 
-  setupPfFileUpload("pf-upload-course", "grades");
-  setupPfFileUpload("pf-upload-subject", "subjects");
-  setupPfFileUpload("pf-upload-creative", "creatives");
-  setupPfFileUpload("pf-upload-behavior", "behaviors");
+  // 합불 분석 자료 엑셀: 여러 개를 섞어 올려도 파일 이름과 머리글로 종류를 가린다
+  const PF_KINDS = { grades: "성적", subjects: "세특", creatives: "창체", behaviors: "행특" };
+  async function pfFileKind(file) {
+    const n = file.name.replace(/\s+/g, "");
+    if (/행특|행동특성|종합의견/.test(n)) return "behaviors";
+    if (/창체|창의적|자율활동|동아리|봉사/.test(n)) return "creatives";
+    if (/세특|세부능력/.test(n)) return "subjects";
+    if (/성적|이수과목|교과학습/.test(n)) return "grades";
+    const k = await classifyRecordFile(file);
+    if (k === "course") return "grades";
+    const rows = await readRows(file, true), head = (rows[0] || []).join("").replace(/\s+/g, "");
+    if (k === "batch") return { "행특": "behaviors", "창체": "creatives" }[batchKind(rows)] || "subjects";
+    return /영역/.test(head) && /특기사항|시간/.test(head) ? "creatives" : "";
+  }
+  document.getElementById("pf-files")?.addEventListener("change", async e => {
+    const files = Array.from(e.target.files), box = document.getElementById("pf-files-status"), got = {}, bad = [];
+    e.target.value = "";
+    if (!files.length) return;
+    box.textContent = "파일을 읽는 중입니다…";
+    for (const f of files) {
+      try {
+        const kind = await pfFileKind(f);
+        if (!kind) { bad.push(f.name + ": 어떤 자료인지 알 수 없습니다. 파일 이름에 성적, 세특, 창체, 행특 중 하나를 넣어 주세요."); continue; }
+        const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array" });
+        const rows = [].concat(...wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n])));
+        pfDetails[kind] = pfDetails[kind].concat(rows);
+        got[kind] = (got[kind] || 0) + 1;
+      } catch (err) { console.error("[합불 자료]", err); bad.push(f.name + ": 읽지 못했습니다 (" + err.message + ")"); }
+    }
+    box.textContent = "";
+    const line = (txt, cls) => { const d = document.createElement("div"); d.textContent = txt; if (cls) d.className = cls; box.appendChild(d); };
+    const kinds = Object.keys(got);
+    if (kinds.length) {
+      await StorageManager.save("pfDetails", pfDetails);
+      line(kinds.map(k => PF_KINDS[k] + " " + got[k] + "개").join(", ") + "를 읽었습니다.");
+      const s = pfStudentSelect.value !== "" && pfStudents[pfStudentSelect.value];
+      if (s) showPfStudent(s);
+    }
+    bad.forEach(b => line(b, "bad"));
+  });
 
   function updatePfStudentDetails(student, rec) {
     const studentName = student.name;
@@ -6843,9 +6879,6 @@ ${lines.join('\n')}
       updateTriggerState("pf-trigger-behavior", !!bResArr.length);
     }
   }
-
-  setupPfFileUpload("pf-upload-creative", "creatives");
-  setupPfFileUpload("pf-upload-behavior", "behaviors");
 
   const passfailForm = document.getElementById("passfailForm");
   const pfAnalyzeBtn = document.getElementById("pf-analyzeBtn");
@@ -11988,7 +12021,7 @@ ${fd.content}
           alert('초안 생성 중 오류가 발생했습니다:\n' + err.message);
         } finally {
           sdGenerateBtn.disabled = false;
-          sdGenerateBtn.innerHTML = "<span class='btn-text'>AI 세특 초안 완성하기</span><span class='btn-icon'>✦</span>";
+          sdGenerateBtn.innerHTML = "<span class='btn-text'>AI 세특 초안 완성하기</span>";
         }
       });
     }
@@ -15545,22 +15578,22 @@ ${univPromptSupplement}
 
 업로드 기능은 각 분석 탭 안으로 들어가 있습니다. (한 번 올리면 브라우저에 저장되어 다시 올릴 필요가 없습니다.)
 
-**1) 학생부 올리기 — 「모의서류평가」·「면접 문항 생성」 탭**
-「모의서류평가」는 **한 칸에 PDF와 엑셀을 함께** 올리면 종류를 **자동으로 구분**합니다. 「면접 문항 생성」은 PDF와 엑셀 칸이 따로 있습니다.
+**1) 학생부 올리기 — 「모의서류평가」·「육각형 인재 분석」·「면접 문항 생성」 탭**
+**한 칸에 PDF와 엑셀을 함께** 올리면 종류를 **자동으로 구분**합니다. 세 탭이 같은 자료를 쓰므로 한 곳에서만 올리면 됩니다.
  - PDF: 나이스 학교생활세부사항기록부 PDF 하나면 성적·세특·창체·행특이 모두 채워집니다(학생마다 한 개, 여러 명 가능).
  - 엑셀: 아래 파일들을 여러 개 한꺼번에 올립니다.
  - 인적사항: NEIS - 학급담임 - 학교생활기록부 - 학생부 항목별 조회 - 인적·학적사항 - 인적사항 → XLS 다운
  - 교과학습발달상황(이수과목): 위 경로 - 교과학습발달상황 - 교과학습발달상황 → XLS 다운
  - 세특·창체·행특: ① 창의적체험활동 ② 세부능력및특기사항 ③ 행동특성및종합의견 (각각 XLS 다운)
 
-**2) 학종 합불 자료 — 「학종 합불 사례 분석」 탭**
+**2) 학종 합불 자료 — 「학종 합불 분석」 탭**
  - 수시진학관리(결과): 탭 안의 **「스프레드시트에서 불러오기」** 버튼으로 불러옵니다(서버 연동).
- - 성적·세특·창체·행특 엑셀: 탭 안에서 각각 업로드(보내드린 '합불합 분석.zip' 파일).
+ - 성적·세특·창체·행특은 학생을 고르면 자동으로 불러옵니다. 서버에 없는 자료만 「파일로 직접 올리기」에 한꺼번에 올립니다(보내드린 '합불합 분석.zip' 파일).
 
 **3) 모의고사 성적표 — 「모의고사 문항 분석」 탭**
  - 성적통지표 **PDF(원본) 또는 CSV** 파일을 다중 선택하여 업로드. 학년·월은 자동 감지됩니다.
 
-**4) 내신 석차 데이터 — 「내신 점수 분석하기」 탭**
+**4) 내신 석차 데이터 — 「내신 점수 분석」 탭**
  - NEIS - … - 교과학습발달상황 → XLS/CSV 다운 후 업로드.
 
 > **💡 업로드한 파일은 브라우저에 저장되어 다시 올리지 않아도 됩니다.**
@@ -15569,22 +15602,34 @@ ${univPromptSupplement}
 
 ## 🛠️ 기능 소개 (탭 순서)
 
+
+### 학생부 평가
+
 1. **모의서류평가:** 학생부가 각 대학 학생부종합전형에서 어떻게 평가되는지, 가이드북을 학습한 AI가 평가 영역별로 점수화하고 산출·평가 근거와 보완 방향을 제시합니다. **(담임교사용)**
-2. **학종 합불 사례 분석:** 수시진학관리와 졸업생 성적·세특을 바탕으로, 각 대학 모집요강·가이드북을 학습한 AI가 우리 학교의 합격/불합격 사례의 원인을 분석해 상담 방향을 제시합니다. **(담임교사용)**
-3. **과거 합불 사례 확인하기:** 우리 학교의 지난 대학 입시 결과를 한눈에 보는 시각화 자료로, 진학 상담 방향을 잡는 데 활용합니다.
+2. **육각형 인재 분석:** 학생의 역량을 육각형(레이더) 차트로 시각화하여 강·약점을 한눈에 봅니다.
+3. **세특 작성·분석:** 희망 계열과 교과를 선택하고 세특을 올리면, 학생부기재요령과 우수 세특을 학습한 AI가 피드백하고 이를 바탕으로 맞춤 세특 초안을 작성합니다. **(교과 교사용)**
 4. **면접 문항 생성:** 각 대학 면접 가이드북을 학습한 AI가 맞춤 면접 10문항과 문항별 평가 영역·모범 답안을 제시합니다. **\*학생 생기부를 불러오거나 PDF로 올린 뒤 진행합니다.**
-5. **우리 학교 모의고사 성적 현황:** 「종합 성적 분석하기」에서 해당 학년 데이터를 불러온 뒤 이용합니다. 성적 우수자 현황, 원점수 합 분포·급간별 통계, 선택과목·평균 분석, 과목별 분포도, 수능 최저학력기준 충족 현황을 확인합니다.
-6. **세특 작성 및 분석:** 희망 계열과 교과를 선택하고 세특을 올리면, 학생부기재요령과 우수 세특을 학습한 AI가 피드백하고 이를 바탕으로 맞춤 세특 초안을 작성합니다. **(교과 교사용)**
-7. **수능 최저 확인:** 대학별 수능 최저학력기준을 모은 표입니다. 관심 대학을 누르면 상세 기준이 출력됩니다.
-8. **모의고사 문항 분석:** 모의고사 성적표에서 학생 오답 문항을 추출해 문항별 학습 가이드 기초 자료를 제공합니다. **(담임교사용)**
-9. **종합 성적 분석하기(내신&모의고사):** 내신과 모의고사의 상관관계를 그래프로 보여주고, 학생별 내신을 영역별로 조합해 출력하며, 회차에 따른 모의고사 성적 변화를 시각화합니다. **(담임교사용)**
-10. **내신 점수 분석하기:** 학급·학년 전체 성적을 분포도로 출력합니다. 학생을 누르면 과목별 성취도·등급이 나오고, 과목 조합에 따른 내신 등급도 계산합니다.
-11. **대학별 교과 점수 확인하기:** 대학별 교과전형 점수 계산 방식을 내장하여, 학생마다 각 대학의 교과전형 환산 점수를 확인할 수 있습니다.
-12. **수시 입결 확인하기:** 대학 → 학과 → 전형 계층 선택으로 과거 수시 입결(경쟁률·컷·충원 인원 등)을 표와 차트로 확인합니다.
-13. **육각형 인재 확인하기:** 학생의 역량을 육각형(레이더) 차트로 시각화하여 강·약점을 한눈에 봅니다.
-14. **수시 전형 분석하기:** 대학별 수시 전형의 특징과 방법을 정리해 지원 전략 수립을 돕습니다.
-15. **대학별 입결 분포도:** 주요 대학들의 전형별 입결을 시각화 차트로 확인합니다. 50%cut·70%cut, 평균 등급, 경쟁률, 추가합격 인원 등 자세한 입학 데이터를 제공합니다.
-16. **수시지원상담카드 작성하기:** 학생별 지원 대학·학과·전형·전략을 카드로 작성하고, 서버(구글시트)에 저장하거나 불러올 수 있습니다.
+
+### 내신·모의고사
+
+5. **내신 점수 분석:** 학급·학년 전체 성적을 분포도로 출력합니다. 학생을 누르면 과목별 성취도·등급이 나오고, 과목 조합에 따른 내신 등급도 계산합니다.
+6. **모의고사 문항 분석:** 모의고사 성적표에서 학생 오답 문항을 추출해 문항별 학습 가이드 기초 자료를 제공합니다. **(담임교사용)**
+7. **내신·모의고사 비교:** 내신과 모의고사의 상관관계를 그래프로 보여주고, 학생별 내신을 영역별로 조합해 출력하며, 회차에 따른 모의고사 성적 변화를 시각화합니다. **(담임교사용)**
+8. **학교 모의고사 현황:** 「내신·모의고사 비교」에서 해당 학년 데이터를 불러온 뒤 이용합니다. 성적 우수자 현황, 원점수 합 분포·급간별 통계, 선택과목·평균 분석, 과목별 분포도, 수능 최저학력기준 충족 현황을 확인합니다.
+
+### 합불·입결 자료
+
+9. **학종 합불 분석:** 수시진학관리와 졸업생 성적·세특을 바탕으로, 각 대학 모집요강·가이드북을 학습한 AI가 우리 학교의 합격/불합격 사례의 원인을 분석해 상담 방향을 제시합니다. **(담임교사용)**
+10. **과거 합불 사례:** 우리 학교의 지난 대학 입시 결과를 한눈에 보는 시각화 자료로, 진학 상담 방향을 잡는 데 활용합니다.
+11. **수시 입결:** 대학 → 학과 → 전형 계층 선택으로 과거 수시 입결(경쟁률·컷·충원 인원 등)을 표와 차트로 확인합니다.
+12. **대학별 입결 분포:** 주요 대학들의 전형별 입결을 시각화 차트로 확인합니다. 50%cut·70%cut, 평균 등급, 경쟁률, 추가합격 인원 등 자세한 입학 데이터를 제공합니다.
+
+### 지원 전략·상담
+
+13. **수능 최저 확인:** 대학별 수능 최저학력기준을 모은 표입니다. 관심 대학을 누르면 상세 기준이 출력됩니다.
+14. **대학별 교과 점수:** 대학별 교과전형 점수 계산 방식을 내장하여, 학생마다 각 대학의 교과전형 환산 점수를 확인할 수 있습니다.
+15. **수시 전형 분석:** 대학별 수시 전형의 특징과 방법을 정리해 지원 전략 수립을 돕습니다.
+16. **수시 상담카드:** 학생별 지원 대학·학과·전형·전략을 카드로 작성하고, 서버(구글시트)에 저장하거나 불러올 수 있습니다.
    * 학년 - 연도 - 회차 선택 후 데이터 갱신을 합니다.
    * **성적 우수자 현황:** 한국사 과목을 제외한 국어, 수학, 영어, 탐구1, 탐구2 과목의 원점수 합, 원점수 평균, 표준점수 합, 백분위 평균을 확인합니다. 원점수, 표준점수, 백분위 각각을 기준으로 정렬할 수 있습니다.
    * **원점수 합 분포 & 급간별 인원 통계:** 급간을 설정하여 급간별 인원수를 확인합니다. 막대를 누르면 해당 학생들의 모의고사 성적을 확인할 수 있습니다.
@@ -17488,7 +17533,7 @@ ${univPromptSupplement}
   }
 
   async function generateMockReport() {
-    if (!compareGlobalData || !compareGlobalData.mock) { alert('먼저 종합 성적 분석에서 데이터를 연동해 주세요.'); return; }
+    if (!compareGlobalData || !compareGlobalData.mock) { alert('먼저 「내신·모의고사 비교」에서 데이터를 연동해 주세요.'); return; }
     const apiKey = (document.getElementById('uni-api-key')?.value || document.getElementById('api-key')?.value || '').trim();
     if (!apiKey) { alert('상단 API Key를 먼저 입력해 주세요.'); return; }
 

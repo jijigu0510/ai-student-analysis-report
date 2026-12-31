@@ -272,7 +272,7 @@
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state.students));
                 if(saveStatus) {
                     saveStatus.style.display = 'flex';
-                    saveStatus.innerHTML = '<span>💾 브라우저에 저장됨</span>';
+                    saveStatus.innerHTML = '<span>브라우저에 저장됨</span>';
                     saveStatus.style.background = '#dcfce7';
                     saveStatus.style.color = '#15803d';
                 }
@@ -1603,7 +1603,7 @@
                         </div>
                         <div style="margin:15px 0; border-top: 1px dashed rgba(255,255,255,0.2);"></div>
                         <div class="y-res-total">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateYonseiScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateYonseiScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -1750,7 +1750,7 @@
                             <span><span id="k-final-score">0.00</span> / 90</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateKoreaScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateKoreaScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -1896,7 +1896,7 @@
                             <span><span id="sg-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateSogangScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateSogangScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2053,7 +2053,7 @@
                             <span><span id="skk-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#10b981; color:white;" onclick="calculateSungkyunkwanScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#10b981; color:white;" onclick="calculateSungkyunkwanScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2186,7 +2186,7 @@
                             <span><span id="cau-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateChungangScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateChungangScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2385,7 +2385,7 @@
                             <span><span id="kh-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKyungheeScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKyungheeScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2551,7 +2551,7 @@
                         </div>
                         <div style="margin:15px 0; border-top: 1px dashed rgba(255,255,255,0.2);"></div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#0891b2; color:white; border:none;" onclick="calculateHufsScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#0891b2; color:white; border:none;" onclick="calculateHufsScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2714,7 +2714,7 @@
                             <span><span id="uos-final-score">0.0000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#3b82f6; color:white; border:none;" onclick="calculateUosScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#3b82f6; color:white; border:none;" onclick="calculateUosScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2844,7 +2844,7 @@
                             <span><span id="ku-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#16a34a; color:white; border:none;" onclick="calculateKonkukScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#16a34a; color:white; border:none;" onclick="calculateKonkukScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -2976,7 +2976,7 @@
                             <span><span id="dgu-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#f97316; color:white; border:none;" onclick="calculateDonggukScore(true)">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#f97316; color:white; border:none;" onclick="calculateDonggukScore(true)">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -3145,7 +3145,7 @@
                             <span><span id="hongik-final-score">0.00</span> / 100</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateHongikScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateHongikScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -3318,7 +3318,7 @@
                             <span><span id="kookmin-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateKookminScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateKookminScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -3511,7 +3511,7 @@
                             <span><span id="soongsil-final-score">0.000</span> / 100</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#475569; color:white; border:none;" onclick="calculateSoongsilScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#475569; color:white; border:none;" onclick="calculateSoongsilScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -3687,7 +3687,7 @@
                             <span><span id="sejong-final-score">0.00000000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#be123c; color:white; border:none;" onclick="calculateSejongScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#be123c; color:white; border:none;" onclick="calculateSejongScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -3851,7 +3851,7 @@
                             <span><span id="dankook-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateDankookScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateDankookScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -3970,7 +3970,7 @@
                             <span><span id="kw-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKwangwoonScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKwangwoonScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>

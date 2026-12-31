@@ -2933,9 +2933,8 @@ window.renderUnivScoreTab = function() {
     if (students.length === 0) {
         container.innerHTML = `
             <div style="text-align:center; padding:5rem 2rem; color:var(--text-secondary);">
-                <div style="font-size:3.5rem; margin-bottom:1.2rem;">📂</div>
                 <p style="font-size:1.1rem; margin-bottom:0.5rem;">등록된 학생이 없습니다.</p>
-                <p style="font-size:0.9rem;">📊 내신 분석하기 탭에서 학생 파일을 먼저 업로드해주세요.</p>
+                <p style="font-size:0.9rem;">「내신 점수 분석」에서 학생 성적 파일을 먼저 올려 주세요.</p>
             </div>`;
         return;
     }

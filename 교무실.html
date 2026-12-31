@@ -499,14 +499,12 @@
     .nav-flat{
       display:flex;align-items:center;gap:.55rem;width:100%;border:none;background:transparent;
       cursor:pointer;color:var(--text-secondary);font-family:var(--font-sans);font-size:.9rem;
-      padding:.58rem .7rem;border-radius:8px;text-align:left;transition:all .14s;
+      padding:.44rem .7rem;border-radius:8px;text-align:left;transition:all .14s;
     }
     .nav-flat:hover{background:rgba(148,163,184,.08);color:var(--text-primary);}
-    .nav-flat.flat-active{background:var(--accent-soft);color:#fff;font-weight:600;}
-    .nav-flat .num{
-      font-size:.72rem;color:var(--text-muted);width:1.4rem;flex:none;text-align:center;
-      font-variant-numeric:tabular-nums;
-    }
+    .nav-flat.flat-active{background:var(--accent-soft);color:var(--text-primary);font-weight:700;box-shadow:inset 3px 0 0 var(--accent-primary);}
+    .nav-cap{font-size:.76rem;font-weight:700;color:var(--text-muted);padding:.95rem .7rem .3rem;}
+    .nav-cap:first-child{padding-top:.1rem;}
 
     /* ===== 콘텐츠 ===== */
     .content{
@@ -14465,6 +14463,95 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 .rec-up-note { font-size: 0.86rem; line-height: 1.6; margin: 0 0 0.8rem; color: var(--text-secondary); }
 .rec-up summary:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
+/* =====================================================================
+   진학 공통 화면 틀 — 모든 메뉴가 같은 제목 자리, 같은 칸, 같은 버튼을 쓴다
+   ===================================================================== */
+.pg-head { padding: 1.5rem 1.5rem 1.1rem; }
+.pg-head h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; margin: 0; color: var(--text-primary); }
+.pg-head p { font-size: 0.94rem; line-height: 1.6; margin: 0.25rem 0 0; color: var(--text-secondary); max-width: 46rem; }
+.pg-jump { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.8rem; }
+.pg-jump:empty { display: none; }
+.pg-jump button { padding: 0.2rem 0; font: inherit; font-size: 0.88rem; color: var(--clr-h4-blue); background: none; border: 0; border-bottom: 1px solid transparent; cursor: pointer; }
+.pg-jump button:hover { border-bottom-color: currentColor; }
+
+.app-layout { padding: 0 1.5rem 2.5rem !important; }
+.view-section.active:not(#view-card) { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 1.25rem !important; padding: 0 !important; align-content: start; }
+#view-individual.active .mr { padding-top: 0; }
+.view-section .glass-panel { padding: 1.4rem 1.5rem; margin-bottom: 0 !important; scroll-margin-top: 4.5rem; }
+.view-section.active { flex: 1 1 0; min-width: 0; }
+.view-section .setech-cols { gap: 1.25rem; }
+#react-passfail-root, #react-passfail-root > div { padding: 0 !important; }
+#react-passfail-root > div { min-height: 0 !important; background: none !important; }
+#view-gpa-mock-compare select { padding-right: 2rem !important; }
+#adist-root, #si-root { padding: 0 !important; }
+.gr-container { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+
+/* 모서리·그림자 통일(동그란 점과 알약 모양은 그대로) */
+.view-section [style*="border-radius"]:not([style*="50%"]):not([style*="999px"]),
+#si-root .si-panel, #si-root .si-kpi, #si-root .si-fig, #si-root .si-tablewrap, #si-root select, #si-root input, #si-root button, .history-panel, .card-sheet, .gr-container .card, .gr-container .controls, .course-item, .csat-filters, .cc-seg button { border-radius: 2px !important; }
+#si-root .si-panel, #si-root .si-fig, .history-panel, .card-sheet, .gr-container .card, .gr-container .controls, #adist-root [style*="box-shadow"] { box-shadow: none !important; }
+.view-section [style*="backdrop-filter"], .si-panel { backdrop-filter: none !important; }
+
+/* 구역 제목과 설명 */
+.sec-h { font-size: 1.08rem; font-weight: 700; line-height: 1.4; margin: 0 0 0.3rem; color: var(--text-primary); }
+.sec-p { font-size: 0.88rem; line-height: 1.65; margin: 0 0 1.1rem; color: var(--text-secondary); }
+.view-section .section-title { font-size: 1.08rem; margin-bottom: 1rem; padding-bottom: 0; border: 0; }
+.row-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+.row-between .sec-p { margin: 0; }
+
+/* 보조 버튼과 도구 줄 */
+.btn-line { padding: 0.5rem 0.95rem; font: inherit; font-size: 0.88rem; font-weight: 600; white-space: nowrap; color: var(--text-primary); background: transparent; border: 1px solid var(--input-border); border-radius: 2px; cursor: pointer; }
+.btn-line:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+.btn-line.main { background: var(--accent-primary); border-color: var(--accent-primary); color: #fff; }
+.btn-line.main:hover { filter: brightness(1.08); }
+.btn-line.danger:hover { border-color: var(--error-color); color: var(--error-color); }
+.btn-line:disabled { opacity: 0.55; cursor: default; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.btn-line:focus-visible, .pg-jump button:focus-visible, .tab-btn:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.view-section .glass-panel.pick-bar { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.9rem; padding: 1rem 1.5rem; }
+.pick-bar label { margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); }
+.pick-bar select { width: auto; max-width: 100%; }
+.btn-primary { margin-top: 0; }
+form .btn-primary { margin-top: 1rem; }
+#hx-analyze-btn { width: auto; }
+
+.view-section .btn-green { background: transparent !important; color: var(--text-primary) !important; border: 1px solid var(--input-border) !important; }
+.view-section .btn-green:hover { border-color: var(--accent-primary) !important; color: var(--accent-primary) !important; }
+#view-school-mock-status label, #view-school-mock-status h3 + div span { white-space: nowrap; }
+
+#view-school-mock-status .glass-panel, #view-school-mock-status .glass-panel div { min-width: 0; max-width: 100%; }
+#view-school-mock-status div:has(> .mock-table) { overflow-x: auto; }
+.app-topnav ~ #show-tabs-btn, #show-tabs-btn.tab-toggle-float { display: none !important; }
+
+/* 작은 올리기 칸 */
+.mr-drop.sm { padding: 1.1rem 1rem; }
+.mr-drop.sm strong { font-size: 0.94rem; }
+.pf-files { margin: 0 0 1.25rem; }
+.pf-files .mr-drop { margin-top: 0.7rem; }
+.gr-container .controls .mr-drop { flex: 1 1 340px; }
+input[type="file"]:not(.mr-file)::file-selector-button { font: inherit; font-size: 0.84rem; margin-right: 0.8rem; padding: 0.3rem 0.8rem; color: var(--text-primary); background: transparent; border: 1px solid var(--input-border); cursor: pointer; }
+
+/* 메뉴 묶음 */
+.tab-group { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); padding: 1rem 0.95rem 0.3rem; }
+.tabs-container .app-tabs .tab-btn { padding: 0.5rem 0.95rem !important; }
+
+/* 위쪽 도구 줄: 교무실 안에서는 접속 현황이 허브에 이미 있다 */
+html.bago-embed #visitor-counter { display: none; }
+html.bago-embed .app-topnav .app-headbar { justify-content: flex-end !important; }
+.app-apikey label { margin: 0; }
+
+/* 아래쪽 제작 표시 */
+.footer { margin-top: 1rem; padding: 1.1rem 0; background: none !important; }
+.footer-sig { font-size: 0.86rem; font-weight: 500; margin: 0; color: var(--text-secondary); }
+.sig-name { background: none; -webkit-text-fill-color: currentColor; color: inherit; font-weight: 600; letter-spacing: 0; }
+.footer-sub { font-size: 0.78rem; margin: 0; }
+@media (max-width: 760px) {
+  .pg-head { padding: 1.1rem 1rem 0.9rem; }
+  .app-layout { padding: 0 1rem 2rem !important; }
+  .view-section .glass-panel { padding: 1.1rem 1rem; }
+}
+@media print { .pg-head { display: none !important; } }
+
 </style>
   <!-- 학년부 온라인 교무실(교무실.html) iframe 내장 모드: 중복 메뉴/상단바 숨김 -->
   <script>
@@ -14487,10 +14574,6 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   </style>
 </head>
 <body>
-  <div class="app-background">
-    <div class="glow-orb orb-1"></div>
-    <div class="glow-orb orb-2"></div>
-  </div>
   <!-- 상단 고정 바: ☰ + 현재 탭 이름(좌) / 방문 현황·저장된 보고서·API Key·초기화(우) — 어떤 탭에서도 항상 보임 -->
   <header class="header app-topnav">
     <div class="container app-topbars">
@@ -14519,9 +14602,9 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
               <span class="visitor-unit">명</span>
             </div>
           </div>
-          <button type="button" id="globalSavedReportsBtn" class="topnav-btn" onclick="ReportModal.openSavedList()">📁 저장된 보고서</button>
+          <button type="button" id="globalSavedReportsBtn" class="topnav-btn" onclick="ReportModal.openSavedList()">저장된 보고서</button>
           <div class="app-apikey">
-            <label for="uni-api-key">🔑 API Key</label>
+            <label for="uni-api-key">API Key</label>
             <input type="password" id="uni-api-key" placeholder="Gemini API 키 입력">
           </div>
           <button id="reset-data-btn" class="btn-secondary" title="모든 데이터를 초기화하고 저장된 정보를 삭제합니다.">데이터 초기화</button>
@@ -14541,6 +14624,12 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   <!-- 드로어 뒤 어두운 배경(클릭하면 닫힘) -->
   <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
 
+  <div class="pg-head" id="pg-head">
+    <h2 id="pg-title">모의서류평가</h2>
+    <p id="pg-desc">학생부를 올리고 대학·학과를 고르면 학생부종합전형 기준으로 평가하고 지원 전략을 비교합니다.</p>
+    <nav id="pg-jump" class="pg-jump" aria-label="이 화면의 구역"></nav>
+  </div>
+
   <div class="app-layout">
     <div class="tabs-container" id="main-tabs-container" role="dialog" aria-label="메뉴" style="display: flex; flex-direction: column;">
       <!-- 드로어 상단: 로고 + 프로그램 제목 + 닫기 -->
@@ -14552,24 +14641,27 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         </div>
         <button id="toggle-tabs-btn" type="button" class="drawer-close-btn" title="메뉴 닫기" aria-label="메뉴 닫기">⇤</button>
       </div>
-      <div class="drawer-section-label">메뉴</div>
       <nav class="app-tabs">
-        <button id="tab-individual" class="tab-btn active">모의서류평가</button>
-        <button id="tab-passfail" class="tab-btn">학종 합불 사례 분석</button>
-        <button id="tab-passfail-examples" class="tab-btn">과거 합불 사례 확인하기</button>
-        <button id="tab-interview" class="tab-btn">면접 문항 생성</button>
-        <button id="tab-school-mock-status" class="tab-btn">우리 학교 모의고사 성적 현황</button>
-        <button id="tab-setech" class="tab-btn">세특 작성 및 분석</button>
-        <button id="tab-csat" class="tab-btn">수능 최저 확인</button>
-        <button id="tab-mock-exam" class="tab-btn">모의고사 문항 분석</button>
-        <button id="tab-gpa-mock-compare" class="tab-btn">종합 성적 분석하기(내신&모의고사)</button>
-        <button id="tab-grade-rank" class="tab-btn">내신 점수 분석하기</button>
-        <button id="tab-univ-score" class="tab-btn">대학별 교과 점수 확인하기</button>
-        <button id="tab-susi-ipgyeol" class="tab-btn">수시 입결 확인하기</button>
-        <button id="tab-hexagon" class="tab-btn">육각형 인재 확인하기</button>
-        <button id="tab-admission-analysis" class="tab-btn">수시 전형 분석하기</button>
-        <button id="tab-admission-dist" class="tab-btn">대학별 입결 분포도</button>
-        <button id="tab-card" class="tab-btn">수시지원상담카드 작성하기</button>
+        <div class="tab-group">학생부 평가</div>
+        <button id="tab-individual" class="tab-btn active" data-desc="학생부를 올리고 대학·학과를 고르면 학생부종합전형 기준으로 평가하고 지원 전략을 비교합니다.">모의서류평가</button>
+        <button id="tab-hexagon" class="tab-btn" data-desc="세특·창체·행특을 읽어 여섯 가지 역량을 육각형 그래프로 보여 줍니다.">육각형 인재 분석</button>
+        <button id="tab-setech" class="tab-btn" data-desc="작성한 세특을 평가받거나, 활동 자료로 세특 초안을 만듭니다.">세특 작성·분석</button>
+        <button id="tab-interview" class="tab-btn" data-desc="학생부와 대학별 면접 자료로 예상 질문 10개와 모범 답안을 만듭니다.">면접 문항 생성</button>
+        <div class="tab-group">내신·모의고사</div>
+        <button id="tab-grade-rank" class="tab-btn" data-desc="학생별 내신 등급을 계산하고 분포와 전교 석차를 확인합니다.">내신 점수 분석</button>
+        <button id="tab-mock-exam" class="tab-btn" data-desc="성적통지표를 올리면 학생별로 틀린 문항과 학습 방향을 정리합니다.">모의고사 문항 분석</button>
+        <button id="tab-gpa-mock-compare" class="tab-btn" data-desc="내신과 모의고사 성적을 한 그래프에 놓고 회차별 변화를 봅니다.">내신·모의고사 비교</button>
+        <button id="tab-school-mock-status" class="tab-btn" data-desc="학년 전체의 회차별 추이, 우수자, 분포, 수능 최저 충족 현황입니다.">학교 모의고사 현황</button>
+        <div class="tab-group">합불·입결 자료</div>
+        <button id="tab-passfail" class="tab-btn" data-desc="졸업생의 성적과 학생부를 바탕으로 합격·불합격 원인을 분석합니다.">학종 합불 분석</button>
+        <button id="tab-passfail-examples" class="tab-btn" data-desc="우리 학교 졸업생의 지원 결과를 대학·전형·등급별로 찾아봅니다.">과거 합불 사례</button>
+        <button id="tab-susi-ipgyeol" class="tab-btn" data-desc="대학, 학과, 전형 순으로 좁혀 가며 경쟁률과 최종등록 등급을 확인합니다.">수시 입결</button>
+        <button id="tab-admission-dist" class="tab-btn" data-desc="막대를 누르면 학과별 상세 정보가 나옵니다.">대학별 입결 분포</button>
+        <div class="tab-group">지원 전략·상담</div>
+        <button id="tab-csat" class="tab-btn" data-desc="대학별 수능 최저학력기준을 찾고, 학생이 충족하는지 자동으로 점검합니다.">수능 최저 확인</button>
+        <button id="tab-univ-score" class="tab-btn" data-desc="등록된 학생의 교과 성적을 대학별 계산 방식으로 환산합니다.">대학별 교과 점수</button>
+        <button id="tab-admission-analysis" class="tab-btn" data-desc="대학별 전형 일정, 모집 인원, 평가 방법을 정리했습니다.">수시 전형 분석</button>
+        <button id="tab-card" class="tab-btn" data-desc="대학, 전형, 학과를 차례로 입력하면 나머지 칸이 채워집니다. 내용은 이 컴퓨터에 자동 저장됩니다.">수시 상담카드</button>
       </nav>
 
 
@@ -14580,12 +14672,12 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
       <div class="mr-main">
         <section class="glass-panel mr-step" aria-labelledby="mr-h1">
           <h2 class="mr-h" id="mr-h1"><span class="mr-no">1</span>학생부 올리기</h2>
-          <label class="mr-drop" id="record-drop" for="record-files">
+          <label class="mr-drop" id="record-drop" data-rec for="record-files">
             <input type="file" id="record-files" class="mr-file" accept=".pdf,.xlsx,.xls" multiple>
             <strong>파일을 여기에 끌어 놓거나 눌러서 고르세요</strong>
             <span>PDF와 엑셀을 섞어서 여러 개 올려도 종류를 알아서 구분합니다</span>
           </label>
-          <div id="record-status" class="mr-status" role="status" aria-live="polite"></div>
+          <div id="record-status" class="mr-status" data-rec role="status" aria-live="polite"></div>
           <ul id="record-loaded" class="mr-loaded" aria-label="불러온 자료"></ul>
           <details class="mr-help">
             <summary>어떤 파일을 올리면 되나요?</summary>
@@ -14695,8 +14787,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
       <h2 class="section-title">분석 리포트</h2>
       <div class="result-container" id="resultContainer" style="display:none;">
         <div class="empty-state" id="emptyState" style="position: relative; padding: 3rem 0;">
-          <div class="empty-icon">📋</div>
-          <p>왼쪽 폼에 학생 정보를 입력하고 분석 버튼을 클릭하세요.<br>AI가 심층 분석을 시작합니다.</p>
+                    <p>왼쪽 폼에 학생 정보를 입력하고 분석 버튼을 클릭하세요.<br>AI가 심층 분석을 시작합니다.</p>
         </div>
         <div class="loading-state hidden" id="loadingState">
           <div class="spinner"></div>
@@ -14744,7 +14835,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
           <!-- PDF 다운로드 버튼 -->
           <div style="margin-top:1.5rem; text-align:right;">
             <button type="button" id="pdfDownloadBtn" onclick="downloadPDF()" style="background:var(--accent-gradient);color:#fff;border:none;padding:0.7rem 1.6rem;border-radius:8px;font-size:0.95rem;font-weight:600;cursor:pointer;box-shadow:0 4px 15px rgba(124,131,253,0.3);display:inline-flex;align-items:center;gap:0.5rem;">
-              <span>📄</span> PDF로 다운로드
+              PDF로 다운로드
             </button>
         </div>
       </div>
@@ -14752,19 +14843,19 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   </main>
   <main id="view-passfail" class="main-container view-section hidden">
     <!-- 내장 합불 분석 보고서 -->
-    <section class="glass-panel" style="padding:1.2rem 1.5rem; margin-bottom:1.5rem;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem;">
+    <section class="glass-panel">
+      <div class="row-between">
         <div>
-          <h3 style="margin:0 0 0.2rem; color:var(--accent-primary);">📑 합불 분석 보고서 <span style="font-size:0.8rem; color:var(--text-secondary); font-weight:normal;">(전수 분석 · 내장)</span></h3>
-          <p style="margin:0; font-size:0.82rem; color:var(--text-secondary);">학교 수시 지원·합불 기록을 전수 집계한 보고서입니다. 버튼을 누르고 연도를 선택하세요. (API 키 불필요)</p>
+          <h3 class="sec-h">합불 분석 보고서</h3>
+          <p class="sec-p">학교 수시 지원 기록을 전수 집계한 보고서입니다. 연도를 골라 봅니다. API 키가 없어도 됩니다.</p>
         </div>
-        <button id="pfReportOpenBtn" type="button" class="btn-primary" style="padding:0.6rem 1.2rem; white-space:nowrap;">📑 합불 분석 보고서 보기</button>
+        <button id="pfReportOpenBtn" type="button" class="btn-line">보고서 보기</button>
       </div>
     </section>
 
     <section class="glass-panel form-section">
-      <h2 class="section-title">🎯 학생부 분석 대상 입력 및 합불합 분석</h2>
-      <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">수시진학관리 파일 및 졸업생의 성적과 세특을 활용하여 각 대학의 모집요강과 가이드북을 학습한 AI가 우리 학교만의 합불합 원인을 분석해드립니다. (담임교사용)</p>
+      <h3 class="sec-h">학생별 합불 원인 분석</h3>
+      <p class="sec-p">연도를 골라 자료를 불러온 뒤 학생을 고르세요. 성적과 학생부는 자동으로 따라옵니다.</p>
       <form id="passfailForm" novalidate>
           <div class="form-group" style="display: none;">
             <label for="pf-api-key" style="color: var(--text-secondary); font-weight: 500;">Google Gemini API Key <span class="label-desc" style="color: var(--clr-h4-blue); font-weight: normal;">(필수)</span></label>
@@ -14774,31 +14865,10 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             <label for="pf-results-upload" style="color: var(--text-secondary); font-weight: 500;">수시진학관리 (결과 엑셀)</label>
             <input type="file" id="pf-results-upload" accept=".xlsx, .xls" style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 1rem; width: 100%;">
           </div>
-          <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0 0 0.6rem;">※ 수시진학관리(결과)는 아래 <b>「스프레드시트에서 불러오기」</b> 버튼으로 불러옵니다. 성적·세특·창체·행특만 아래에서 업로드하세요.</p>
-          <div class="form-group-row">
-            <div class="form-group">
-              <label for="pf-upload-course" style="color: var(--text-secondary); font-weight: 500;">성적 엑셀 (다중 선택)</label>
-              <input type="file" id="pf-upload-course" accept=".xlsx, .xls" multiple style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 1rem; width: 100%;">
-            </div>
-            <div class="form-group">
-              <label for="pf-upload-subject" style="color: var(--text-secondary); font-weight: 500;">세특 엑셀 (다중 선택)</label>
-              <input type="file" id="pf-upload-subject" accept=".xlsx, .xls" multiple style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 1rem; width: 100%;">
-            </div>
-          </div>
-          <div class="form-group-row">
-            <div class="form-group">
-              <label for="pf-upload-creative" style="color: var(--text-secondary); font-weight: 500;">창체 엑셀 (다중 선택)</label>
-              <input type="file" id="pf-upload-creative" accept=".xlsx, .xls" multiple style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 1rem; width: 100%;">
-            </div>
-            <div class="form-group">
-              <label for="pf-upload-behavior" style="color: var(--text-secondary); font-weight: 500;">행특 엑셀 (다중 선택)</label>
-              <input type="file" id="pf-upload-behavior" accept=".xlsx, .xls" multiple style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 1rem; width: 100%;">
-            </div>
-          </div>
           <!-- GAS 연동: 연도 선택 + 불러오기 -->
           <div class="form-group" style="background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-              <span style="font-size: 0.88rem; color: var(--text-secondary); font-weight: 500;">📅 연도</span>
+              <span style="font-size: 0.88rem; color: var(--text-secondary); font-weight: 500;">연도</span>
               <select id="pf-year-select" style="padding: 0.4rem 0.8rem; border-radius: 8px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-primary); font-size: 0.9rem; font-weight: 700; cursor: pointer;">
                 <option value="2026">2026년</option>
                 <option value="2025">2025년</option>
@@ -14806,11 +14876,21 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
               </select>
               <button type="button" onclick="loadPfDataFromGAS(document.getElementById('pf-year-select').value)"
                 style="padding: 0.4rem 1.1rem; background: var(--accent-primary); color: #fff; border: none; border-radius: 8px; font-size: 0.875rem; font-weight: 600; cursor: pointer;">
-                🔄 스프레드시트에서 불러오기
+                스프레드시트에서 불러오기
               </button>
               <span id="pf-gas-status" style="font-size: 0.82rem; color: var(--text-secondary);"></span>
             </div>
           </div>
+
+          <details class="mr-help pf-files">
+            <summary>서버에 없는 자료를 파일로 직접 올리기</summary>
+            <label class="mr-drop sm" for="pf-files">
+              <input type="file" id="pf-files" class="mr-file" accept=".xlsx,.xls" multiple>
+              <strong>성적·세특·창체·행특 엑셀을 여기에 끌어 놓거나 눌러서 고르세요</strong>
+              <span>여러 개를 섞어 올려도 종류를 알아서 구분합니다</span>
+            </label>
+            <div id="pf-files-status" class="mr-status" role="status" aria-live="polite"></div>
+          </details>
 
           <div class="form-group">
             <label for="pf-student-select" style="color: var(--text-secondary); font-weight: 500;">분석 대상 학생 선택</label>
@@ -14823,24 +14903,24 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
               <input type="text" id="pf-student-univ" readonly placeholder="지원 대학" style="background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--text-secondary); border-radius: 8px; padding: 0.75rem 1rem; flex: 2; min-width: 150px;">
               <input type="text" id="pf-student-dept" readonly placeholder="지원 학과" style="background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--text-secondary); border-radius: 8px; padding: 0.75rem 1rem; flex: 2; min-width: 150px;">
-              <input type="text" id="pf-student-general-grade" readonly placeholder="일반등급" title="수시진학관리 파일에서 추출된 일반등급" style="background: var(--input-bg); border: 2px solid #ffca28; color: var(--text-primary); border-radius: 8px; padding: 0.75rem 0.5rem; flex: 1; min-width: 60px; font-weight: bold; text-align: center; font-size: 0.9em;">
-              <input type="text" id="pf-student-general-grade5" readonly placeholder="5등급제" title="수시진학관리 파일에서 추출된 일반등급(5등급)" style="background: var(--input-bg); border: 2px solid #ffca28; color: var(--text-primary); border-radius: 8px; padding: 0.75rem 0.5rem; flex: 1; min-width: 60px; font-weight: bold; text-align: center; font-size: 0.9em;">
+              <input type="text" id="pf-student-general-grade" readonly placeholder="일반등급" title="수시진학관리 파일에서 추출된 일반등급" style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 0.5rem; flex: 1; min-width: 60px; font-weight: bold; text-align: center; font-size: 0.9em;">
+              <input type="text" id="pf-student-general-grade5" readonly placeholder="5등급제" title="수시진학관리 파일에서 추출된 일반등급(5등급)" style="background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 0.5rem; flex: 1; min-width: 60px; font-weight: bold; text-align: center; font-size: 0.9em;">
               <input type="text" id="pf-student-result" readonly placeholder="합불 결과" style="background: var(--input-bg); border: 2px solid var(--accent-primary); color: var(--text-primary); border-radius: 8px; padding: 0.75rem 1rem; flex: 1; min-width: 100px; font-weight: bold; text-align: center;">
               <div id="pf-csat-badge" class="hidden" style="background: #ff4757; color: white; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 800; font-size: 0.85rem; display: flex; align-items: center; gap: 5px; animation: pulse 2s infinite;">
-                <span style="font-size: 1.1rem;">⚠️</span> 최저미충족
+                <span style="font-size: 1.1rem;"></span> 최저미충족
               </div>
             </div>
           </div>
         <!-- 학생 상세 데이터 섹션 (박스 형태 레이아웃) -->
         <div id="pf-student-details" style="margin-top: 2rem; display: none;">
           <div id="pf-csat-fail-box" class="hidden" style="background: rgba(255, 71, 87, 0.1); border: 2px solid #ff4757; border-radius: 12px; padding: 1.2rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem;">
-             <div style="background: #ff4757; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: white; flex-shrink: 0; box-shadow: 0 4px 10px rgba(255,71,87,0.3);">⚠️</div>
+             <div style="background: #ff4757; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: white; flex-shrink: 0; box-shadow: 0 4px 10px rgba(255,71,87,0.3);"></div>
              <div>
                 <h4 style="margin: 0; color: #ff6b81; font-size: 1.1rem; font-weight: 800;">수능 최저학력기준 미충족</h4>
                 <p style="margin: 3px 0 0 0; color: #ced4da; font-size: 0.9rem;">'수시진학관리' 데이터에 따라 이 학생은 수능최저학력기준을 충족하지 못한 것으로 분석되었습니다.</p>
              </div>
           </div>
-          <h3 style="font-size: 1.1rem; color: var(--clr-h4-blue); margin-bottom: 1rem; padding-left: 0.5rem; border-left: 4px solid var(--accent-primary);">생기부 데이터 추출 결과 확인</h3>
+          <h3 class="sec-h">생기부 데이터 추출 결과 확인</h3>
           <div class="details-grid">
             <div class="details-card full-width">
               <label>이수 과목 및 성적</label>
@@ -14896,18 +14976,16 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         </div>
 
         <button type="submit" class="btn-primary" id="pf-analyzeBtn">
-          <span class="btn-text">AI 합불합 원인 분석하기</span>
-          <span class="btn-icon">✦</span>
+          <span class="btn-text">AI 합불 원인 분석하기</span>
         </button>
-        <button type="button" class="rpt-btn" style="margin-top:0.6rem;width:100%;padding:0.6rem;" onclick="ReportModal.openSavedList()">📁 저장된 보고서 보기</button>
+        <button type="button" class="rpt-btn" style="margin-top:0.6rem;width:100%;padding:0.6rem;" onclick="ReportModal.openSavedList()">저장된 보고서 보기</button>
       </form>
     </section>
-    <section class="glass-panel result-section">
+    <section class="hidden">
       <h2 class="section-title">합불합 원인 분석 리포트</h2>
       <div class="result-container" id="pf-resultContainer" style="display:none;">
         <div class="empty-state" id="pf-emptyState" style="position: relative; padding: 3rem 0;">
-          <div class="empty-icon">📋</div>
-          <p>왼쪽에서 학생 데이터를 업로드하고 분석 버튼을 클릭하세요.</p>
+                    <p>왼쪽에서 학생 데이터를 업로드하고 분석 버튼을 클릭하세요.</p>
         </div>
         <div class="loading-state hidden" id="pf-loadingState">
           <div class="spinner"></div>
@@ -14923,36 +15001,35 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         <!-- Pass/Fail PDF 다운로드 버튼 -->
         <div id="pf-pdfAction" class="hidden" style="margin-top:1.5rem; text-align:right;">
           <button type="button" id="pf-pdfDownloadBtn" class="btn-pdf">
-            <span>📄</span> 분석 리포트 PDF 다운로드
+            분석 리포트 PDF 다운로드
           </button>
         </div>
       </div>
     </section>
   </main>
-  <!-- ===== 합불합 사례 확인하기 탭 뷰 ===== -->
-  <main id="view-passfail-examples" class="main-container view-section hidden" style="padding: 0; background: none; box-shadow: none; border: none;">
+  <!-- ===== 과거 합불 사례 탭 뷰 ===== -->
+  <main id="view-passfail-examples" class="main-container view-section hidden">
     <div id="react-passfail-root" style="color: var(--clr-h4-blue); padding: 2rem; text-align: center;">대시보드 로딩 중... (React 준비 중)</div>
   </main>
 
   <!-- ===== 세특 분석 탭 뷰 ===== -->
-  <main id="view-setech" class="view-section hidden" style="flex: 1; min-width: 0;">
+  <main id="view-setech" class="view-section hidden">
     <div class="glass-panel" style="padding: 0.6rem; margin-bottom: 1.5rem;">
       <div style="display:flex;border-radius:10px;overflow:hidden;">
         <button type="button" id="setech-nav-analyze"
           style="flex:1;padding:0.8rem 1rem;background:var(--accent-primary);color:#fff;border:none;cursor:pointer;font-weight:600;font-size:0.95rem;border-radius:8px;transition:background 0.2s,color 0.2s;">
-          🔍 세특 분석 및 평가
+          세특 분석 및 평가
         </button>
         <button type="button" id="setech-nav-draft"
           style="flex:1;padding:0.8rem 1rem;background:transparent;color:var(--text-secondary);border:none;cursor:pointer;font-weight:500;font-size:0.95rem;border-radius:8px;transition:background 0.2s,color 0.2s;margin-left:0.4rem;">
-          ✍️ 세특 초안 작성
+          세특 초안 작성
         </button>
       </div>
     </div>
 
     <div id="setech-analyze-panel" class="setech-cols">
     <section class="glass-panel form-section">
-      <h2 class="section-title">✏️ 세특(세부능력 및 특기사항) 분석</h2>
-      <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">학생부기재요령과 대학별 우수 세특을 학습한 AI가 세특 내용을 분석하여 피드백을 제공하고, 이를 바탕으로 맞춤형 세특 작성을 지원합니다. (교과 교사용)</p>
+      <p class="sec-p">학생부기재요령과 대학별 우수 세특을 학습한 AI가 세특 내용을 분석하여 피드백을 제공하고, 이를 바탕으로 맞춤형 세특 작성을 지원합니다. (교과 교사용)</p>
       <form id="setechForm" novalidate>
           <!-- API 키 -->
           <div class="form-group" style="display: none;">
@@ -14987,11 +15064,11 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             <div style="display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--input-border);">
               <button type="button" id="st-mode-subject"
                 style="flex:1;padding:0.7rem 1rem;background:var(--accent-primary);color:#fff;border:none;cursor:pointer;font-weight:600;font-size:0.93rem;transition:background 0.2s,color 0.2s;">
-                📚 교과 세특
+                교과 세특
               </button>
               <button type="button" id="st-mode-activity"
                 style="flex:1;padding:0.7rem 1rem;background:var(--input-bg);color:var(--text-secondary);border:none;border-left:1px solid var(--input-border);cursor:pointer;font-weight:500;font-size:0.93rem;transition:background 0.2s,color 0.2s;">
-                🎭 창체 및 행특
+                창체 및 행특
               </button>
             </div>
           </div>
@@ -15063,7 +15140,6 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
           </div>
         <button type="submit" class="btn-primary" id="st-analyzeBtn">
           <span class="btn-text">AI 세특 분석 및 평가</span>
-          <span class="btn-icon">✦</span>
         </button>
       </form>
     </section>
@@ -15071,8 +15147,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
       <h2 class="section-title">세특 평가 리포트</h2>
       <div class="result-container" id="st-resultContainer">
         <div class="empty-state" id="st-emptyState">
-          <div class="empty-icon">📝</div>
-          <p>세특 내용을 입력한 후 분석 버튼을 클릭하세요.<br><span style="font-size:0.85em;color:var(--text-secondary);">대학·학과 선택 시 전공적합성 포함 평가, 미선택 시 학업·공동체역량 중심 평가</span></p>
+                    <p>세특 내용을 입력한 후 분석 버튼을 클릭하세요.<br><span style="font-size:0.85em;color:var(--text-secondary);">대학·학과 선택 시 전공적합성 포함 평가, 미선택 시 학업·공동체역량 중심 평가</span></p>
         </div>
         <div class="loading-state hidden" id="st-loadingState">
           <div class="spinner"></div>
@@ -15113,37 +15188,37 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
           </div>
           <!-- 산출 근거 -->
           <div class="overall-evaluation" style="margin-top:1.5rem;">
-            <h3>📊 점수 산출 근거</h3>
+            <h3>점수 산출 근거</h3>
             <div id="st-scoreJustification" class="markdown-body"></div>
           </div>
           <!-- 5대 핵심 관점 충족 점검 -->
           <div class="overall-evaluation" style="margin-top:1.5rem;">
-            <h3>🔍 5대 핵심 관점 충족 점검</h3>
+            <h3>5대 핵심 관점 충족 점검</h3>
             <div id="st-perspectiveCheck"></div>
           </div>
           <!-- Red Flag 경고 -->
           <div class="overall-evaluation" style="margin-top:1rem;">
-            <h3>🚨 치명적 탈락 패턴(Red Flag) 경고</h3>
+            <h3>치명적 탈락 패턴(Red Flag) 경고</h3>
             <div id="st-redFlags"></div>
           </div>
           <!-- 강점 -->
           <div class="overall-evaluation" style="margin-top:1rem;">
-            <h3>✅ 강점 분석</h3>
+            <h3>강점 분석</h3>
             <div id="st-strengths" class="markdown-body"></div>
           </div>
           <!-- 개선 사항 -->
           <div class="overall-evaluation" style="margin-top:1rem;">
-            <h3>⚠️ 개선이 필요한 부분</h3>
+            <h3>개선이 필요한 부분</h3>
             <div id="st-improvements" class="markdown-body"></div>
           </div>
           <!-- 5대 전략 적용 세특 (500자 이내) -->
           <div class="overall-evaluation" style="margin-top:1rem;">
-            <h3>✏️ 5대 전략 적용 세특 <small style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">(500자 이내)</small></h3>
+            <h3>5대 전략 적용 세특 <small style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">(500자 이내)</small></h3>
             <div id="st-strategicRewrite" class="markdown-body" style="background:rgba(74,222,128,0.07);padding:1rem;border-radius:8px;border-left:4px solid #4ade80;"></div>
           </div>
           <!-- 개선 예시 (장문) -->
           <div class="overall-evaluation" style="margin-top:1rem;">
-            <h3>💡 심층 개선 세특 예시 <small style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">(1500자 이상)</small></h3>
+            <h3>심층 개선 세특 예시 <small style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;">(1500자 이상)</small></h3>
             <div id="st-rewrite" class="markdown-body" style="background:rgba(150,186,255,0.08);padding:1rem;border-radius:8px;border-left:4px solid var(--accent-primary);"></div>
           </div>
         </div>
@@ -15153,15 +15228,14 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
     <div id="setech-draft-panel" class="setech-cols hidden">
       <section class="glass-panel form-section">
-        <h2 class="section-title">✍️ AI 세특 초안 작성</h2>
-        <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">학생 관찰 기록, 수행평가 결과물, 활동지(워드·PDF·한글 HWPX·사진) 등을 업로드하면, AI가 학교생활기록부 기재요령을 준수한 세특 초안을 작성해 드립니다. (교과 교사용)</p>
+        <p class="sec-p">학생 관찰 기록, 수행평가 결과물, 활동지(워드·PDF·한글 HWPX·사진) 등을 업로드하면, AI가 학교생활기록부 기재요령을 준수한 세특 초안을 작성해 드립니다. (교과 교사용)</p>
         <form id="sdForm" novalidate>
           <input type="hidden" id="sd-api-key">
           <div class="form-group-row-3">
             <div class="form-group">
               <label for="sd-area" style="color: var(--text-secondary); font-weight: 500;">기재 영역</label>
               <select id="sd-area" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
-                <option value="subject">📚 교과 세특</option>
+                <option value="subject">교과 세특</option>
                 <option value="자율활동">자율활동</option>
                 <option value="진로활동">진로활동</option>
                 <option value="동아리활동">동아리활동</option>
@@ -15207,7 +15281,6 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
           <button type="submit" class="btn-primary" id="sd-generateBtn">
             <span class="btn-text">AI 세특 초안 완성하기</span>
-            <span class="btn-icon">✦</span>
           </button>
         </form>
       </section>
@@ -15215,8 +15288,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         <h2 class="section-title">세특 초안 결과</h2>
         <div class="result-container" id="sd-resultContainer">
           <div class="empty-state" id="sd-emptyState">
-            <div class="empty-icon">✍️</div>
-            <p>업로드 자료와 관찰 기록을 입력한 후 초안 생성 버튼을 클릭하세요.<br><span style="font-size:0.85em;color:var(--text-secondary);">완성된 초안은 반드시 교사가 검토·수정 후 입력해야 합니다.</span></p>
+                        <p>업로드 자료와 관찰 기록을 입력한 후 초안 생성 버튼을 클릭하세요.<br><span style="font-size:0.85em;color:var(--text-secondary);">완성된 초안은 반드시 교사가 검토·수정 후 입력해야 합니다.</span></p>
           </div>
           <div class="loading-state hidden" id="sd-loadingState">
             <div class="spinner"></div>
@@ -15231,7 +15303,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             <div id="sd-draftText" style="background:rgba(150,186,255,0.08);padding:1.2rem;border-radius:8px;border-left:4px solid var(--accent-primary);white-space:pre-wrap;line-height:1.85;font-size:0.95rem;"></div>
 
             <div class="overall-evaluation" style="margin-top:1.2rem;">
-              <h3>🧭 작성 근거</h3>
+              <h3>작성 근거</h3>
               <div id="sd-rationaleLoading" style="font-size:0.85rem;color:var(--text-secondary);display:flex;align-items:center;gap:0.5rem;">
                 <span class="spinner" style="width:16px;height:16px;border-width:2px;margin:0;"></span> 작성 근거를 정리하는 중입니다...
               </div>
@@ -15239,7 +15311,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             </div>
 
             <div class="overall-evaluation" style="margin-top:1.2rem;">
-              <h3>✅ 체크리스트</h3>
+              <h3>체크리스트</h3>
               <div id="sd-checklist" style="font-size:0.85rem;line-height:1.9;"></div>
             </div>
             <div id="sd-disclaimer" style="margin-top:1.2rem;padding:0.8rem 1rem;background:rgba(255,159,67,0.1);border-left:4px solid #ff9f43;border-radius:6px;font-size:0.82rem;color:#ffb765;line-height:1.7;"></div>
@@ -15253,7 +15325,6 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
                 style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.5rem 0.8rem;width:100%;margin-top:0.3rem;">
               <button type="button" class="btn-primary" id="sd-reviseBtn" style="margin-top:0.9rem;">
                 <span class="btn-text">반영하여 다시 작성</span>
-                <span class="btn-icon">↻</span>
               </button>
             </div>
           </div>
@@ -15262,10 +15333,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </div><!-- /setech-draft-panel -->
   </main>
 
-  <main id="view-csat" class="single-container view-section hidden" style="flex: 1;">
+  <main id="view-csat" class="single-container view-section hidden">
     <section class="glass-panel result-section" style="width: 100%;">
-      <h2 class="section-title">✅ 대학별 수능 최저학력기준 확인</h2>
-      <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">각 대학별 수능 최저학력기준 충족 여부를 실시간으로 판정하고, 현재 성적 기반의 지원 가능 대학군을 필터링하여 보여줍니다.</p>
       
       <div class="cc-seg" id="cc-seg"><button type="button" data-m="board" class="on">기준표 보기</button><button type="button" data-m="one">학생별 자동 점검</button><button type="button" data-m="all">학년 전체 점검</button></div>
       <div id="cc-panel" style="display:none"></div>
@@ -15310,8 +15379,6 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
   <main id="view-interview" class="main-container view-section hidden">
     <section class="glass-panel form-section" id="sidebar-interview-settings">
-      <h2 class="section-title">🎤 면접 문항 생성 설정</h2>
-      <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">각 대학의 면접 가이드북을 학습한 AI가 10가지 맞춤 질문과 평가 영역, 모범 답안을 제시합니다. 학생부를 올리고 학생과 지원 학과를 고르면 됩니다.</p>
       <form id="interviewForm" novalidate>
         <div class="form-group" style="display: none;">
           <label for="iv-api-key" style="color: var(--text-secondary); font-weight: 500;">Google Gemini API Key <span class="label-desc" style="color: var(--clr-h4-blue); font-weight: normal;">(필수)</span></label>
@@ -15321,12 +15388,12 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         <div class="rec-up">
           <h3 class="rec-up-h">학생부 올리기</h3>
           <p class="rec-up-note">모의서류평가·면접·육각형 탭이 같은 자료를 씁니다. 다른 탭에서 이미 올렸다면 학생만 고르세요.</p>
-          <label class="mr-drop" id="iv-record-drop" for="iv-record-files">
+          <label class="mr-drop" id="iv-record-drop" data-rec for="iv-record-files">
             <input type="file" id="iv-record-files" class="mr-file" accept=".pdf,.xlsx,.xls" multiple>
             <strong>파일을 여기에 끌어 놓거나 눌러서 고르세요</strong>
             <span>PDF와 엑셀을 섞어서 여러 개 올려도 종류를 알아서 구분합니다</span>
           </label>
-          <div class="mr-status" role="status" aria-live="polite"></div>
+          <div class="mr-status" data-rec role="status" aria-live="polite"></div>
           <ul class="mr-loaded" aria-label="불러온 자료"></ul>
           <details class="mr-help">
             <summary>어떤 파일을 올리면 되나요?</summary>
@@ -15370,7 +15437,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         <!-- 대학 면접 데이터 현황 패널 -->
         <details id="iv-univ-status-panel" style="margin-top:0.5rem; margin-bottom:0.5rem;">
           <summary style="cursor:pointer; font-size:0.85rem; font-weight:600; color:var(--clr-h4-blue); user-select:none; padding:0.5rem 0; display:flex; align-items:center; gap:0.4rem;">
-            <span>📋</span> 면접 특화 데이터 보유 대학 현황 보기
+            면접 특화 데이터 보유 대학 현황 보기
           </summary>
           <div id="iv-univ-status-content" style="margin-top:0.6rem; padding:1rem; background:var(--upload-card-bg); border-radius:8px; font-size:0.8rem; line-height:1.8;">
             <!-- JS로 동적 생성 -->
@@ -15379,9 +15446,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
         <button type="submit" class="btn-primary" id="iv-analyzeBtn" style="margin-top: 1rem;">
           <span class="btn-text">AI 면접 문항 생성</span>
-          <span class="btn-icon">✦</span>
         </button>
-        <button type="button" class="rpt-btn" style="margin-top:0.6rem;width:100%;padding:0.6rem;" onclick="ReportModal.openSavedList()">📁 저장된 보고서 보기</button>
+        <button type="button" class="rpt-btn" style="margin-top:0.6rem;width:100%;padding:0.6rem;" onclick="ReportModal.openSavedList()">저장된 보고서 보기</button>
       </form>
     </section>
 
@@ -15390,7 +15456,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         <div class="result-header">
           <h2 class="section-title">생성된 면접 문항</h2>
           <div class="result-actions">
-            <button class="btn-secondary" onclick="exportToPdf('iv-markdown-result')">📄 PDF 다운로드</button>
+            <button class="btn-secondary" onclick="exportToPdf('iv-markdown-result')">PDF 다운로드</button>
           </div>
         </div>
         <div class="loading-state hidden" id="iv-loadingState">
@@ -15406,19 +15472,18 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   </main>
 
   <!-- ===== 모의고사 문항 분석 탭 뷰 ===== -->
-  <main id="view-mock-exam" class="main-container view-section hidden" style="display:none; padding:1.5rem;">
-    <section class="glass-panel" style="padding:1.5rem 2rem; margin-bottom:1.5rem;">
-      <h2 class="section-title">📊 모의고사 문항 분석</h2>
-      <p style="color:var(--text-secondary); margin-bottom:1.5rem; font-size:0.95rem; line-height:1.7;">모의고사 성적표를 업로드하면 학생별 오답 문항을 추출해 문항별 학습 가이드를 제공합니다. (담임교사용)</p>
+  <main id="view-mock-exam" class="main-container view-section hidden">
+    <section class="glass-panel">
 
       <!-- 업로드칸 + 액션 버튼 (한 줄) -->
-      <div style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:flex-end; margin-bottom:0.7rem;">
-        <div style="flex:0 1 380px; min-width:220px;">
-          <label for="mockFileInput" style="font-size:0.8rem; color:var(--text-secondary); display:block; margin-bottom:0.3rem;">📄 모의고사 성적통지표 <span style="font-size:0.72rem; color:var(--clr-h4-blue);">PDF/CSV · 다중 · 누적 · 학년/월 자동감지</span></label>
-          <input type="file" id="mockFileInput" accept=".csv,.pdf" multiple style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.5rem 0.8rem; width:100%; font-size:0.85rem;">
-        </div>
-        <button id="mockClearDataBtn" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#fbbf24;padding:0.5rem 1rem;border-radius:8px;cursor:pointer;font-size:0.83rem;font-weight:600;height:fit-content;">↻ 로컬 초기화</button>
-        <button id="mockGasSettingsBtn" style="background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.25);color:var(--accent-primary);padding:0.5rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.8rem;font-weight:600;height:fit-content;">⚙️ 스프레드시트 연동 설정</button>
+      <label class="mr-drop" for="mockFileInput">
+              <input type="file" id="mockFileInput" class="mr-file" accept=".csv,.pdf" multiple>
+              <strong>성적통지표 PDF나 CSV를 끌어 놓거나 눌러서 고르세요</strong>
+              <span>여러 개를 이어서 올릴 수 있고, 학년과 월은 자동으로 알아냅니다</span>
+            </label>
+      <div class="btn-row" style="margin:0.8rem 0;">
+        <button type="button" id="mockGasSettingsBtn" class="btn-line">스프레드시트 연동 설정</button>
+        <button type="button" id="mockClearDataBtn" class="btn-line danger">이 브라우저 자료 지우기</button>
       </div>
       <span id="uploadMonthText" style="display:none;">3</span>
 
@@ -15444,8 +15509,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             <p style="margin:0.2rem 0 0;font-size:0.74rem;color:var(--text-secondary);line-height:1.6;">※ 학년별로 <strong>하나의 스프레드시트</strong>만 연동합니다. 그 시트 안에 <strong>‘연도/월/과목’</strong> 이름의 시트(예: <code>2026/3/국어(화법과작문)</code>)로 회차를 구분해 넣어 주세요.</p>
           </div>
           <div style="display:flex;gap:0.5rem;margin-top:0.8rem;">
-            <button id="mockLoadSheetsBtn" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.35);color:#38bdf8;padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.8rem;font-weight:600;">🔗 스프레드시트 연결</button>
-            <button id="mockGasUrlSaveBtn" style="background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.35);color:var(--accent-primary);padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.8rem;font-weight:600;">💾 설정 저장</button>
+            <button id="mockLoadSheetsBtn" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.35);color:#38bdf8;padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.8rem;font-weight:600;">스프레드시트 연결</button>
+            <button id="mockGasUrlSaveBtn" style="background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.35);color:var(--accent-primary);padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.8rem;font-weight:600;">설정 저장</button>
           </div>
         </div>
       </div>
@@ -15453,7 +15518,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
     <!-- 결과 영역 -->
     <div id="mockResultArea" class="hidden">
-      <section class="glass-panel" style="padding:1.2rem 1.5rem; margin-bottom:1rem;">
+      <section class="glass-panel">
         <div style="display:flex;flex-wrap:wrap;gap:0.8rem;align-items:center;justify-content:space-between;">
           <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;">
             <span id="mockResultText" style="font-size:0.88rem;color:var(--text-secondary);"></span>
@@ -15479,15 +15544,15 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
             </select>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-            <button id="mockDownloadBtn" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">⬇️ CSV 다운로드</button>
-            <button id="mockPrintReportBtn" style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.3);color:var(--accent-primary);padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">🖨️ 개인 리포트 출력</button>
+            <button id="mockDownloadBtn" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">CSV 다운로드</button>
+            <button id="mockPrintReportBtn" style="background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.3);color:var(--accent-primary);padding:0.4rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">개인 리포트 출력</button>
           </div>
         </div>
       </section>
 
       <!-- 학생 요약 카드 -->
       <div id="mockSummaryCard" class="hidden" style="margin-bottom:1rem;">
-        <section class="glass-panel" style="padding:1rem 1.5rem;">
+        <section class="glass-panel">
           <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;">
             <div>
               <div id="summaryStudentName" style="font-size:1.1rem;font-weight:700;color:var(--text-primary);"></div>
@@ -15500,7 +15565,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
       <!-- 테이블 뷰 -->
       <div id="mockTableView">
-        <section class="glass-panel" style="padding:1rem 1.5rem;">
+        <section class="glass-panel">
           <div class="mock-table-wrapper">
             <table class="mock-table">
               <thead>
@@ -15533,14 +15598,13 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   </main>
 
   <!-- ===== 내신 & 모의고사 분석 탭 뷰 ===== -->
-  <main id="view-gpa-mock-compare" class="main-container view-section hidden" style="display:none; padding:1.5rem;">
-    <section class="glass-panel" style="padding:1.5rem 2rem; margin-bottom:1rem;">
-      <h2 class="section-title">📈 종합 성적 분석하기 (내신 & 모의고사)</h2>
-      <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:1.2rem; line-height:1.7;">내신 성적과 모의고사 성적의 상관관계를 시각화합니다. 내신 점수 분석하기 탭에서 먼저 데이터를 불러온 후 사용하세요.</p>
+  <main id="view-gpa-mock-compare" class="main-container view-section hidden">
+    <section class="glass-panel">
+      <p class="sec-p">먼저 「내신 점수 분석」에서 내신 자료를 불러와 주세요.</p>
 
       <!-- 연동 설정 -->
       <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;margin-bottom:1rem;">
-        <button id="compareLoadDataBtn" style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;padding:0.5rem 0.9rem;border-radius:8px;cursor:pointer;font-size:0.82rem;font-weight:600;">🔄 데이터 갱신</button>
+        <button type="button" id="compareLoadDataBtn" class="btn-line">데이터 갱신</button>
         <span id="compareGasStatus" style="font-size:0.8rem;color:var(--text-secondary);"></span>
       </div>
 
@@ -15616,7 +15680,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
     <!-- 산점도 차트 뷰 -->
     <div id="compareChartView">
-      <section class="glass-panel" style="padding:1.2rem 1.5rem;">
+      <section class="glass-panel">
         <canvas id="compareScatterChart" style="width:100%;max-height:500px;"></canvas>
       </section>
     </div>
@@ -15627,26 +15691,18 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
   <main id="view-grade-rank" class="main-container view-section hidden">
 <div class="gr-container">
-    <div class="gr-header">
-        <div class="header-title">
-            <h1 class="section-title" style="border-bottom: none; margin-bottom: 0.5rem;">📊 내신 점수 분석하기</h1>
-            <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">학생별 내신 등급을 자동 산출하여 분포도와 전교 석차를 확인합니다.</p>
-        </div>
-        <div class="header-right">
-            <div id="saveStatus" class="save-status"><span>💾 브라우저에 저장됨</span></div>
-        </div>
-    </div>
-
     <div class="controls">
-        <div class="file-box btn-upload">
-            <button class="btn" type="button" onclick="document.getElementById('fileInput').click()"><span>📂 내신 석차 데이터 업로드 (CSV / JSON / XLSX)</span></button>
-            <input type="file" id="fileInput" multiple accept=".csv,.json,.xlsx,.xls" style="display:none;">
-        </div>
+        <label class="mr-drop sm" for="fileInput">
+              <input type="file" id="fileInput" class="mr-file" multiple accept=".csv,.json,.xlsx,.xls">
+              <strong>내신 석차 자료를 끌어 놓거나 눌러서 고르세요</strong>
+              <span>XLSX, CSV, 또는 저장해 둔 JSON</span>
+            </label>
+        <div id="saveStatus" class="save-status"><span>브라우저에 저장됨</span></div>
         <div id="exportButtons" class="export-group" style="display: none;">
-            <button class="btn btn-green" onclick="exportJSON()">📤 분석 데이터 공유(저장)</button>
-            <button class="btn btn-green" onclick="exportExcel()">📊 순위표 엑셀 다운</button>
+            <button class="btn btn-green" onclick="exportJSON()">분석 데이터 공유(저장)</button>
+            <button class="btn btn-green" onclick="exportExcel()">순위표 엑셀 다운</button>
         </div>
-        <button class="btn btn-reset" id="btnReset" onclick="clearData()" style="display: none;"><span>↻ 초기화</span></button>
+        <button class="btn btn-reset" id="btnReset" onclick="clearData()" style="display: none;"><span>초기화</span></button>
         <div class="radio-group">
             <span>인코딩:</span>
             <label><input type="radio" name="gr-encoding" value="EUC-KR" checked> EUC-KR</label>
@@ -15669,7 +15725,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </div>
 
     <div class="formula-box" id="formulaBox" style="display: none;">
-        <strong>💡 일반 산출 기준:</strong>
+        <strong>일반 산출 기준:</strong>
         <span class="formula-math">내신 = Σ(과목별 학점수 × 석차등급) ÷ Σ(반영 과목 총 학점수)</span>
         <span style="font-size: 0.8rem; color: #64748b; margin-left: 5px;">(단, 주요 교과 합산 시에는 정보/기술·가정/제2외국어/한문/교양 제외)</span>
     </div>
@@ -15709,7 +15765,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
     <div id="grEmptyState" class="empty-state">
         <h3>데이터가 없습니다.</h3>
-        <p>상단의 <strong>[파일 업로드]</strong> 버튼을 눌러주세요.</p>
+        <p>위 칸에 내신 석차 자료를 올려 주세요.</p>
     </div>
 </div>
 
@@ -15721,15 +15777,11 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
 
 
-  <!-- ===== 대학별 교과 점수 확인하기 탭 뷰 ===== -->
-  <main id="view-univ-score" class="main-container view-section hidden" style="display:none; padding:1.5rem;">
-    <div style="margin-bottom:1.5rem;">
-      <h1 class="section-title" style="border-bottom:none; margin-bottom:0.4rem;">🎓 대학별 교과 점수 확인하기</h1>
-      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;">등록된 학생들의 대학별 교과 점수를 자동 산출합니다.</p>
-    </div>
+  <!-- ===== 대학별 교과 점수 탭 뷰 ===== -->
+  <main id="view-univ-score" class="main-container view-section hidden">
     <!-- 대학 선택 -->
-    <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem; flex-wrap:wrap;">
-      <label style="font-weight:600; color:var(--text-primary); white-space:nowrap;">대학 선택</label>
+    <div class="glass-panel pick-bar">
+      <label for="univ-score-selector">대학</label>
       <select id="univ-score-selector" onchange="renderUnivScoreTab()" style="font-size:0.95rem; padding:0.5rem 1rem; border:1px solid var(--input-border); border-radius:8px; background:var(--input-bg); color:var(--text-primary); cursor:pointer; outline:none; font-weight:500;">
         <option value="korea">고려대학교 [학생부교과 학교추천전형]</option>
         <option value="yonsei">연세대학교 [학생부교과 추천형]</option>
@@ -15786,28 +15838,22 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </div>
   </div>
 
-  <!-- ===== 대학별 입결 분포도 탭 뷰 ===== -->
-  <main id="view-admission-dist" class="main-container view-section hidden" style="padding: 0; background: none; box-shadow: none; border: none; display: none;">
+  <!-- ===== 대학별 입결 분포 탭 뷰 ===== -->
+  <main id="view-admission-dist" class="main-container view-section hidden" style="display:none;">
     <div id="adist-root" style="width: 100%; padding: 1.5rem 0;"></div>
   </main>
 
-  <!-- ===== 수시 입결 확인하기 탭 뷰 ===== -->
-  <main id="view-susi-ipgyeol" class="main-container view-section hidden" style="padding: 0; background: none; box-shadow: none; border: none; display: none;">
+  <!-- ===== 수시 입결 탭 뷰 ===== -->
+  <main id="view-susi-ipgyeol" class="main-container view-section hidden" style="display:none;">
     <div id="si-root"></div>
   </main>
 
-  <!-- ===== 우리 학교 모의고사 성적 현황 탭 ===== -->
-  <main id="view-school-mock-status" class="main-container view-section hidden" style="display: none;">
+  <!-- ===== 학교 모의고사 현황 탭 ===== -->
+  <main id="view-school-mock-status" class="main-container view-section hidden" style="display:none;">
     <!-- Header with Filters -->
-    <section class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+    <section class="glass-panel">
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <h2 style="margin: 0 0 0.3rem; font-size: 1.5rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
-            🏫 우리 학교 모의고사 성적 현황
-          </h2>
-          <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">⚠️ 먼저 <strong>종합 성적 분석하기(내신&amp;모의고사)</strong> 탭에서 해당 학년의 성적 데이터를 연동한 후 이용해 주세요.</p>
-        </div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <div class="btn-row">
           <select id="schoolMockGrade" class="form-select" style="width: auto;">
             <option value="all">전체 학년</option>
           </select>
@@ -15817,29 +15863,30 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
           <select id="schoolMockRound" class="form-select" style="width: auto;">
             <option value="all">전체 회차</option>
           </select>
-          <button id="schoolMockRefreshBtn" class="btn-primary" style="width:auto; flex:0 0 auto; padding: 0.4rem 0.7rem; font-size: 0.8rem;">🔄 데이터 갱신</button>
-          <button id="schoolMockReportBtn" class="btn-primary" style="width:auto; flex:0 0 auto; padding: 0.4rem 0.7rem; font-size: 0.8rem; background: linear-gradient(135deg,#2563eb,#06b6d4);">🤖 AI 분석 보고서</button>
-          <button type="button" class="btn-primary" style="width:auto; flex:0 0 auto; padding: 0.4rem 0.7rem; font-size: 0.8rem; background: var(--input-bg); color: var(--text-primary); border: 1px solid var(--input-border);" onclick="ReportModal.openSavedList()">📁 저장된 보고서</button>
-          <button id="schoolMockPdfBtn" class="btn-primary" style="width:auto; flex:0 0 auto; padding: 0.4rem 0.7rem; font-size: 0.8rem; background: linear-gradient(135deg,#e05fc4,#a855f7);">📄 PDF 다운로드</button>
+          <button id="schoolMockRefreshBtn" type="button" class="btn-line">데이터 갱신</button>
+          <button id="schoolMockReportBtn" type="button" class="btn-line main">AI 분석 보고서</button>
+          <button type="button" class="btn-line" onclick="ReportModal.openSavedList()">저장된 보고서</button>
+          <button id="schoolMockPdfBtn" type="button" class="btn-line">PDF 다운로드</button>
         </div>
+        <p class="sec-p" style="margin:0;">자료가 비어 있으면 「내신·모의고사 비교」에서 해당 학년 성적을 먼저 불러와 주세요.</p>
       </div>
     </section>
 
     <!-- AI 분석 보고서 -->
     <section id="schoolMockReportSection" class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem; display: none;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.8rem;">
-        <h3 style="margin:0; color:var(--accent-primary);">🤖 AI 분석 보고서 <span id="schoolMockReportScope" style="font-size:0.82rem; color:var(--text-secondary); font-weight:normal;"></span></h3>
-        <button id="schoolMockReportPrintBtn" class="btn-primary" style="padding:0.45rem 0.9rem; background:linear-gradient(135deg,#e05fc4,#a855f7); display:none;">📄 PDF·인쇄</button>
+        <h3 class="sec-h">AI 분석 보고서 <span id="schoolMockReportScope" style="font-size:0.82rem; color:var(--text-secondary); font-weight:normal;"></span></h3>
+        <button id="schoolMockReportPrintBtn" type="button" class="btn-line" style="display:none;">PDF·인쇄</button>
       </div>
       <div id="schoolMockReportStatus" style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.8rem;"></div>
       <div id="schoolMockReportBody" class="markdown-body" style="line-height:1.75; color:var(--text-primary);"></div>
     </section>
 
     <!-- 전교 통계 — 회차별 추이 -->
-    <section class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-      <h3 style="margin: 0 0 0.4rem; color: var(--accent-primary);">📈 전교 통계 — 회차별 추이</h3>
+    <section class="glass-panel">
+      <h3 class="sec-h">전교 통계 — 회차별 추이</h3>
       <p style="margin: 0 0 1rem; font-size: 0.82rem; color: var(--text-secondary);">선택한 <strong>학년(및 연도)</strong>의 전교생 데이터를 회차별로 평균 낸 추이입니다. 탐구는 학생별 <strong>상위 과목</strong> 기준이며, 영어는 절대평가라 백분위·표준점수 그래프에는 포함되지 않습니다. (회차 필터와 무관하게 모든 회차를 표시합니다.)</p>
-      <div id="smWholeEmpty" style="display:none; padding:1.5rem; text-align:center; color:var(--text-secondary);">표시할 데이터가 없습니다. 먼저 <strong>종합 성적 분석하기(내신&amp;모의고사)</strong>에서 데이터를 연동해 주세요.</div>
+      <div id="smWholeEmpty" style="display:none; padding:1.5rem; text-align:center; color:var(--text-secondary);">표시할 데이터가 없습니다. 먼저 <strong>내신·모의고사 비교</strong>에서 데이터를 연동해 주세요.</div>
       <div id="smWholeWrap">
         <!-- 세그먼트 컨트롤 -->
         <div id="smWholeSeg" style="display:inline-flex; border:1px solid var(--input-border); border-radius:8px; overflow:hidden; margin-bottom:1rem;">
@@ -15855,10 +15902,10 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </section>
 
     <!-- Top Students Table -->
-    <section class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+    <section class="glass-panel">
       <div style="margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.8rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem;">
-          <h3 style="margin: 0; color: var(--accent-primary);">📊 성적 우수자 현황</h3>
+          <h3 class="sec-h">성적 우수자 현황</h3>
           <div style="display: flex; align-items: center; gap: 0.5rem;">
             <span style="font-size: 0.85rem; color: var(--text-secondary);">표시 인원:</span>
             <input type="number" id="schoolMockTopCount" value="20" min="5" max="100" class="form-input" style="width: 70px; padding: 0.3rem;">
@@ -15907,9 +15954,9 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 
     <!-- Raw Score Distribution -->
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
-      <section class="glass-panel" style="padding: 1.5rem;">
+      <section class="glass-panel">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h3 style="margin: 0; color: var(--clr-h4-pink);">📈 원점수 합 분포</h3>
+          <h3 class="sec-h">원점수 합 분포</h3>
           <select id="schoolMockInterval" class="form-select" style="width: auto;">
             <option value="5">5점 간격</option>
             <option value="10" selected>10점 간격</option>
@@ -15922,8 +15969,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         </div>
       </section>
 
-      <section class="glass-panel" style="padding: 1.5rem;">
-        <h3 style="margin: 0 0 1rem; color: var(--clr-h4-blue);">📝 급간별 인원 통계</h3>
+      <section class="glass-panel">
+        <h3 class="sec-h">급간별 인원 통계</h3>
         <div class="table-container" style="overflow-y: auto; max-height: 350px;">
           <table class="mock-table" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
             <thead>
@@ -15944,8 +15991,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </div>
 
     <!-- Subject Choices and Averages -->
-    <section class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-      <h3 style="margin: 0 0 1.5rem; color: var(--accent-primary);">🎯 선택과목 및 평균 분석</h3>
+    <section class="glass-panel">
+      <h3 class="sec-h">선택과목 및 평균 분석</h3>
 
       <!-- 국어 -->
       <div style="display: grid; grid-template-columns: 260px 1fr; gap: 1.5rem; align-items: start; margin-bottom: 2rem;">
@@ -16067,9 +16114,9 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </section>
 
     <!-- 과목별 분포도 -->
-    <section class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+    <section class="glass-panel">
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.2rem;">
-        <h3 style="margin: 0; color: var(--accent-primary);">📊 과목별 분포도</h3>
+        <h3 class="sec-h">과목별 분포도</h3>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
           <label style="color: var(--text-secondary); font-size: 0.88rem;">구분</label>
           <select id="subjDistTypeSelect" style="background: var(--panel-bg); color: var(--text-primary); border: 1px solid var(--panel-border); border-radius: 6px; padding: 0.4rem 0.8rem; font-size: 0.88rem; cursor: pointer;">
@@ -16087,8 +16134,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </section>
 
     <!-- 수능 최저학력기준 충족 현황 -->
-    <section class="glass-panel" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-      <h3 style="margin: 0 0 0.5rem; color: var(--accent-primary);">📋 수능 최저학력기준 충족 현황</h3>
+    <section class="glass-panel">
+      <h3 class="sec-h">수능 최저학력기준 충족 현황</h3>
       <p style="color: var(--text-secondary); font-size: 0.83rem; margin: 0 0 1.2rem;">국어·수학·영어·탐구1·탐구2 중 최저 등급합 기준 충족 인원 &nbsp;|&nbsp; 숫자 클릭 시 해당 학생 목록 확인</p>
       <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 700px;">
@@ -16145,15 +16192,10 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     </section>
   </main>
 
-  <!-- ===== 수시 전형 분석하기 탭 뷰 ===== -->
+  <!-- ===== 수시 전형 분석 탭 뷰 ===== -->
   <main id="view-admission-analysis" class="main-container view-section hidden" style="display:none;">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 1.5rem;background:rgba(255,255,255,0.03);border-bottom:1px solid rgba(255,255,255,0.06);">
-      <div style="display:flex;align-items:center;gap:0.75rem;">
-        <span style="font-size:1.1rem;font-weight:800;color:var(--text-primary);">📋 수시 전형 분석하기</span>
-        <span style="font-size:0.82rem;color:var(--text-secondary);">대학별 일정·모집인원·평가방법 분석</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:0.75rem;">
-        <label style="color:var(--text-secondary);font-size:0.85rem;font-weight:600;white-space:nowrap;">대학 선택</label>
+    <div class="glass-panel pick-bar">
+        <label for="admission-analysis-selector">대학</label>
         <select id="admission-analysis-selector" onchange="renderAdmissionAnalysisTab()" style="font-size:0.9rem;padding:0.45rem 0.9rem;border:1px solid var(--input-border);border-radius:8px;background:var(--input-bg);color:var(--text-primary);cursor:pointer;outline:none;font-weight:500;min-width:200px;">
           <option value="">-- 대학을 선택하세요 --</option>
           <option value="snu">서울대학교</option>
@@ -16189,26 +16231,23 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
           <option value="csu">조선대학교</option>
           <option value="scu">순천향대학교</option>
         </select>
-      </div>
     </div>
     <div id="admission-analysis-content"></div>
   </main>
 
-  <!-- ===== 육각형 인재 확인하기 탭 뷰 ===== -->
+  <!-- ===== 육각형 인재 분석 탭 뷰 ===== -->
   <main id="view-hexagon" class="main-container view-section hidden" style="display:none;">
-    <section class="glass-panel" style="padding:1.5rem 2rem; margin-bottom:1.5rem;">
-      <h2 class="section-title" style="display:flex;align-items:center;gap:0.5rem;">🔷 육각형 인재 확인하기</h2>
-      <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.5rem;">업로드된 교과 세특·창체·행특을 AI로 분석하여 6가지 역량의 육각형 그래프와 키워드 분포를 확인합니다.</p>
+    <section class="glass-panel">
 
       <div class="rec-up">
         <h3 class="rec-up-h">학생부 올리기</h3>
         <p class="rec-up-note">모의서류평가·면접·육각형 탭이 같은 자료를 씁니다. 다른 탭에서 이미 올렸다면 학생만 고르세요.</p>
-        <label class="mr-drop" id="hx-record-drop" for="hx-record-files">
+        <label class="mr-drop" id="hx-record-drop" data-rec for="hx-record-files">
           <input type="file" id="hx-record-files" class="mr-file" accept=".pdf,.xlsx,.xls" multiple>
           <strong>파일을 여기에 끌어 놓거나 눌러서 고르세요</strong>
           <span>PDF와 엑셀을 섞어서 여러 개 올려도 종류를 알아서 구분합니다</span>
         </label>
-        <div class="mr-status" role="status" aria-live="polite"></div>
+        <div class="mr-status" data-rec role="status" aria-live="polite"></div>
         <ul class="mr-loaded" aria-label="불러온 자료"></ul>
         <details class="mr-help">
           <summary>어떤 파일을 올리면 되나요?</summary>
@@ -16225,7 +16264,7 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
           <select id="hx-student-select" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.6rem 1rem;width:100%;"></select>
         </div>
         <button id="hx-analyze-btn" class="btn-primary" style="padding:0.6rem 1.5rem;height:fit-content;">분석하기</button>
-        <button type="button" class="rpt-btn" style="padding:0.6rem 1rem;height:fit-content;" onclick="ReportModal.openSavedList()">📁 저장된 보고서</button>
+        <button type="button" class="rpt-btn" style="padding:0.6rem 1rem;height:fit-content;" onclick="ReportModal.openSavedList()">저장된 보고서</button>
       </div>
     </section>
 
@@ -16241,14 +16280,14 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     <!-- 키워드 섹션 -->
     <div id="hx-keyword-section" style="display:none;">
       <!-- 워드클라우드 -->
-      <section class="glass-panel" style="padding:1.5rem 2rem;margin-bottom:1.5rem;">
-        <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--text-primary);">키워드 워드클라우드</h3>
+      <section class="glass-panel">
+        <h3 class="sec-h">키워드 워드클라우드</h3>
         <div id="hx-wordcloud" style="min-height:140px;line-height:2;text-align:center;padding:0.5rem;"></div>
       </section>
 
       <!-- 빈도 막대 차트 -->
-      <section class="glass-panel" style="padding:1.5rem 2rem;margin-bottom:1.5rem;">
-        <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--text-primary);">키워드 빈도 (상위 20개)</h3>
+      <section class="glass-panel">
+        <h3 class="sec-h">키워드 빈도 (상위 20개)</h3>
         <div style="height:380px;position:relative;">
           <canvas id="hx-bar-chart"></canvas>
         </div>
@@ -16259,23 +16298,23 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
     <div id="hx-radar-section" style="display:none;">
       <div id="hx-radar-wrap" style="display:none;">
         <!-- 레이더 차트 (가로 전체) -->
-        <section class="glass-panel" style="padding:1.5rem 2rem;margin-bottom:1.5rem;">
-          <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--text-primary);">육각형 역량 그래프 <span style="font-size:0.8rem;color:var(--text-secondary);">(점을 클릭하면 근거 확인)</span></h3>
+        <section class="glass-panel">
+          <h3 class="sec-h">육각형 역량 그래프 <span style="font-size:0.8rem;color:var(--text-secondary);">(점을 클릭하면 근거 확인)</span></h3>
           <div style="height:520px;max-width:560px;margin:0 auto;position:relative;">
             <canvas id="hx-radar-chart"></canvas>
           </div>
         </section>
 
         <!-- 점수 카드 (그래프 아래) -->
-        <section class="glass-panel" style="padding:1.5rem 2rem;">
-          <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--text-primary);">역량별 점수 <span style="font-size:0.8rem;color:var(--text-secondary);">(카드 클릭 → 근거)</span></h3>
+        <section class="glass-panel">
+          <h3 class="sec-h">역량별 점수 <span style="font-size:0.8rem;color:var(--text-secondary);">(카드 클릭 → 근거)</span></h3>
           <div id="hx-score-cards" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
         </section>
       </div>
     </div>
   </main>
 
-  <!-- ===== 수시지원상담카드 작성하기 탭 뷰 ===== -->
+  <!-- ===== 수시 상담카드 탭 뷰 ===== -->
   <main id="view-card" class="view-section hidden" style="display:none; width:100%; padding:0; margin:0;">
     <!-- 로딩 스피너 (데이터 첫 로드 시) -->
     <div id="card-loading">
@@ -16316,8 +16355,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
       <div class="rpt-modal-head">
         <span class="rpt-modal-title" id="reportModalTitle">분석 보고서</span>
         <div class="rpt-modal-actions">
-          <button type="button" id="reportModalSaved" class="rpt-btn">📁 저장된 보고서</button>
-          <button type="button" id="reportModalPrint" class="rpt-btn">📄 인쇄·PDF</button>
+          <button type="button" id="reportModalSaved" class="rpt-btn">저장된 보고서</button>
+          <button type="button" id="reportModalPrint" class="rpt-btn">인쇄·PDF</button>
           <button type="button" id="reportModalMin" class="rpt-btn" title="최소화">— 최소화</button>
           <button type="button" id="reportModalClose" class="rpt-btn" title="닫기">✕ 닫기</button>
         </div>
@@ -16838,7 +16877,7 @@ function parseAdmissionRows(rows) {
 // ─── 연도 선택 드롭다운 ──────────────────────────────────────────────────────
 const YearSelector = ({ year, onChange, isDark, t }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-    <span style={{ fontSize: '0.82rem', color: t.textMuted, fontWeight: 500 }}>연도</span>
+    <span style={{ fontSize: '0.82rem', color: t.textMuted, fontWeight: 500, whiteSpace: 'nowrap' }}>연도</span>
     <select
       value={year}
       onChange={e => onChange(e.target.value)}
@@ -17459,7 +17498,6 @@ const AdmissionAnalysis = () => {
       <div style={{ textAlign: 'center', padding: '3rem 2rem', maxWidth: '560px', width: '100%',
         backgroundColor: t.bgCard, borderRadius: '14px', border: '1px solid ' + t.border,
         boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.4)' : '0 2px 12px rgba(0,0,0,0.07)' }}>
-        <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📊</div>
         <h3 style={{ fontSize: '1.2rem', color: t.textHeading, margin: '0 0 0.6rem' }}>합불합 사례 데이터</h3>
 
         {GAS_URL ? (
@@ -17480,7 +17518,7 @@ const AdmissionAnalysis = () => {
               <button onClick={manualLoad}
                 style={{ padding: '0.6rem 1.4rem', backgroundColor: t.btnActive, color: t.btnActiveTxt,
                   border: 'none', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}>
-                🔄 다시 불러오기
+                다시 불러오기
               </button>
             </div>
           </>
@@ -17548,7 +17586,7 @@ const AdmissionAnalysis = () => {
               {/* 연도 드롭다운 */}
               {GAS_URL && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.78rem', color: '#c7d2fe' }}>연도</span>
+                  <span style={{ fontSize: '0.78rem', color: '#c7d2fe', whiteSpace: 'nowrap' }}>연도</span>
                   <select
                     value={selectedYear}
                     onChange={e => setSelectedYear(e.target.value)}
@@ -20098,7 +20136,7 @@ window.initCardTab = function() {
       const ox = k => \`<span class="card-ox" data-ox="\${k}" title="클릭하면 O → X → 빈칸 순으로 바뀝니다">\${escapeHtml(h[k] || '')}</span>\`;
       return \`
       <div class="card-title" style="position:relative">
-        <button type="button" id="cardResetBtn" class="card-reset-corner no-print">🗑️ 초기화</button>
+        <button type="button" id="cardResetBtn" class="card-reset-corner no-print">초기화</button>
         <span class="card-title-school">부안고등학교</span>
         <span class="card-title-main">수시 지원 상담카드</span>
         <span class="card-title-year">2027학년도 대입전형</span>
@@ -20272,19 +20310,15 @@ window.initCardTab = function() {
       buildCardIndex();
       if (!cardBuilt) {
         panel.innerHTML = \`
-          <div class="panel-head no-print">
-            <h2>수시 지원 상담카드</h2>
-            <span>대학명 → 전형명 → 학과명 순으로 입력하면 나머지 칸이 자동으로 채워집니다. 입력 내용은 이 컴퓨터에 자동 저장되며, 편집파일로 저장하면 다른 컴퓨터에서 그대로 이어서 작성할 수 있습니다.</span>
-          </div>
           <div class="card-file-status no-print" id="cardFileStatus"></div>
           <div class="card-toolbar no-print">
-            <button type="button" id="cardXlsxBtn">📥 엑셀로 저장</button>
+            <button type="button" id="cardXlsxBtn">엑셀로 저장</button>
             <button type="button" id="cardPrintBtn">PDF로 저장</button>
             <button type="button" id="cardImportBtn">관심 비교 목록 불러오기</button>
-            <button type="button" class="primary" id="cardSheetsBtn">📊 구글 시트로 저장</button>
-            <button type="button" id="cardSheetsLoadBtn">📥 시트에서 불러오기</button>
-            <button type="button" id="cardSheetsConfigBtn" title="구글 시트 URL 설정">⚙️ URL 설정</button>
-            <button type="button" id="cardSheetsViewBtn">📋 데이터 확인하기</button>
+            <button type="button" class="primary" id="cardSheetsBtn">구글 시트로 저장</button>
+            <button type="button" id="cardSheetsLoadBtn">시트에서 불러오기</button>
+            <button type="button" id="cardSheetsConfigBtn" title="구글 시트 URL 설정">URL 설정</button>
+            <button type="button" id="cardSheetsViewBtn">데이터 확인하기</button>
             <span class="card-hint">상담 전에는 학생작성본, 상담 기록이 있으면 교사상담본이라는 이름으로 자동 저장됩니다.</span>
           </div>
           <div class="card-workspace"><aside class="history-panel no-print" id="historyPanel" aria-live="polite"></aside><div class="card-sheet"><div class="card-inner">\${cardHeaderHtml()}\${cardTableHtml()}\${cardTeacherHtml()}</div></div></div>
@@ -21119,7 +21153,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } finally {
         if (pfLoadEl) pfLoadEl.classList.add("hidden");
         pfBtn.disabled = false;
-        pfBtn.innerHTML = "<span class='btn-text'>AI 합불합 원인 분석하기</span><span class='btn-icon'>✧</span>";
+        pfBtn.innerHTML = "<span class='btn-text'>AI 합불 원인 분석하기</span>";
       }
     });
   }
@@ -21429,10 +21463,32 @@ document.addEventListener("DOMContentLoaded", () => {
   const allTabs = [tabIndividual, tabPassFail, tabPassFailExamples, tabSetech, tabSubjectPath, tabCsat, tabInterview, tabMockExam, tabGpaMockCompare, tabGradeRank, tabUnivScore, tabAdmissionDist, tabSusiIpgyeol, tabSchoolMockStatus, tabHexagon, tabAdmissionAnalysis, tabCard].filter(Boolean);
   const allViews = [viewIndividual, viewPassFail, viewPassFailExamples, viewSetech, viewSubjectPath, viewCsat, viewInterview, viewMockExam, viewGpaMockCompare, viewGradeRank, viewUnivScore, viewAdmissionDist, viewSusiIpgyeol, viewSchoolMockStatus, viewHexagon, viewAdmissionAnalysis, viewCard].filter(Boolean);
 
+  // 구역이 많은 화면은 제목 아래에 바로 가기를 둔다
+  function renderPageJump(view) {
+    const nav = document.getElementById("pg-jump");
+    nav.innerHTML = "";
+    if (!view || view.id !== "view-school-mock-status") return;
+    view.querySelectorAll("section h3.sec-h").forEach(h => {
+      const sec = h.closest("section");
+      if (sec.id === "schoolMockReportSection") return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = h.firstChild.textContent.trim();
+      b.addEventListener("click", () => { sec.classList.remove("mock-collapsed"); sec.scrollIntoView({ block: "start" }); });
+      nav.appendChild(b);
+    });
+  }
+
   function switchTabTo(activeTab, activeView) {
     // 상단 고정 바의 제목을 현재 탭 이름으로 갱신
     const topTitle = document.getElementById("current-tab-title");
     if (topTitle && activeTab) topTitle.textContent = activeTab.textContent.trim();
+    if (activeTab) {
+      document.getElementById("pg-title").textContent = activeTab.textContent.trim();
+      document.getElementById("pg-desc").textContent = activeTab.dataset.desc || "";
+      renderPageJump(activeView);
+      window.scrollTo(0, 0);
+    }
     allTabs.forEach(t => t.classList.remove("active"));
     allViews.forEach(v => {
       v.classList.add("hidden");
@@ -21645,10 +21701,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function setupUniversalUploader() {
     const mappings = [
       { uniId: 'uni-pf-results-upload', targetId: 'pf-results-upload' },
-      { uniId: 'uni-pf-course', targetId: 'pf-upload-course' },
-      { uniId: 'uni-pf-subject', targetId: 'pf-upload-subject' },
-      { uniId: 'uni-pf-creative', targetId: 'pf-upload-creative' },
-      { uniId: 'uni-pf-behavior', targetId: 'pf-upload-behavior' },
       { uniId: 'uni-mock-upload', targetId: 'mockFileInput' },
       { uniId: 'uni-grade-upload', targetId: 'fileInput' }
     ];
@@ -23235,7 +23287,7 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error('오답 분석 오류:', err);
       alert('분석 중 오류가 발생했습니다:\\n' + err.message);
     } finally {
-      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = '📊 문항별 오답 분석'; }
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = '문항별 오답 분석'; }
     }
   }
 
@@ -26736,8 +26788,8 @@ document.addEventListener("DOMContentLoaded", () => {
   async function handleRecordFiles(list, drop) {
     const files = Array.from(list || []);
     if (!files.length) return;
-    const box = drop.parentElement.querySelector(".mr-status"), drops = document.querySelectorAll(".mr-drop");
-    document.querySelectorAll(".mr-status").forEach(el => { el.textContent = ""; });
+    const box = drop.parentElement.querySelector(".mr-status"), drops = document.querySelectorAll(".mr-drop[data-rec]");
+    document.querySelectorAll(".mr-status[data-rec]").forEach(el => { el.textContent = ""; });
     const bad = [], got = [], g = { roster: [], course: [], batch: [] };
     let lastPdf = null;
     drops.forEach(d => d.classList.add("busy"));   // 읽는 동안 다른 탭에서도 올리지 못하게 한다
@@ -26789,7 +26841,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   (function setupRecordUpload() {
-    document.querySelectorAll(".mr-drop").forEach(drop => {
+    document.querySelectorAll(".mr-drop[data-rec]").forEach(drop => {
       const input = drop.querySelector("input");
       input.addEventListener("change", async () => { const f = Array.from(input.files); input.value = ""; await handleRecordFiles(f, drop); });
       let depth = 0;
@@ -27465,42 +27517,60 @@ document.addEventListener("DOMContentLoaded", () => {
     updatePfStudentDetails(s, rec);
   }
 
-  function setupPfFileUpload(id, key) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener("change", async (e) => {
-      const files = e.target.files;
-      if (!files.length) return;
-      // cumulative append mode
-      Array.from(files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = async (evt) => {
-          try {
-            console.log(\`[PF] Loading \${file.name} into \${key}\`);
-            const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
-            let allData = [];
-            wb.SheetNames.forEach(name => {
-              const data = XLSX.utils.sheet_to_json(wb.Sheets[name]);
-              allData = allData.concat(data);
-              console.log(\`[PF] Sheet "\${name}" extracted \${data.length} rows.\`);
-            });
-            pfDetails[key] = pfDetails[key].concat(allData);
-            await StorageManager.save("pfDetails", pfDetails);
-            if (pfStudentSelect.value !== "") {
-              const s = pfStudents[pfStudentSelect.value];
-              if (s) showPfStudent(s);
-            }
-          } catch (err) { console.error(err); }
-        };
-        reader.readAsArrayBuffer(file);
-      });
+  // 그 밖의 올리기 칸도 파일을 끌어 놓을 수 있게 한다
+  document.querySelectorAll(".mr-drop:not([data-rec])").forEach(drop => {
+    const input = drop.querySelector("input[type=file]");
+    ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", e => {
+      e.preventDefault();
+      drop.classList.remove("over");
+      if (!e.dataTransfer.files.length) return;
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-  }
+  });
 
-  setupPfFileUpload("pf-upload-course", "grades");
-  setupPfFileUpload("pf-upload-subject", "subjects");
-  setupPfFileUpload("pf-upload-creative", "creatives");
-  setupPfFileUpload("pf-upload-behavior", "behaviors");
+  // 합불 분석 자료 엑셀: 여러 개를 섞어 올려도 파일 이름과 머리글로 종류를 가린다
+  const PF_KINDS = { grades: "성적", subjects: "세특", creatives: "창체", behaviors: "행특" };
+  async function pfFileKind(file) {
+    const n = file.name.replace(/\\s+/g, "");
+    if (/행특|행동특성|종합의견/.test(n)) return "behaviors";
+    if (/창체|창의적|자율활동|동아리|봉사/.test(n)) return "creatives";
+    if (/세특|세부능력/.test(n)) return "subjects";
+    if (/성적|이수과목|교과학습/.test(n)) return "grades";
+    const k = await classifyRecordFile(file);
+    if (k === "course") return "grades";
+    const rows = await readRows(file, true), head = (rows[0] || []).join("").replace(/\\s+/g, "");
+    if (k === "batch") return { "행특": "behaviors", "창체": "creatives" }[batchKind(rows)] || "subjects";
+    return /영역/.test(head) && /특기사항|시간/.test(head) ? "creatives" : "";
+  }
+  document.getElementById("pf-files")?.addEventListener("change", async e => {
+    const files = Array.from(e.target.files), box = document.getElementById("pf-files-status"), got = {}, bad = [];
+    e.target.value = "";
+    if (!files.length) return;
+    box.textContent = "파일을 읽는 중입니다…";
+    for (const f of files) {
+      try {
+        const kind = await pfFileKind(f);
+        if (!kind) { bad.push(f.name + ": 어떤 자료인지 알 수 없습니다. 파일 이름에 성적, 세특, 창체, 행특 중 하나를 넣어 주세요."); continue; }
+        const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: "array" });
+        const rows = [].concat(...wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n])));
+        pfDetails[kind] = pfDetails[kind].concat(rows);
+        got[kind] = (got[kind] || 0) + 1;
+      } catch (err) { console.error("[합불 자료]", err); bad.push(f.name + ": 읽지 못했습니다 (" + err.message + ")"); }
+    }
+    box.textContent = "";
+    const line = (txt, cls) => { const d = document.createElement("div"); d.textContent = txt; if (cls) d.className = cls; box.appendChild(d); };
+    const kinds = Object.keys(got);
+    if (kinds.length) {
+      await StorageManager.save("pfDetails", pfDetails);
+      line(kinds.map(k => PF_KINDS[k] + " " + got[k] + "개").join(", ") + "를 읽었습니다.");
+      const s = pfStudentSelect.value !== "" && pfStudents[pfStudentSelect.value];
+      if (s) showPfStudent(s);
+    }
+    bad.forEach(b => line(b, "bad"));
+  });
 
   function updatePfStudentDetails(student, rec) {
     const studentName = student.name;
@@ -27712,9 +27782,6 @@ document.addEventListener("DOMContentLoaded", () => {
       updateTriggerState("pf-trigger-behavior", !!bResArr.length);
     }
   }
-
-  setupPfFileUpload("pf-upload-creative", "creatives");
-  setupPfFileUpload("pf-upload-behavior", "behaviors");
 
   const passfailForm = document.getElementById("passfailForm");
   const pfAnalyzeBtn = document.getElementById("pf-analyzeBtn");
@@ -32857,7 +32924,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
           alert('초안 생성 중 오류가 발생했습니다:\\n' + err.message);
         } finally {
           sdGenerateBtn.disabled = false;
-          sdGenerateBtn.innerHTML = "<span class='btn-text'>AI 세특 초안 완성하기</span><span class='btn-icon'>✦</span>";
+          sdGenerateBtn.innerHTML = "<span class='btn-text'>AI 세특 초안 완성하기</span>";
         }
       });
     }
@@ -36414,22 +36481,22 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
 
 업로드 기능은 각 분석 탭 안으로 들어가 있습니다. (한 번 올리면 브라우저에 저장되어 다시 올릴 필요가 없습니다.)
 
-**1) 학생부 올리기 — 「모의서류평가」·「면접 문항 생성」 탭**
-「모의서류평가」는 **한 칸에 PDF와 엑셀을 함께** 올리면 종류를 **자동으로 구분**합니다. 「면접 문항 생성」은 PDF와 엑셀 칸이 따로 있습니다.
+**1) 학생부 올리기 — 「모의서류평가」·「육각형 인재 분석」·「면접 문항 생성」 탭**
+**한 칸에 PDF와 엑셀을 함께** 올리면 종류를 **자동으로 구분**합니다. 세 탭이 같은 자료를 쓰므로 한 곳에서만 올리면 됩니다.
  - PDF: 나이스 학교생활세부사항기록부 PDF 하나면 성적·세특·창체·행특이 모두 채워집니다(학생마다 한 개, 여러 명 가능).
  - 엑셀: 아래 파일들을 여러 개 한꺼번에 올립니다.
  - 인적사항: NEIS - 학급담임 - 학교생활기록부 - 학생부 항목별 조회 - 인적·학적사항 - 인적사항 → XLS 다운
  - 교과학습발달상황(이수과목): 위 경로 - 교과학습발달상황 - 교과학습발달상황 → XLS 다운
  - 세특·창체·행특: ① 창의적체험활동 ② 세부능력및특기사항 ③ 행동특성및종합의견 (각각 XLS 다운)
 
-**2) 학종 합불 자료 — 「학종 합불 사례 분석」 탭**
+**2) 학종 합불 자료 — 「학종 합불 분석」 탭**
  - 수시진학관리(결과): 탭 안의 **「스프레드시트에서 불러오기」** 버튼으로 불러옵니다(서버 연동).
- - 성적·세특·창체·행특 엑셀: 탭 안에서 각각 업로드(보내드린 '합불합 분석.zip' 파일).
+ - 성적·세특·창체·행특은 학생을 고르면 자동으로 불러옵니다. 서버에 없는 자료만 「파일로 직접 올리기」에 한꺼번에 올립니다(보내드린 '합불합 분석.zip' 파일).
 
 **3) 모의고사 성적표 — 「모의고사 문항 분석」 탭**
  - 성적통지표 **PDF(원본) 또는 CSV** 파일을 다중 선택하여 업로드. 학년·월은 자동 감지됩니다.
 
-**4) 내신 석차 데이터 — 「내신 점수 분석하기」 탭**
+**4) 내신 석차 데이터 — 「내신 점수 분석」 탭**
  - NEIS - … - 교과학습발달상황 → XLS/CSV 다운 후 업로드.
 
 > **💡 업로드한 파일은 브라우저에 저장되어 다시 올리지 않아도 됩니다.**
@@ -36438,22 +36505,34 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
 
 ## 🛠️ 기능 소개 (탭 순서)
 
+
+### 학생부 평가
+
 1. **모의서류평가:** 학생부가 각 대학 학생부종합전형에서 어떻게 평가되는지, 가이드북을 학습한 AI가 평가 영역별로 점수화하고 산출·평가 근거와 보완 방향을 제시합니다. **(담임교사용)**
-2. **학종 합불 사례 분석:** 수시진학관리와 졸업생 성적·세특을 바탕으로, 각 대학 모집요강·가이드북을 학습한 AI가 우리 학교의 합격/불합격 사례의 원인을 분석해 상담 방향을 제시합니다. **(담임교사용)**
-3. **과거 합불 사례 확인하기:** 우리 학교의 지난 대학 입시 결과를 한눈에 보는 시각화 자료로, 진학 상담 방향을 잡는 데 활용합니다.
+2. **육각형 인재 분석:** 학생의 역량을 육각형(레이더) 차트로 시각화하여 강·약점을 한눈에 봅니다.
+3. **세특 작성·분석:** 희망 계열과 교과를 선택하고 세특을 올리면, 학생부기재요령과 우수 세특을 학습한 AI가 피드백하고 이를 바탕으로 맞춤 세특 초안을 작성합니다. **(교과 교사용)**
 4. **면접 문항 생성:** 각 대학 면접 가이드북을 학습한 AI가 맞춤 면접 10문항과 문항별 평가 영역·모범 답안을 제시합니다. **\\*학생 생기부를 불러오거나 PDF로 올린 뒤 진행합니다.**
-5. **우리 학교 모의고사 성적 현황:** 「종합 성적 분석하기」에서 해당 학년 데이터를 불러온 뒤 이용합니다. 성적 우수자 현황, 원점수 합 분포·급간별 통계, 선택과목·평균 분석, 과목별 분포도, 수능 최저학력기준 충족 현황을 확인합니다.
-6. **세특 작성 및 분석:** 희망 계열과 교과를 선택하고 세특을 올리면, 학생부기재요령과 우수 세특을 학습한 AI가 피드백하고 이를 바탕으로 맞춤 세특 초안을 작성합니다. **(교과 교사용)**
-7. **수능 최저 확인:** 대학별 수능 최저학력기준을 모은 표입니다. 관심 대학을 누르면 상세 기준이 출력됩니다.
-8. **모의고사 문항 분석:** 모의고사 성적표에서 학생 오답 문항을 추출해 문항별 학습 가이드 기초 자료를 제공합니다. **(담임교사용)**
-9. **종합 성적 분석하기(내신&모의고사):** 내신과 모의고사의 상관관계를 그래프로 보여주고, 학생별 내신을 영역별로 조합해 출력하며, 회차에 따른 모의고사 성적 변화를 시각화합니다. **(담임교사용)**
-10. **내신 점수 분석하기:** 학급·학년 전체 성적을 분포도로 출력합니다. 학생을 누르면 과목별 성취도·등급이 나오고, 과목 조합에 따른 내신 등급도 계산합니다.
-11. **대학별 교과 점수 확인하기:** 대학별 교과전형 점수 계산 방식을 내장하여, 학생마다 각 대학의 교과전형 환산 점수를 확인할 수 있습니다.
-12. **수시 입결 확인하기:** 대학 → 학과 → 전형 계층 선택으로 과거 수시 입결(경쟁률·컷·충원 인원 등)을 표와 차트로 확인합니다.
-13. **육각형 인재 확인하기:** 학생의 역량을 육각형(레이더) 차트로 시각화하여 강·약점을 한눈에 봅니다.
-14. **수시 전형 분석하기:** 대학별 수시 전형의 특징과 방법을 정리해 지원 전략 수립을 돕습니다.
-15. **대학별 입결 분포도:** 주요 대학들의 전형별 입결을 시각화 차트로 확인합니다. 50%cut·70%cut, 평균 등급, 경쟁률, 추가합격 인원 등 자세한 입학 데이터를 제공합니다.
-16. **수시지원상담카드 작성하기:** 학생별 지원 대학·학과·전형·전략을 카드로 작성하고, 서버(구글시트)에 저장하거나 불러올 수 있습니다.
+
+### 내신·모의고사
+
+5. **내신 점수 분석:** 학급·학년 전체 성적을 분포도로 출력합니다. 학생을 누르면 과목별 성취도·등급이 나오고, 과목 조합에 따른 내신 등급도 계산합니다.
+6. **모의고사 문항 분석:** 모의고사 성적표에서 학생 오답 문항을 추출해 문항별 학습 가이드 기초 자료를 제공합니다. **(담임교사용)**
+7. **내신·모의고사 비교:** 내신과 모의고사의 상관관계를 그래프로 보여주고, 학생별 내신을 영역별로 조합해 출력하며, 회차에 따른 모의고사 성적 변화를 시각화합니다. **(담임교사용)**
+8. **학교 모의고사 현황:** 「내신·모의고사 비교」에서 해당 학년 데이터를 불러온 뒤 이용합니다. 성적 우수자 현황, 원점수 합 분포·급간별 통계, 선택과목·평균 분석, 과목별 분포도, 수능 최저학력기준 충족 현황을 확인합니다.
+
+### 합불·입결 자료
+
+9. **학종 합불 분석:** 수시진학관리와 졸업생 성적·세특을 바탕으로, 각 대학 모집요강·가이드북을 학습한 AI가 우리 학교의 합격/불합격 사례의 원인을 분석해 상담 방향을 제시합니다. **(담임교사용)**
+10. **과거 합불 사례:** 우리 학교의 지난 대학 입시 결과를 한눈에 보는 시각화 자료로, 진학 상담 방향을 잡는 데 활용합니다.
+11. **수시 입결:** 대학 → 학과 → 전형 계층 선택으로 과거 수시 입결(경쟁률·컷·충원 인원 등)을 표와 차트로 확인합니다.
+12. **대학별 입결 분포:** 주요 대학들의 전형별 입결을 시각화 차트로 확인합니다. 50%cut·70%cut, 평균 등급, 경쟁률, 추가합격 인원 등 자세한 입학 데이터를 제공합니다.
+
+### 지원 전략·상담
+
+13. **수능 최저 확인:** 대학별 수능 최저학력기준을 모은 표입니다. 관심 대학을 누르면 상세 기준이 출력됩니다.
+14. **대학별 교과 점수:** 대학별 교과전형 점수 계산 방식을 내장하여, 학생마다 각 대학의 교과전형 환산 점수를 확인할 수 있습니다.
+15. **수시 전형 분석:** 대학별 수시 전형의 특징과 방법을 정리해 지원 전략 수립을 돕습니다.
+16. **수시 상담카드:** 학생별 지원 대학·학과·전형·전략을 카드로 작성하고, 서버(구글시트)에 저장하거나 불러올 수 있습니다.
    * 학년 - 연도 - 회차 선택 후 데이터 갱신을 합니다.
    * **성적 우수자 현황:** 한국사 과목을 제외한 국어, 수학, 영어, 탐구1, 탐구2 과목의 원점수 합, 원점수 평균, 표준점수 합, 백분위 평균을 확인합니다. 원점수, 표준점수, 백분위 각각을 기준으로 정렬할 수 있습니다.
    * **원점수 합 분포 & 급간별 인원 통계:** 급간을 설정하여 급간별 인원수를 확인합니다. 막대를 누르면 해당 학생들의 모의고사 성적을 확인할 수 있습니다.
@@ -38357,7 +38436,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
   }
 
   async function generateMockReport() {
-    if (!compareGlobalData || !compareGlobalData.mock) { alert('먼저 종합 성적 분석에서 데이터를 연동해 주세요.'); return; }
+    if (!compareGlobalData || !compareGlobalData.mock) { alert('먼저 「내신·모의고사 비교」에서 데이터를 연동해 주세요.'); return; }
     const apiKey = (document.getElementById('uni-api-key')?.value || document.getElementById('api-key')?.value || '').trim();
     if (!apiKey) { alert('상단 API Key를 먼저 입력해 주세요.'); return; }
 
@@ -40672,7 +40751,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state.students));
                 if(saveStatus) {
                     saveStatus.style.display = 'flex';
-                    saveStatus.innerHTML = '<span>💾 브라우저에 저장됨</span>';
+                    saveStatus.innerHTML = '<span>브라우저에 저장됨</span>';
                     saveStatus.style.background = '#dcfce7';
                     saveStatus.style.color = '#15803d';
                 }
@@ -42003,7 +42082,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                         </div>
                         <div style="margin:15px 0; border-top: 1px dashed rgba(255,255,255,0.2);"></div>
                         <div class="y-res-total">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateYonseiScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateYonseiScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -42150,7 +42229,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="k-final-score">0.00</span> / 90</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateKoreaScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateKoreaScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -42296,7 +42375,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="sg-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateSogangScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateSogangScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -42453,7 +42532,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="skk-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#10b981; color:white;" onclick="calculateSungkyunkwanScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#10b981; color:white;" onclick="calculateSungkyunkwanScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -42586,7 +42665,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="cau-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateChungangScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateChungangScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -42785,7 +42864,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="kh-final-score">0.00</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKyungheeScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKyungheeScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -42951,7 +43030,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                         </div>
                         <div style="margin:15px 0; border-top: 1px dashed rgba(255,255,255,0.2);"></div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#0891b2; color:white; border:none;" onclick="calculateHufsScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#0891b2; color:white; border:none;" onclick="calculateHufsScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -43114,7 +43193,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="uos-final-score">0.0000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#3b82f6; color:white; border:none;" onclick="calculateUosScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#3b82f6; color:white; border:none;" onclick="calculateUosScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -43244,7 +43323,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="ku-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#16a34a; color:white; border:none;" onclick="calculateKonkukScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#16a34a; color:white; border:none;" onclick="calculateKonkukScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -43376,7 +43455,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="dgu-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#f97316; color:white; border:none;" onclick="calculateDonggukScore(true)">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#f97316; color:white; border:none;" onclick="calculateDonggukScore(true)">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -43545,7 +43624,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="hongik-final-score">0.00</span> / 100</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateHongikScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center;" onclick="calculateHongikScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -43718,7 +43797,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="kookmin-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateKookminScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateKookminScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -43911,7 +43990,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="soongsil-final-score">0.000</span> / 100</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#475569; color:white; border:none;" onclick="calculateSoongsilScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#475569; color:white; border:none;" onclick="calculateSoongsilScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -44087,7 +44166,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="sejong-final-score">0.00000000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#be123c; color:white; border:none;" onclick="calculateSejongScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#be123c; color:white; border:none;" onclick="calculateSejongScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -44251,7 +44330,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="dankook-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateDankookScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#2563eb; color:white; border:none;" onclick="calculateDankookScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -44370,7 +44449,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
                             <span><span id="kw-final-score">0.000</span> / 1000</span>
                         </div>
                         <div style="margin-top: 20px;">
-                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKwangwoonScore()">🔄 점수 재계산</button>
+                            <button class="btn btn-green" style="width: 100%; justify-content:center; background-color:#ef4444; color:white; border:none;" onclick="calculateKwangwoonScore()">점수 재계산</button>
                         </div>
                     </div>
                 </div>
@@ -47356,9 +47435,8 @@ window.renderUnivScoreTab = function() {
     if (students.length === 0) {
         container.innerHTML = \`
             <div style="text-align:center; padding:5rem 2rem; color:var(--text-secondary);">
-                <div style="font-size:3.5rem; margin-bottom:1.2rem;">📂</div>
                 <p style="font-size:1.1rem; margin-bottom:0.5rem;">등록된 학생이 없습니다.</p>
-                <p style="font-size:0.9rem;">📊 내신 분석하기 탭에서 학생 파일을 먼저 업로드해주세요.</p>
+                <p style="font-size:0.9rem;">「내신 점수 분석」에서 학생 성적 파일을 먼저 올려 주세요.</p>
             </div>\`;
         return;
     }
@@ -51877,23 +51955,11 @@ window.closeUnivScoreDetail = function() {
   // ════════════════════════════════════════════════════════════════════════════
   function renderShell(root) {
     root.innerHTML = \`
-      <div id="adist-wrap" style="max-width:1300px;margin:0 auto;padding:0 1.5rem 3rem;font-family:'Inter','Noto Sans KR',sans-serif;">
-
-        <!-- 헤더 -->
-        <div style="margin-bottom:1.5rem;">
-          <h2 style="font-size:1.5rem;font-weight:800;margin:0 0 0.3rem;
-            background:linear-gradient(135deg,#6366f1,#c4d600,#034C2F);
-            -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
-            📊 대학별 입결 분포도
-          </h2>
-          <p style="color:var(--text-secondary);font-size:0.88rem;margin:0;">
-            차트 막대를 클릭하면 학과별 상세 정보를 확인할 수 있습니다.
-          </p>
-        </div>
+      <div id="adist-wrap" style="font-family:'Inter','Noto Sans KR',sans-serif;">
 
         <!-- ── 컨트롤 패널 (메인) ── -->
         <div id="adist-ctrl-main" style="background:var(--glass-bg);border:1px solid var(--panel-border);
-          border-radius:14px;padding:1rem 1.4rem;margin:1.1rem 0;
+          border-radius:14px;padding:1rem 1.4rem;margin:0 0 1.1rem;
           display:flex;align-items:center;gap:0.9rem;flex-wrap:wrap;backdrop-filter:blur(10px);">
 
           <!-- 대학 -->
@@ -51988,7 +52054,6 @@ window.closeUnivScoreDetail = function() {
 
         <!-- 빈 상태 -->
         <div id="adist-empty" style="display:none;text-align:center;padding:4rem 0;color:var(--text-secondary);">
-          <div style="font-size:3rem;margin-bottom:1rem;">📭</div>
           <p>선택한 조건의 데이터가 없습니다.</p>
         </div>
 
@@ -54563,9 +54628,7 @@ window.SUSI_IPGYEOL_DATA = {"version":"2026-통합","keyCols":["지역","대학�
   <section class="si-panel">
     <div class="si-head-row">
       <div>
-        <h2 class="si-title">📈 수시 입결 확인하기</h2>
-        <p class="si-desc">2026_수시입결_통합 자료(\${D.rows.length.toLocaleString('ko-KR')}건 · 대학 \${D.dicts.univ.length}개)입니다.
-        <b>대학 → 학과 → 전형</b> 순으로 좁혀가며 입결을 확인하세요.</p>
+        <p class="si-desc">2026_수시입결_통합 자료(\${D.rows.length.toLocaleString('ko-KR')}건 · 대학 \${D.dicts.univ.length}개)입니다.</p>
       </div>
       <button type="button" class="si-btn" id="si-reset">필터 초기화</button>
     </div>
@@ -63364,23 +63427,27 @@ if (EMBEDDED) {
   // 진학: 진학지도 프로그램(index.html) 전체를 이 파일에 srcdoc 으로 내장(window.__ADM_DOC, tools/build_jinhak_inline.py).
   // 왼쪽 메뉴를 누르면 iframe 안의 해당 탭으로 전환됩니다.
   const ADMISSION_MENU = [
-    { name:'모의서류평가',                   tab:'tab-individual' },
-    { name:'학종 합불 사례 분석',             tab:'tab-passfail' },
-    { name:'과거 합불 사례 확인하기',         tab:'tab-passfail-examples' },
-    { name:'면접 문항 생성',                 tab:'tab-interview' },
-    { name:'우리 학교 모의고사 성적 현황',    tab:'tab-school-mock-status' },
-    { name:'세특 작성 및 분석',               tab:'tab-setech' },
-    { name:'수능 최저 확인',                 tab:'tab-csat' },
-    { name:'모의고사 문항 분석',             tab:'tab-mock-exam' },
-    { name:'종합 성적 분석하기(내신&모의고사)', tab:'tab-gpa-mock-compare' },
-    { name:'내신 점수 분석하기',             tab:'tab-grade-rank' },
-    { name:'대학별 교과 점수 확인하기',       tab:'tab-univ-score' },
-    { name:'수시 입결 확인하기',             tab:'tab-susi-ipgyeol' },
-    { name:'육각형 인재 확인하기',           tab:'tab-hexagon' },
-    { name:'수시 전형 분석하기',             tab:'tab-admission-analysis' },
-    { name:'대학별 입결 분포도',             tab:'tab-admission-dist' },
-    { name:'수시지원상담카드 작성하기',       tab:'tab-card' },
-    { name:'정시 지원 관리',                 tab:'__jeongsi', local:true },
+    // 학생부 평가
+    { name:'모의서류평가', tab:'tab-individual', group:'학생부 평가' },
+    { name:'육각형 인재 분석', tab:'tab-hexagon', group:'학생부 평가' },
+    { name:'세특 작성·분석', tab:'tab-setech', group:'학생부 평가' },
+    { name:'면접 문항 생성', tab:'tab-interview', group:'학생부 평가' },
+    // 내신·모의고사
+    { name:'내신 점수 분석', tab:'tab-grade-rank', group:'내신·모의고사' },
+    { name:'모의고사 문항 분석', tab:'tab-mock-exam', group:'내신·모의고사' },
+    { name:'내신·모의고사 비교', tab:'tab-gpa-mock-compare', group:'내신·모의고사' },
+    { name:'학교 모의고사 현황', tab:'tab-school-mock-status', group:'내신·모의고사' },
+    // 합불·입결 자료
+    { name:'학종 합불 분석', tab:'tab-passfail', group:'합불·입결 자료' },
+    { name:'과거 합불 사례', tab:'tab-passfail-examples', group:'합불·입결 자료' },
+    { name:'수시 입결', tab:'tab-susi-ipgyeol', group:'합불·입결 자료' },
+    { name:'대학별 입결 분포', tab:'tab-admission-dist', group:'합불·입결 자료' },
+    // 지원 전략·상담
+    { name:'수능 최저 확인', tab:'tab-csat', group:'지원 전략·상담' },
+    { name:'대학별 교과 점수', tab:'tab-univ-score', group:'지원 전략·상담' },
+    { name:'수시 전형 분석', tab:'tab-admission-analysis', group:'지원 전략·상담' },
+    { name:'수시 상담카드', tab:'tab-card', group:'지원 전략·상담' },
+    { name:'정시 지원 관리', tab:'__jeongsi', group:'지원 전략·상담', local:true },
   ];
   let admFrame = null;        // 내장 iframe 참조
   let admFrameReady = false;  // iframe 로드 완료 여부
@@ -63432,10 +63499,11 @@ if (EMBEDDED) {
     }else{
       sideLabel.textContent='진학';
       ADMISSION_MENU.forEach((it,i)=>{
+        if(!i||it.group!==ADMISSION_MENU[i-1].group){ const h=document.createElement('div'); h.className='nav-cap'; h.textContent=it.group; nav.appendChild(h); }
         const b=document.createElement('button');
         b.className='nav-flat'+(it.tab===currentAdmTab?' flat-active':'');
         b.dataset.tab=it.tab;
-        b.innerHTML=`<span class="num">${String(i+1).padStart(2,'0')}</span><span>${it.name}</span>`;
+        b.textContent=it.name;
         b.onclick=()=>{ if(it.local){ openAdmissionLocal(it); } else { openAdmissionTab(it.tab); } setFlatActive(b); closeMobile(); };
         nav.appendChild(b);
       });

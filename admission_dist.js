@@ -1636,23 +1636,11 @@
   // ════════════════════════════════════════════════════════════════════════════
   function renderShell(root) {
     root.innerHTML = `
-      <div id="adist-wrap" style="max-width:1300px;margin:0 auto;padding:0 1.5rem 3rem;font-family:'Inter','Noto Sans KR',sans-serif;">
-
-        <!-- 헤더 -->
-        <div style="margin-bottom:1.5rem;">
-          <h2 style="font-size:1.5rem;font-weight:800;margin:0 0 0.3rem;
-            background:linear-gradient(135deg,#6366f1,#c4d600,#034C2F);
-            -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
-            📊 대학별 입결 분포도
-          </h2>
-          <p style="color:var(--text-secondary);font-size:0.88rem;margin:0;">
-            차트 막대를 클릭하면 학과별 상세 정보를 확인할 수 있습니다.
-          </p>
-        </div>
+      <div id="adist-wrap" style="font-family:'Inter','Noto Sans KR',sans-serif;">
 
         <!-- ── 컨트롤 패널 (메인) ── -->
         <div id="adist-ctrl-main" style="background:var(--glass-bg);border:1px solid var(--panel-border);
-          border-radius:14px;padding:1rem 1.4rem;margin:1.1rem 0;
+          border-radius:14px;padding:1rem 1.4rem;margin:0 0 1.1rem;
           display:flex;align-items:center;gap:0.9rem;flex-wrap:wrap;backdrop-filter:blur(10px);">
 
           <!-- 대학 -->
@@ -1747,7 +1735,6 @@
 
         <!-- 빈 상태 -->
         <div id="adist-empty" style="display:none;text-align:center;padding:4rem 0;color:var(--text-secondary);">
-          <div style="font-size:3rem;margin-bottom:1rem;">📭</div>
           <p>선택한 조건의 데이터가 없습니다.</p>
         </div>
 
