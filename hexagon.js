@@ -376,257 +376,6 @@
 
   window.hxShowWordSentences = function (word) { showWordSentencesModal(word); };
 
-  // ── 학생 배치 데이터 추출 (globalBatchJsons → { subject, creative, behavior }) ──
-  function getStudentRecords(globalBatchJsons, targetName) {
-    const tgt = (targetName || '').replace(/\s+/g, '');
-    let subjectParts = [], creativeParts = [], behaviorParts = [];
-
-    for (const dataObj of (globalBatchJsons || [])) {
-      const { fileName = '', jsonData } = dataObj;
-      if (!jsonData || !jsonData.length) continue;
-
-      // 파일 유형 추정
-      let fileType;
-      if (fileName.includes('행동') || fileName.includes('행특') || fileName.includes('종합'))
-        fileType = 'behavior';
-      else if (fileName.includes('창체') || fileName.includes('자율') || fileName.includes('동아리') || fileName.includes('봉사') || fileName.includes('진로'))
-        fileType = 'creative';
-      else if (fileName.includes('교과') || fileName.includes('세특') || fileName.includes('과목'))
-        fileType = 'subject';
-      else
-        fileType = 'creative';
-
-      // 헤더 행 탐색
-      let headerRowIdx = -1, nameCol = -1;
-      for (let i = 0; i < Math.min(jsonData.length, 10); i++) {
-        if (!jsonData[i]) continue;
-        for (let j = 0; j < jsonData[i].length; j++) {
-          const ct = String(jsonData[i][j] || '').replace(/\s+/g, '');
-          if (ct === '성명' || ct === '이름') { nameCol = j; headerRowIdx = i; break; }
-        }
-        if (headerRowIdx !== -1) break;
-      }
-      if (headerRowIdx === -1 || nameCol === -1) continue;
-
-      const headerRow = jsonData[headerRowIdx] || [];
-      const subRow    = jsonData[headerRowIdx + 1] || [];
-
-      // 서브헤더 여부
-      let dataStart = headerRowIdx + 1;
-      {
-        const sub = subRow.map(c => String(c || '').replace(/\s+/g, ''));
-        const hasKey = sub.some(c => c === '구분' || c === '특기사항' || c === '활동내용' || c === '시간');
-        const hasName = sub.some(c => c.length >= 2 && /[가-힣]/.test(c) && !['구분','특기사항','활동내용','시간','학기','학년','번호'].includes(c));
-        if (hasKey && !hasName) dataStart = headerRowIdx + 2;
-      }
-
-      // 컬럼 감지
-      let detectedType = fileType;
-      let subjCol = -1, detailCol = -1, areaCol = -1;
-      const maxCols = Math.max(headerRow.length, subRow.length);
-      for (let j = 0; j < maxCols; j++) {
-        const h   = String(headerRow[j] || '').replace(/\s+/g, '');
-        const sub = String(subRow[j]    || '').replace(/\s+/g, '');
-        const combined = h + ' ' + sub;
-        if (combined.includes('행동특성') || combined.includes('종합의견')) { detectedType = 'behavior'; if (detailCol === -1) detailCol = j; }
-        if (detectedType !== 'behavior' && (h === '교과' || h === '과목' || h === '과목명' || h === '교과목' || h === '교과목명')) { detectedType = 'subject'; subjCol = j; }
-        if (detectedType !== 'behavior' && combined.includes('세부능력')) { detectedType = 'subject'; if (detailCol === -1) detailCol = j; }
-        if (h === '구분' || h === '영역' || h === '활동영역' || sub === '구분' || h.includes('창의적')) { if (detectedType !== 'behavior') { detectedType = 'creative'; areaCol = j; } }
-        if (detailCol === -1 && (h === '특기사항' || sub === '특기사항' || h.includes('특기사항') || sub.includes('특기사항'))) detailCol = j;
-        if (detailCol === -1 && (h === '활동내용' || sub === '활동내용')) detailCol = j;
-      }
-
-      // 폴백: 가장 긴 텍스트 컬럼
-      if (detailCol === -1) {
-        for (let i = dataStart; i < Math.min(jsonData.length, dataStart + 5); i++) {
-          const row = jsonData[i]; if (!row) continue;
-          let mx = 0;
-          for (let j = 0; j < row.length; j++) {
-            const len = String(row[j] || '').length;
-            if (len > mx) { mx = len; detailCol = j; }
-          }
-          if (detailCol !== -1) break;
-        }
-      }
-      if (detailCol === -1) continue;
-
-      // 데이터 추출
-      let currentStudent = '';
-      if (detectedType === 'subject') {
-        const sjMap = new Map();
-        for (let i = dataStart; i < jsonData.length; i++) {
-          const row = jsonData[i]; if (!row) continue;
-          const cn = String(row[nameCol] || '').replace(/\s+/g, '');
-          if (cn) currentStudent = cn;
-          if (!currentStudent || currentStudent !== tgt) continue;
-          const subj   = subjCol !== -1 ? String(row[subjCol] || '').trim() : '기타';
-          const detail = String(row[detailCol] || '').trim();
-          if (detail && detail.length > 2) {
-            if (!sjMap.has(subj)) sjMap.set(subj, []);
-            sjMap.get(subj).push(detail);
-          }
-        }
-        sjMap.forEach((ds, subj) => {
-          subjectParts.push((subj !== '기타' ? subj + ': ' : '') + ds.join(' '));
-        });
-
-      } else if (detectedType === 'creative') {
-        const ag = { '자율': [], '동아리': [], '봉사': [], '진로': [], '기타': [] };
-        for (let i = dataStart; i < jsonData.length; i++) {
-          const row = jsonData[i]; if (!row) continue;
-          const cn = String(row[nameCol] || '').replace(/\s+/g, '');
-          if (cn) currentStudent = cn;
-          if (!currentStudent || currentStudent !== tgt) continue;
-          const area   = areaCol !== -1 ? String(row[areaCol] || '').trim() : '';
-          const detail = String(row[detailCol] || '').trim();
-          if (!detail || detail.length <= 2) continue;
-          if      (area.includes('자율'))   ag['자율'].push(detail);
-          else if (area.includes('동아리')) ag['동아리'].push(detail);
-          else if (area.includes('봉사'))   ag['봉사'].push(detail);
-          else if (area.includes('진로'))   ag['진로'].push(detail);
-          else                              ag['기타'].push(detail);
-        }
-        Object.entries(ag).forEach(([k, v]) => {
-          if (v.length) creativeParts.push(`[${k}활동] ` + v.join(' '));
-        });
-
-      } else {
-        // behavior
-        for (let i = dataStart; i < jsonData.length; i++) {
-          const row = jsonData[i]; if (!row) continue;
-          const cn = String(row[nameCol] || '').replace(/\s+/g, '');
-          if (cn) currentStudent = cn;
-          if (!currentStudent || currentStudent !== tgt) continue;
-          const detail = String(row[detailCol] || '').trim();
-          if (detail && detail.length > 2) behaviorParts.push(detail);
-        }
-      }
-    }
-
-    return {
-      subject:  subjectParts.join('\n\n'),
-      creative: creativeParts.join('\n\n'),
-      behavior: behaviorParts.join('\n\n'),
-    };
-  }
-
-  // ── 이수과목 성적 추출 (globalCourseJson 플랫 배열 사용) ──────
-  function getStudentGrades(courseJson, targetName) {
-    if (!courseJson || !courseJson.length) return '';
-    const tgt = (targetName || '').replace(/\s+/g, '');
-
-    // 헤더 행 탐색 (성명/이름 열 기준)
-    let headerRowIdx = -1, nameCol = -1;
-    for (let i = 0; i < Math.min(courseJson.length, 15); i++) {
-      if (!courseJson[i]) continue;
-      for (let j = 0; j < courseJson[i].length; j++) {
-        const ct = String(courseJson[i][j] || '').replace(/\s+/g, '');
-        if (ct === '성명' || ct === '이름') { nameCol = j; headerRowIdx = i; break; }
-      }
-      if (headerRowIdx !== -1) break;
-    }
-    if (headerRowIdx === -1 || nameCol === -1) return '';
-
-    // 컬럼 탐지 (app.js extractCourseData 와 동일 로직)
-    const headerRow = courseJson[headerRowIdx] || [];
-    let subjectCol = -1, subjectCol2 = -1, creditCol = -1, gradeCol = -1,
-        achieveCol = -1, rawScoreCol = -1, yearCol = -1, termCol = -1;
-
-    for (let j = 0; j < headerRow.length; j++) {
-      const cell = String(headerRow[j] || '').replace(/\s+/g, '');
-      if (!cell) continue;
-      if (yearCol    === -1 && cell.includes('학년'))                                        yearCol    = j;
-      if (termCol    === -1 && cell.includes('학기'))                                        termCol    = j;
-      if (subjectCol === -1 && (cell.includes('과목') || cell.includes('교과목')))           subjectCol = j;
-      else if (subjectCol2 === -1 && (cell.includes('교과') || cell.includes('과목군')))     subjectCol2 = j;
-      if (creditCol  === -1 && (cell.includes('단위') || cell.includes('이수단위')))         creditCol  = j;
-      if (gradeCol   === -1 && (cell.includes('등급') || cell.includes('석차등급') || cell === '성적')) gradeCol = j;
-      if (achieveCol === -1 && cell.includes('성취도'))                                      achieveCol = j;
-      if (rawScoreCol === -1 && cell.includes('원점수'))                                     rawScoreCol = j;
-    }
-    // 위치 기반 폴백 (app.js 동일)
-    if (subjectCol  === -1 && headerRow.length >= 6)  subjectCol  = 5;
-    if (creditCol   === -1 && headerRow.length >= 7)  creditCol   = 6;
-    if (gradeCol    === -1 && headerRow.length >= 10) gradeCol    = 9;
-
-    const courseRows = [];
-    let totalWeightedSum = 0, totalCredits = 0;
-    let currentStudent = '';
-
-    for (let i = headerRowIdx + 1; i < courseJson.length; i++) {
-      const row = courseJson[i]; if (!row) continue;
-      const cn = String(row[nameCol] || '').replace(/\s+/g, '');
-      if (cn) currentStudent = cn;
-      if (!currentStudent || currentStudent !== tgt) continue;
-
-      let subject = subjectCol  !== -1 ? String(row[subjectCol]  || '').trim() : '';
-      if (!subject && subjectCol2 !== -1) subject = String(row[subjectCol2] || '').trim();
-      if (!subject || subject === 'undefined') continue;
-      if (/평균|합계|소계|^계$/.test(subject)) continue;
-
-      const yearVal  = yearCol    !== -1 ? String(row[yearCol]    || '').trim() : '';
-      const termVal  = termCol    !== -1 ? String(row[termCol]    || '').trim() : '';
-      const rawGrade = gradeCol   !== -1 ? String(row[gradeCol]   || '').trim() : '';
-      const achieve  = achieveCol !== -1 ? String(row[achieveCol] || '').trim().split('(')[0].trim() : '';
-      const rawScore = rawScoreCol !== -1 ? String(row[rawScoreCol] || '').trim() : '';
-
-      let credit = 1;
-      if (creditCol !== -1 && row[creditCol] != null) {
-        const cm = String(row[creditCol]).match(/\d+(\.\d+)?/);
-        if (cm) credit = parseFloat(cm[0]);
-      }
-      if (credit <= 0) credit = 1;
-
-      // 등급 파싱 (P 제외)
-      let gradeNum = NaN;
-      const isPass = /^[Pp]$/.test(rawGrade) || (rawGrade.toUpperCase().includes('P') && !/\d/.test(rawGrade));
-      if (!isPass) {
-        const gm = rawGrade.match(/^(\d+(\.\d+)?)/);
-        if (gm) gradeNum = parseFloat(gm[1]);
-      }
-
-      // 원점수/평균(표준편차) 파싱
-      let scoreInfo = '';
-      const sm = rawScore.match(/^(\d+)\s*\/\s*([\d.]+)(?:\(([\d.]+)\))?/);
-      if (sm) scoreInfo = `원점수${sm[1]}/평균${sm[2]}${sm[3] ? '/표준편차' + sm[3] : ''}`;
-
-      const cleanAchieve = achieve.toUpperCase() === 'P' ? '' : achieve;
-
-      courseRows.push({ subject, yearVal, termVal, gradeNum, rawGrade, achieve: cleanAchieve, credit, scoreInfo });
-      if (!isNaN(gradeNum) && gradeNum >= 1 && gradeNum <= 9) {
-        totalWeightedSum += credit * gradeNum;
-        totalCredits += credit;
-      }
-    }
-
-    if (!courseRows.length) return '';
-
-    const avgGrade = totalCredits > 0 ? (totalWeightedSum / totalCredits).toFixed(2) : null;
-    let text = avgGrade ? `내신 가중평균등급: ${avgGrade}등급\n\n` : '';
-
-    // 학년/학기별 그룹
-    const grouped = {};
-    for (const c of courseRows) {
-      const key = (c.yearVal && c.termVal) ? `${c.yearVal}학년 ${c.termVal}학기`
-                : c.yearVal ? `${c.yearVal}학년` : '기타';
-      if (!grouped[key]) grouped[key] = [];
-      grouped[key].push(c);
-    }
-    for (const [period, courses] of Object.entries(grouped)) {
-      text += `[${period}]\n`;
-      for (const c of courses) {
-        let line = `  ${c.subject}(${c.credit}단위): `;
-        if (!isNaN(c.gradeNum) && c.gradeNum >= 1 && c.gradeNum <= 9) line += `${c.gradeNum}등급`;
-        else if (c.rawGrade) line += c.rawGrade;
-        else if (c.achieve)  line += `성취도 ${c.achieve}`;
-        if (c.scoreInfo) line += ` [${c.scoreInfo}]`;
-        text += line + '\n';
-      }
-      text += '\n';
-    }
-    return text.trim();
-  }
-
   // ── Gemini API 호출 ──────────────────────────────────────────
   async function callGemini(text, apiKey) {
     const prompt = `당신은 대한민국 고등학교 학생부를 분석하는 엄격한 전문 입학사정관입니다.
@@ -754,79 +503,17 @@ ${text}
     throw lastErr;
   }
 
-  // ── 학년/반/학생 계층 드롭다운 ────────────────────────────────
-  function buildHierarchyDropdowns(students) {
-    const gradeSel = document.getElementById('hx-grade-sel');
-    const classSel = document.getElementById('hx-class-sel');
-    const nameSel  = document.getElementById('hx-name-sel');
-    if (!gradeSel || !classSel || !nameSel) return;
-
-    // 학년 목록 (빈 값 제외)
-    const grades = [...new Set(students.map(s => String(s.grade || '').trim()).filter(Boolean))].sort();
-
-    if (grades.length === 0) {
-      // 학년 정보 없으면 전체 학생을 이름 드롭다운에 직접 표시
-      gradeSel.innerHTML = '<option value="all">전체</option>';
-      classSel.innerHTML = '<option value="all">전체</option>';
-      const sorted = [...students].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-      nameSel.innerHTML = '<option value="">학생 선택</option>' +
-        sorted.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
-      gradeSel.onchange = null;
-      classSel.onchange = null;
-      return;
-    }
-
-    gradeSel.innerHTML = '<option value="">학년 선택</option>' +
-      grades.map(g => `<option value="${g}">${g}학년</option>`).join('');
-
-    function updateClasses() {
-      const g = gradeSel.value;
-      const classes = [...new Set(students.filter(s => String(s.grade || '').trim() === g).map(s => String(s.class || '').trim()).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
-      classSel.innerHTML = '<option value="">반 선택</option>' +
-        classes.map(c => `<option value="${c}">${c}반</option>`).join('');
-      nameSel.innerHTML = '<option value="">학생 선택</option>';
-    }
-
-    function updateNames() {
-      const g = gradeSel.value;
-      const c = classSel.value;
-      const names = students.filter(s => String(s.grade || '').trim() === g && String(s.class || '').trim() === c).sort((a, b) => Number(a.number) - Number(b.number));
-      nameSel.innerHTML = '<option value="">학생 선택</option>' +
-        names.map(s => `<option value="${s.name}">${s.number ? s.number + '번 ' : ''}${s.name}</option>`).join('');
-    }
-
-    gradeSel.onchange = () => { updateClasses(); };
-    classSel.onchange = () => { updateNames(); };
-  }
-
   // ── 분석 실행 ────────────────────────────────────────────────
+  let hxResultParts = null;
   async function runAnalysis() {
-    const nameSel  = document.getElementById('hx-name-sel');
     const apiKey   = (document.getElementById('uni-api-key') || document.getElementById('api-key') || {}).value?.trim() || '';
-    const targetName = nameSel ? nameSel.value.trim() : '';
+    const records    = window.getStudentRecord ? window.getStudentRecord() : null;
+    const targetName = records ? records.name || records.label : '';
 
-    if (!targetName) { alert('학생을 선택해 주세요.'); return; }
+    if (!records) { alert('학생을 선택해 주세요.'); return; }
     if (!apiKey)     { alert('상단 통합 설정에서 Gemini API 키를 입력해 주세요.'); return; }
 
-    let records, gradeText;
-    if (targetName === '__pdf__' && window.hxPdfRecord) {
-      // 생기부 PDF로 바로 분석
-      const rec = window.hxPdfRecord;
-      records = {
-        subject:  (rec.setuk    || []).join('\n\n'),
-        creative: (rec.creative || []).join('\n\n'),
-        behavior: (rec.behavior || []).join('\n\n'),
-      };
-      gradeText = (rec.courses || []).map(c => {
-        const unit = c.credit ? `(${c.credit}단위)` : '';
-        const val  = c.rank ? `${c.rank}등급` : ((c.achv || 'P').replace(/\(\d+\)/, '') || 'P');
-        return `${c.subject}${unit}: ${val}`;
-      }).join(', ');
-    } else {
-      const appData = window.getHexagonAppData ? window.getHexagonAppData() : { students: [], globalBatchJsons: [], globalCourseJson: null };
-      records   = getStudentRecords(appData.globalBatchJsons, targetName);
-      gradeText = getStudentGrades(appData.globalCourseJson, targetName);
-    }
+    const gradeText = records.courses && [records.courses, /\d/.test(records.average) ? '가중평균등급: ' + records.average + (records.formula ? ' = ' + records.formula : '') : ''].filter(Boolean).join('\n');
     const fullText = [
       gradeText        ? '=== 이수과목 및 성적 ===\n' + gradeText    : '',
       records.subject  ? '=== 교과 세특 ===\n'        + records.subject  : '',
@@ -835,7 +522,7 @@ ${text}
     ].filter(Boolean).join('\n\n');
 
     if (!fullText.trim()) {
-      alert('해당 학생의 세특/창체/행특 데이터가 없습니다.\n이 탭의 "생기부 EXCEL 업로드"에서 세특/비교과 파일을 먼저 올려 주세요.');
+      alert('이 학생의 학생부 자료가 없습니다.\n위의 "학생부 올리기"에서 파일을 먼저 올려 주세요.');
       return;
     }
 
@@ -848,6 +535,12 @@ ${text}
 
     // 전문 텍스트 저장 (워드클라우드 클릭 시 문장 검색용)
     hxCurrentFullText = recordsText;
+
+    // 결과 칸은 보고서 창으로 옮겨 가므로, 다시 분석할 때는 탭으로 되돌려 놓고 그린다
+    if (!hxResultParts) hxResultParts = ['hx-keyword-section', 'hx-radar-section'].map(id => document.getElementById(id));
+    hxResultParts.forEach(el => document.getElementById('view-hexagon').appendChild(el));
+    setSection('hx-keyword-section', false);
+    setSection('hx-radar-section', false);
 
     // 키워드 분석 (AI 없이 바로)
     const keywords = extractKeywords(recordsText);
@@ -976,15 +669,6 @@ ${text}
 
   // ── 탭 초기화 ────────────────────────────────────────────────
   window.initHexagonTab = function () {
-    let appData = window.getHexagonAppData ? window.getHexagonAppData() : { students: [], globalBatchJsons: [] };
-    // localStorage 폴백: getHexagonAppData가 없거나 students가 비어있을 때
-    if (!appData.students || appData.students.length === 0) {
-      try {
-        const saved = JSON.parse(localStorage.getItem('individualStudentsData') || '[]');
-        if (Array.isArray(saved) && saved.length > 0) appData = { ...appData, students: saved };
-      } catch (e) { /* ignore */ }
-    }
-    buildHierarchyDropdowns(appData.students || []);
     // 초기 섹션 숨김
     setSection('hx-keyword-section', false);
     setSection('hx-radar-section', false);

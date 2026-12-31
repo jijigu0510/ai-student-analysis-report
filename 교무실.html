@@ -14459,6 +14459,12 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   .mr .glass-panel { padding: 1.1rem 1rem; }
 }
 
+/* 면접·육각형 탭의 학생부 올리기 칸 */
+.rec-up { margin-bottom: 1.5rem; }
+.rec-up-h { font-size: 1rem; font-weight: 700; margin: 0 0 0.3rem; color: var(--text-primary); }
+.rec-up-note { font-size: 0.86rem; line-height: 1.6; margin: 0 0 0.8rem; color: var(--text-secondary); }
+.rec-up summary:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
 </style>
   <!-- 학년부 온라인 교무실(교무실.html) iframe 내장 모드: 중복 메뉴/상단바 숨김 -->
   <script>
@@ -14659,11 +14665,8 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
         <div id="course-table-container" class="mr-courses"></div>
       </aside>
 
-      <!-- 화면에 보이지 않는 입력: 분석에 쓰는 값과, 다른 탭의 업로드가 거쳐 가는 파일 칸 -->
+      <!-- 화면에 보이지 않는 입력: 분석에 쓰는 값 -->
       <div hidden>
-        <input type="file" id="excel-upload" accept=".xlsx, .xls">
-        <input type="file" id="course-excel-upload" accept=".xlsx, .xls">
-        <input type="file" id="batch-excel-upload" accept=".xlsx, .xls" multiple>
         <input type="password" id="api-key">
         <input type="hidden" id="student-grade">
         <input type="hidden" id="student-class">
@@ -15308,27 +15311,33 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
   <main id="view-interview" class="main-container view-section hidden">
     <section class="glass-panel form-section" id="sidebar-interview-settings">
       <h2 class="section-title">🎤 면접 문항 생성 설정</h2>
-      <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">각 대학의 면접 가이드북을 학습한 AI가 10가지 맞춤 질문과 평가 영역, 모범 답안을 제시합니다. (생기부 PDF를 직접 올리거나, 개인 분석에서 불러온 학생을 선택해 진행하세요.)</p>
+      <p style="color: var(--text-secondary); margin-bottom: 2.2rem; line-height: 1.7; font-size: 0.95rem;">각 대학의 면접 가이드북을 학습한 AI가 10가지 맞춤 질문과 평가 영역, 모범 답안을 제시합니다. 학생부를 올리고 학생과 지원 학과를 고르면 됩니다.</p>
       <form id="interviewForm" novalidate>
         <div class="form-group" style="display: none;">
           <label for="iv-api-key" style="color: var(--text-secondary); font-weight: 500;">Google Gemini API Key <span class="label-desc" style="color: var(--clr-h4-blue); font-weight: normal;">(필수)</span></label>
           <input type="password" id="iv-api-key" placeholder="API 키를 입력하세요..." required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
         </div>
         
-        <div class="form-group">
-          <label for="iv-record-pdf" style="color: var(--text-secondary); font-weight: 500;">📄 생기부 PDF 업로드 <span class="label-desc" style="color: var(--clr-h4-blue); font-weight: normal;">(개인 분석을 거치지 않고 PDF 1개로 바로 생성)</span></label>
-          <input type="file" id="iv-record-pdf" accept=".pdf" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
-          <div id="iv-record-pdf-status" style="margin-top:0.6rem;font-size:0.85rem;color:var(--text-secondary);line-height:1.6;">주민등록번호·주소 등 인적사항은 아예 읽지 않고, 성적·세특·창체·행특만 추출합니다.</div>
+        <div class="rec-up">
+          <h3 class="rec-up-h">학생부 올리기</h3>
+          <p class="rec-up-note">모의서류평가·면접·육각형 탭이 같은 자료를 씁니다. 다른 탭에서 이미 올렸다면 학생만 고르세요.</p>
+          <label class="mr-drop" id="iv-record-drop" for="iv-record-files">
+            <input type="file" id="iv-record-files" class="mr-file" accept=".pdf,.xlsx,.xls" multiple>
+            <strong>파일을 여기에 끌어 놓거나 눌러서 고르세요</strong>
+            <span>PDF와 엑셀을 섞어서 여러 개 올려도 종류를 알아서 구분합니다</span>
+          </label>
+          <div class="mr-status" role="status" aria-live="polite"></div>
+          <ul class="mr-loaded" aria-label="불러온 자료"></ul>
+          <details class="mr-help">
+            <summary>어떤 파일을 올리면 되나요?</summary>
+            <p><b>PDF</b> 나이스 학교생활세부사항기록부 PDF 한 개면 성적·세특·창체·행특이 모두 채워집니다. 학생마다 한 개씩, 여러 명을 함께 올릴 수 있습니다.</p>
+            <p><b>엑셀</b> 나이스에서 내려받은 인적사항, 교과학습발달상황, 교과 세특, 창의적 체험활동, 행동특성 파일입니다. 우리 반 전체를 한 번에 불러올 때 씁니다.</p>
+            <p>주민등록번호와 주소는 PDF에서 읽지 않습니다.</p>
+          </details>
         </div>
 
         <div class="form-group">
-          <label for="iv-record-excel-combined" style="color: var(--text-secondary); font-weight: 500;">📊 생기부 EXCEL 업로드 <span class="label-desc" style="color: var(--clr-h4-blue); font-weight: normal;">인적사항, 교과학습발달상황, 교과/창체/행특 세특 업로드 (여러 개 한 번에 — 개인 분석과 연동)</span></label>
-          <input type="file" id="iv-record-excel-combined" accept=".xlsx, .xls" multiple style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
-          <div id="iv-record-excel-combined-status" style="margin-top: 0.5rem; font-size: 0.82rem; color: var(--text-secondary);"></div>
-        </div>
-
-        <div class="form-group">
-          <label for="iv-student-select" style="color: var(--text-secondary); font-weight: 500;">학생 선택 <span class="label-desc" style="color: var(--clr-h4-blue); font-weight: normal;">(개인 분석 연동)</span></label>
+          <label for="iv-student-select" style="color: var(--text-secondary); font-weight: 500;">학생</label>
           <select id="iv-student-select" required style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
             <option value="" disabled selected>학생을 선택하세요</option>
           </select>
@@ -16191,39 +16200,29 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
       <h2 class="section-title" style="display:flex;align-items:center;gap:0.5rem;">🔷 육각형 인재 확인하기</h2>
       <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:1.5rem;">업로드된 교과 세특·창체·행특을 AI로 분석하여 6가지 역량의 육각형 그래프와 키워드 분포를 확인합니다.</p>
 
-      <!-- 생기부 PDF 업로드 -->
-      <div>
-        <label for="hx-record-pdf" style="color:var(--text-secondary);font-weight:500;display:block;margin-bottom:0.4rem;">📄 생기부 PDF 업로드 <span style="color:var(--clr-h4-blue);font-weight:normal;">(엑셀 없이 PDF 1개로 바로 분석 — 업로드 후 학생 드롭다운에서 "(PDF)" 선택)</span></label>
-        <input type="file" id="hx-record-pdf" accept=".pdf" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
-        <div id="hx-record-pdf-status" style="margin-top:0.5rem;font-size:0.82rem;color:var(--text-secondary);line-height:1.6;">주민등록번호·주소 등 인적사항은 읽지 않고, 성적·세특·창체·행특만 추출합니다.</div>
-      </div>
-
-      <!-- 생기부 EXCEL 업로드 -->
-      <div style="margin-top:1.25rem;">
-        <label for="hx-record-excel-combined" style="color:var(--text-secondary);font-weight:500;display:block;margin-bottom:0.4rem;">📊 생기부 EXCEL 업로드 <span style="color:var(--clr-h4-blue);font-weight:normal;">인적사항, 교과학습발달상황, 교과/창체/행특 세특 업로드 (여러 개 한 번에 — 분석 데이터와 연동)</span></label>
-        <input type="file" id="hx-record-excel-combined" accept=".xlsx, .xls" multiple style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.75rem 1rem;width:100%;">
-        <div id="hx-record-excel-combined-status" style="margin-top:0.5rem;font-size:0.82rem;color:var(--text-secondary);"></div>
+      <div class="rec-up">
+        <h3 class="rec-up-h">학생부 올리기</h3>
+        <p class="rec-up-note">모의서류평가·면접·육각형 탭이 같은 자료를 씁니다. 다른 탭에서 이미 올렸다면 학생만 고르세요.</p>
+        <label class="mr-drop" id="hx-record-drop" for="hx-record-files">
+          <input type="file" id="hx-record-files" class="mr-file" accept=".pdf,.xlsx,.xls" multiple>
+          <strong>파일을 여기에 끌어 놓거나 눌러서 고르세요</strong>
+          <span>PDF와 엑셀을 섞어서 여러 개 올려도 종류를 알아서 구분합니다</span>
+        </label>
+        <div class="mr-status" role="status" aria-live="polite"></div>
+        <ul class="mr-loaded" aria-label="불러온 자료"></ul>
+        <details class="mr-help">
+          <summary>어떤 파일을 올리면 되나요?</summary>
+          <p><b>PDF</b> 나이스 학교생활세부사항기록부 PDF 한 개면 성적·세특·창체·행특이 모두 채워집니다. 학생마다 한 개씩, 여러 명을 함께 올릴 수 있습니다.</p>
+          <p><b>엑셀</b> 나이스에서 내려받은 인적사항, 교과학습발달상황, 교과 세특, 창의적 체험활동, 행동특성 파일입니다. 우리 반 전체를 한 번에 불러올 때 씁니다.</p>
+          <p>주민등록번호와 주소는 PDF에서 읽지 않습니다.</p>
+        </details>
       </div>
 
       <!-- 학생 선택 + 분석 -->
       <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:flex-end;margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--input-border);">
-        <div>
-          <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:0.3rem;">학년</label>
-          <select id="hx-grade-sel" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.6rem 1rem;min-width:100px;">
-            <option value="">학년 선택</option>
-          </select>
-        </div>
-        <div>
-          <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:0.3rem;">반</label>
-          <select id="hx-class-sel" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.6rem 1rem;min-width:100px;">
-            <option value="">반 선택</option>
-          </select>
-        </div>
-        <div>
-          <label style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:0.3rem;">학생</label>
-          <select id="hx-name-sel" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.6rem 1rem;min-width:180px;">
-            <option value="">학생 선택</option>
-          </select>
+        <div style="flex:1 1 260px;max-width:420px;">
+          <label for="hx-student-select" style="font-size:0.8rem;color:var(--text-secondary);display:block;margin-bottom:0.3rem;">학생</label>
+          <select id="hx-student-select" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);border-radius:8px;padding:0.6rem 1rem;width:100%;"></select>
         </div>
         <button id="hx-analyze-btn" class="btn-primary" style="padding:0.6rem 1.5rem;height:fit-content;">분석하기</button>
         <button type="button" class="rpt-btn" style="padding:0.6rem 1rem;height:fit-content;" onclick="ReportModal.openSavedList()">📁 저장된 보고서</button>
@@ -21452,24 +21451,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sidebarIvSettings) {
       if (activeTab && activeTab.id === "tab-interview") {
         sidebarIvSettings.classList.remove("hidden");
-        // Sync student select options from main individual tab
-        const ivStudentSelect = document.getElementById("iv-student-select");
-        const mainStudentSelect = document.getElementById("student-select");
-        if (ivStudentSelect && mainStudentSelect && mainStudentSelect.options.length > 1) {
-          const hadPdf = Array.from(ivStudentSelect.options).find(o => o.value === "__pdf__");
-          if (ivStudentSelect.options.length !== mainStudentSelect.options.length) {
-            const prev = ivStudentSelect.value;
-            ivStudentSelect.innerHTML = mainStudentSelect.innerHTML;
-            // 이 탭에서 올린 생기부 PDF 항목은 목록 동기화 후에도 유지한다
-            if (hadPdf) {
-              const opt = document.createElement("option");
-              opt.value = "__pdf__";
-              opt.textContent = hadPdf.textContent;
-              ivStudentSelect.appendChild(opt);
-              if (prev === "__pdf__") ivStudentSelect.value = "__pdf__";
-            }
-          }
-        }
         // Apply vertical layout for interview tab
         if (activeView && activeView.id === "view-interview") {
           activeView.style.display = "flex";
@@ -21663,9 +21644,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setupUniversalUploader() {
     const mappings = [
-      { uniId: 'uni-excel-upload', targetId: 'excel-upload' },
-      { uniId: 'uni-course-upload', targetId: 'course-excel-upload' },
-      { uniId: 'uni-batch-upload', targetId: 'batch-excel-upload' },
       { uniId: 'uni-pf-results-upload', targetId: 'pf-results-upload' },
       { uniId: 'uni-pf-course', targetId: 'pf-upload-course' },
       { uniId: 'uni-pf-subject', targetId: 'pf-upload-subject' },
@@ -25253,16 +25231,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const universitySelect = document.getElementById("university");
   const majorSelect = document.getElementById("major");
   const categorySelect = document.getElementById("category");
-  const excelUpload = document.getElementById("excel-upload");
   const studentSelect = document.getElementById("student-select");
   let currentStudentSubjects = []; // 이수 과목명 저장용 (세특 추출 참고용)
   const gradeInput = document.getElementById("student-grade");
   const classInput = document.getElementById("student-class");
   const numberInput = document.getElementById("student-number");
   const nameInput = document.getElementById("student-name");
-  const courseExcelUpload = document.getElementById("course-excel-upload");
   const coursesInput = document.getElementById("courses");
-  const batchExcelUpload = document.getElementById("batch-excel-upload");
   const subjectInput = document.getElementById("subject-records");
   const creativeInput = document.getElementById("creative-activities");
   const behaviorInput = document.getElementById("behavioral-records");
@@ -25272,7 +25247,6 @@ document.addEventListener("DOMContentLoaded", () => {
   let globalCourseJson = null;
   let globalBatchJsons = [];
   let lastReportData = null; // PDF \\uc778\\uc1c4\\uc6a9 \\ucd5c\\uc2e0 \\ub370\\uc774\\ud130 \\uc800\\uc7a5
-  window.getHexagonAppData = () => ({ students, globalBatchJsons, globalCourseJson });
 
   const universityData = {
 
@@ -26572,79 +26546,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // 면접 문항 생성 탭에서도 같은 파서로 생기부 PDF를 직접 받는다.
-  // 개인 분석 탭을 거치지 않아도 되도록, 결과는 window.ivPdfRecord로 공유한다.
-  const ivRecordPdf = document.getElementById("iv-record-pdf");
-  const ivRecordPdfStatus = document.getElementById("iv-record-pdf-status");
-  if (ivRecordPdf) {
-    ivRecordPdf.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const setStatus = (msg, color) => {
-        if (!ivRecordPdfStatus) return;
-        ivRecordPdfStatus.textContent = msg;
-        ivRecordPdfStatus.style.color = color || "var(--text-secondary)";
-      };
-      setStatus("PDF를 읽는 중입니다...");
-      try {
-        const rec = await srParseRecordPdf(file);
-        window.ivPdfRecord = rec;
-        const sel = document.getElementById("iv-student-select");
-        if (sel) {
-          const label = \`\${rec.grade || "?"}학년 \${rec.klass || "?"}반 \${rec.number || "?"}번 \${rec.name || "학생"} (PDF)\`;
-          let opt = Array.from(sel.options).find(o => o.value === "__pdf__");
-          if (!opt) { opt = document.createElement("option"); opt.value = "__pdf__"; sel.appendChild(opt); }
-          opt.textContent = label;
-          sel.value = "__pdf__";
-        }
-        setStatus(\`✅ \${rec.name || "학생"} — 이수과목 \${rec.courses.length}개 · 세특 \${rec.setuk.length}건 · 창체 \${rec.creative.length}건 · 행특 \${rec.behavior.length}건을 불러왔습니다. 이 PDF로 바로 면접 문항을 생성할 수 있습니다.\`, "#7ddc9a");
-      } catch (err) {
-        console.error("[면접 생기부 PDF]", err);
-        window.ivPdfRecord = null;
-        setStatus("❌ " + err.message, "#ff8888");
-      } finally {
-        e.target.value = "";
-      }
+  // ===================== 학생부 자료 (모의서류평가·면접·육각형 공용) =====================
+  // 세 탭이 같은 자료와 같은 학생을 본다. 원본 목록은 student-select이고 나머지 둘은 그대로 따라간다.
+  const studentMirrors = ["iv-student-select", "hx-student-select"].map(id => document.getElementById(id)).filter(Boolean);
+  function syncStudentMirrors() {
+    studentMirrors.forEach(m => {
+      m.innerHTML = studentSelect.innerHTML;
+      m.value = studentSelect.value;
     });
   }
-
-  // 육각형 인재 확인하기 탭에서도 같은 파서로 생기부 PDF를 직접 받는다.
-  // 결과는 window.hxPdfRecord로 공유하고, 학생 드롭다운에 __pdf__ 항목을 추가/선택한다.
-  const hxRecordPdf = document.getElementById("hx-record-pdf");
-  const hxRecordPdfStatus = document.getElementById("hx-record-pdf-status");
-  if (hxRecordPdf) {
-    hxRecordPdf.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const setStatus = (msg, color) => {
-        if (!hxRecordPdfStatus) return;
-        hxRecordPdfStatus.textContent = msg;
-        hxRecordPdfStatus.style.color = color || "var(--text-secondary)";
-      };
-      setStatus("PDF를 읽는 중입니다...");
-      try {
-        const rec = await srParseRecordPdf(file);
-        window.hxPdfRecord = rec;
-        const sel = document.getElementById("hx-name-sel");
-        if (sel) {
-          const label = \`\${rec.name || "학생"} (PDF)\`;
-          let opt = Array.from(sel.options).find(o => o.value === "__pdf__");
-          if (!opt) { opt = document.createElement("option"); opt.value = "__pdf__"; sel.appendChild(opt); }
-          opt.textContent = label;
-          sel.value = "__pdf__";
-        }
-        setStatus(\`✅ \${rec.name || "학생"} — 이수과목 \${rec.courses.length}개 · 세특 \${rec.setuk.length}건 · 창체 \${rec.creative.length}건 · 행특 \${rec.behavior.length}건을 불러왔습니다. 학생 드롭다운에서 "(PDF)"가 선택된 상태로 분석하기를 누르세요.\`, "#7ddc9a");
-      } catch (err) {
-        console.error("[육각형 생기부 PDF]", err);
-        window.hxPdfRecord = null;
-        setStatus("❌ " + err.message, "#ff8888");
-      } finally {
-        e.target.value = "";
-      }
-    });
-  }
-
-  // ===================== 학생부 자료 (모의서류평가 탭) =====================
   // 엑셀 학생은 이름, PDF 학생은 '__pdf__:학번·이름'을 목록 값으로 쓴다.
   let indPdfRecords = [];
   window.getIndPdfRecord = v => indPdfRecords.find(r => pdfKey(r) === v) || null;
@@ -26669,7 +26579,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // 학생을 바꾸면 앞 학생의 자료를 먼저 모두 비운다(섞이면 엉뚱한 학생부로 분석된다)
+  let nowStudent = "";
   function applyStudent(value) {
+    nowStudent = value;
     [gradeInput, classInput, numberInput, nameInput, coursesInput, achievementOnlyInput, averageGradeInput,
       document.getElementById("average-formula"), subjectInput, creativeInput, behaviorInput].forEach(el => { if (el) el.value = ""; });
     const table = document.getElementById("course-table-container");
@@ -26702,9 +26614,17 @@ document.addEventListener("DOMContentLoaded", () => {
     return /행동특성|종합의견/.test(t) ? "행특" : /세부능력/.test(t) ? "교과 세특" : /창의적체험활동|영역/.test(t) ? "창체" : "교과 세특";
   };
 
+  // 지금 고른 학생의 자료(면접·육각형 탭에서 쓴다)
+  window.getStudentRecord = () => studentSelect?.value ? {
+    name: nameInput?.value || "", label: studentSelect.selectedOptions[0].textContent,
+    courses: coursesInput?.value || "", average: averageGradeInput?.value || "", formula: document.getElementById("average-formula")?.value || "",
+    subject: subjectInput?.value || "", creative: creativeInput?.value || "", behavior: behaviorInput?.value || ""
+  } : null;
+
   function updateRecordSummary() {
     const who = document.getElementById("mr-who");
     if (!who) return;
+    syncStudentMirrors();
     const opt = studentSelect?.selectedOptions[0], picked = !!(opt && opt.value);
     who.textContent = picked ? opt.textContent : "아직 고른 학생이 없습니다";
     [["subject", subjectInput], ["creative", creativeInput], ["behavior", behaviorInput]].forEach(([k, el]) => {
@@ -26717,8 +26637,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!n) document.getElementById("course-table-container").innerHTML = "";
 
     const kinds = new Set(globalBatchJsons.map(b => batchKind(b.jsonData)));
-    const ul = document.getElementById("record-loaded");
-    ul.innerHTML = "";
+    const ul = document.createElement("ul");
     const chip = (on, text) => { const li = document.createElement("li"); li.className = on ? "on" : ""; li.textContent = text; ul.appendChild(li); };
     if (indPdfRecords.length) chip(true, "PDF " + indPdfRecords.length + "명");
     if (students.length || globalCourseJson || kinds.size) {
@@ -26726,6 +26645,7 @@ document.addEventListener("DOMContentLoaded", () => {
       chip(!!globalCourseJson, globalCourseJson ? "이수 과목" : "이수 과목 없음");
       ["교과 세특", "창체", "행특"].forEach(k => chip(kinds.has(k), kinds.has(k) ? k : k + " 없음"));
     }
+    document.querySelectorAll(".mr-loaded").forEach(el => { el.innerHTML = ul.innerHTML; });
     updateNeed();
   }
 
@@ -26774,8 +26694,6 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.setItem("individualStudentsData", JSON.stringify(students));
     await StorageManager.save("individualStudents", students);
     renderStudentOptions();
-    const hxView = document.getElementById("view-hexagon");
-    if (window.initHexagonTab && hxView && !hxView.classList.contains("hidden")) { try { window.initHexagonTab(); } catch (e) { /* ignore */ } }
   }
 
   // 양식(머리글)이 같은 이수과목 파일은 이어 붙이고, 다른 것은 쓰지 않고 돌려준다
@@ -26815,13 +26733,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (seen.size) await setRoster([...seen.values()]);
   }
 
-  async function handleRecordFiles(list) {
+  async function handleRecordFiles(list, drop) {
     const files = Array.from(list || []);
     if (!files.length) return;
-    const drop = document.getElementById("record-drop"), box = document.getElementById("record-status");
+    const box = drop.parentElement.querySelector(".mr-status"), drops = document.querySelectorAll(".mr-drop");
+    document.querySelectorAll(".mr-status").forEach(el => { el.textContent = ""; });
     const bad = [], got = [], g = { roster: [], course: [], batch: [] };
     let lastPdf = null;
-    drop.classList.add("busy");
+    drops.forEach(d => d.classList.add("busy"));   // 읽는 동안 다른 탭에서도 올리지 못하게 한다
     box.textContent = "파일을 읽는 중입니다…";
     try {
       for (const f of files) {
@@ -26859,11 +26778,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const has = v => v && Array.from(studentSelect.options).some(o => o.value === v);
       const next = lastPdf || (has(studentSelect.value) ? studentSelect.value : students.length === 1 ? students[0].name : "");
-      if (next) studentSelect.value = next;
-      applyStudent(next);
-      saveState();
+      selectStudent(next);
     } finally {
-      drop.classList.remove("busy");
+      drops.forEach(d => d.classList.remove("busy"));
       box.textContent = "";
       const line = (t, cls) => { const p = document.createElement("div"); p.textContent = t; if (cls) p.className = cls; box.appendChild(p); };
       if (got.length) line(got.join(", ") + "를 읽었습니다." + (studentSelect.value ? "" : " 아래에서 학생을 고르세요."));
@@ -26872,60 +26789,34 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   (function setupRecordUpload() {
-    const drop = document.getElementById("record-drop"), input = document.getElementById("record-files");
-    if (!drop || !input) return;
-    input.addEventListener("change", async () => { const f = Array.from(input.files); input.value = ""; await handleRecordFiles(f); });
-    let depth = 0;
-    drop.addEventListener("dragenter", e => { e.preventDefault(); depth++; drop.classList.add("over"); });
-    drop.addEventListener("dragover", e => e.preventDefault());
-    drop.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; drop.classList.remove("over"); } });
-    drop.addEventListener("drop", e => { e.preventDefault(); depth = 0; drop.classList.remove("over"); handleRecordFiles(e.dataTransfer.files); });
+    document.querySelectorAll(".mr-drop").forEach(drop => {
+      const input = drop.querySelector("input");
+      input.addEventListener("change", async () => { const f = Array.from(input.files); input.value = ""; await handleRecordFiles(f, drop); });
+      let depth = 0;
+      drop.addEventListener("dragenter", e => { e.preventDefault(); depth++; drop.classList.add("over"); });
+      drop.addEventListener("dragover", e => e.preventDefault());
+      drop.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; drop.classList.remove("over"); } });
+      drop.addEventListener("drop", e => { e.preventDefault(); depth = 0; drop.classList.remove("over"); handleRecordFiles(e.dataTransfer.files, drop); });
+    });
+    studentMirrors.forEach(m => m.addEventListener("change", () => selectStudent(m.value)));
     // 칸에서 Enter를 눌러도 분석이 시작되지 않게 한다
     document.getElementById("major-search")?.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
     document.getElementById("strat-major-hint")?.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); window.analyzeAdmissionStrategy(); } });
     updateRecordSummary();
   })();
 
-  if (excelUpload) {
-    excelUpload.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        const list = parseRoster(await readRows(file, true));
-        if (!list.length) { alert("인적사항에서 학생 이름을 찾지 못했습니다. 파일을 확인해 주세요."); return; }
-        await setRoster(list);
-        applyStudent(studentSelect.value);
-        alert("총 " + list.length + "명의 인적사항이 불러와졌습니다. 학생을 선택해 주세요.");
-      } catch (error) { console.error(error); alert("파일을 읽는 중 오류가 발생했습니다."); }
-    });
-  }
-
-  if (studentSelect) {
-    studentSelect.addEventListener("change", () => {
-      // 앞 학생의 지원 전략이 새 학생 것으로 보이지 않게 지운다
+  function selectStudent(value) {
+    if (value) studentSelect.value = value;
+    // 앞 학생의 지원 전략이 새 학생 것으로 보이지 않게 지운다
+    if (value !== nowStudent) {
       lastStrategyData = null;
       document.getElementById("strat-result-container").innerHTML = "";
       document.getElementById("strat-pdf-btn").style.display = "none";
-      applyStudent(studentSelect.value);
-      saveState();
-    });
+    }
+    applyStudent(value);
+    saveState();
   }
-
-  if (courseExcelUpload) {
-    courseExcelUpload.addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files);
-      if (!files.length) return;
-      try {
-        if ((await setCourses(files)).length) { alert("이수과목 파일에서 성명 열을 찾을 수 없습니다."); return; }
-        await deriveRoster();
-        applyStudent(studentSelect.value);
-        saveState();
-      } catch (error) {
-        console.error("Course file read error:", error);
-        alert("이수과목 파일 읽는 중 오류 발생:\\n" + error.message + "\\n\\n파일 형식이 올바른지 확인해주세요.");
-      }
-    });
-  }
+  if (studentSelect) studentSelect.addEventListener("change", () => selectStudent(studentSelect.value));
 
   function extractCourseData(jsonData, targetName, silent = false) {
     const tgt = targetName.replace(/\\s+/g, "");
@@ -27169,20 +27060,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  if (batchExcelUpload) {
-    batchExcelUpload.addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files);
-      if (!files.length) return;
-      try {
-        await setBatch(files);
-        await deriveRoster();
-        applyStudent(studentSelect.value);
-        saveState();
-      } catch (err) { console.error(err); alert("세특·창체·행특 파일을 읽는 중 오류가 발생했습니다."); }
-    });
-  }
-
-  // ===== 생기부 EXCEL 통합 업로드: 한 박스 → 파일 종류 자동 분류 → 기존 입력으로 분배 =====
+  // 올린 엑셀이 어떤 자료인지 가린다
   async function classifyRecordFile(file) {
     try {
       const buf = await file.arrayBuffer();
@@ -27198,40 +27076,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return /성명|이름/.test(n) ? "roster" : "unknown";                             // 인적사항
     } catch (err) { console.error("[classifyRecordFile]", err); return "unknown"; }
   }
-
-  async function handleCombinedRecordFiles(fileList, statusEl) {
-    const files = Array.from(fileList || []);
-    if (!files.length) return;
-    if (statusEl) statusEl.textContent = "파일 분류 중...";
-    const groups = { roster: [], course: [], batch: [], unknown: [] };
-    for (const f of files) { groups[await classifyRecordFile(f)].push(f); }
-
-    const feed = (id, arr) => {
-      if (!arr.length) return;
-      const input = document.getElementById(id);
-      if (!input) return;
-      const dt = new DataTransfer();
-      arr.forEach(f => dt.items.add(f));
-      input.files = dt.files;
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    };
-    feed("excel-upload", groups.roster.slice(0, 1));
-    feed("course-excel-upload", groups.course.slice(0, 1));
-    feed("batch-excel-upload", groups.batch);
-
-    if (statusEl) {
-      const parts = [];
-      if (groups.roster.length) parts.push("인적사항 " + groups.roster.length + "개");
-      if (groups.course.length) parts.push("이수과목 " + groups.course.length + "개");
-      if (groups.batch.length) parts.push("세특/비교과 " + groups.batch.length + "개");
-      statusEl.textContent = parts.length ? ("✅ 분류 완료: " + parts.join(", ")) : "⚠️ 인식된 생기부 엑셀이 없습니다. 파일을 확인하세요.";
-    }
-  }
-
-  ["iv-record-excel-combined", "hx-record-excel-combined"].forEach(id => {
-    const inp = document.getElementById(id);
-    if (inp) inp.addEventListener("change", (e) => handleCombinedRecordFiles(e.target.files, document.getElementById(id + "-status")));
-  });
 
   function extractBatchData(jsonsArray, targetName) {
     if (!targetName) return;
@@ -33202,6 +33046,8 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
     });
   }
 
+  // 보고서 창이 다른 내용으로 바뀌면 이 칸이 화면에서 떨어져 나가므로, 처음 것을 잡아 두고 계속 쓴다
+  const ivMarkdownResult = document.getElementById("iv-markdown-result");
   if (ivForm) {
     ivForm.addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -33212,56 +33058,22 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
       const targetCat = ivCategorySelect?.value;
       const targetMajor = ivMajorSelect?.value;
 
-      if (!apiKey) { alert("API 키를 먼저 입력해주세요 (개인 분석 탭 상단)."); return; }
+      if (!apiKey) { alert("화면 위쪽에 API 키를 먼저 입력해 주세요."); return; }
       if (!studentIdx || !targetUniv || !targetMajor) { alert("학생과 목표 학과를 모두 선택해주세요."); return; }
 
-      // Load selected student data
-      let studentRecordText = "";
-
-      // 이 탭에서 직접 올린 생기부 PDF가 있으면 그것을 우선 사용한다
-      if (studentIdx.startsWith("__pdf__")) {
-        const rec = studentIdx === "__pdf__" ? window.ivPdfRecord : window.getIndPdfRecord(studentIdx);
-        if (!rec) { alert("업로드한 생기부 PDF를 찾을 수 없습니다. PDF를 다시 올려주세요."); return; }
-        const NL = "\\n";
-        const gradeLine = rec.courses
-          .map(c => (c.year ? c.year + "학년 " : "") + c.subject + "(" + c.credit + "단위) " + (c.rank ? c.rank + "등급" : (c.achv || "P")))
-          .join(", ");
-        studentRecordText = "성적/이수과목: " + gradeLine + NL
-          + "세부능력 및 특기사항: " + rec.setuk.join(NL) + NL
-          + "창체활동(진로등): " + rec.creative.join(NL) + NL
-          + "행동특성 및 종합의견: " + rec.behavior.join(NL);
+      const rec = window.getStudentRecord();
+      if (!rec || !(rec.courses || rec.subject || rec.creative || rec.behavior).trim()) {
+        alert("이 학생의 학생부 자료가 없습니다. 위의 '학생부 올리기'에서 파일을 올려 주세요.");
+        return;
       }
-
-      if (!studentRecordText) {
-        try {
-          const savedData = await StorageManager.load("pf_" + studentIdx);
-          if (savedData) {
-            const parsed = JSON.parse(savedData);
-            studentRecordText = \`성적: \${parsed.generalGrade}
-과목별 성취: \${parsed.grades}
-세부능력 및 특기사항: \${parsed.subject}
-창체활동(진로등): \${parsed.career}
-행동특성 및 종합의견: \${parsed.arts}\`;
-          }
-        } catch (err) { }
-      }
-
-      if (!studentIdx.startsWith("__pdf__") && (!studentRecordText || studentRecordText.includes("undefined"))) {
-        // Fallback to currently selected in DOM if same student
-        const domStudentIdx = document.getElementById("student-select")?.value;
-        if (domStudentIdx === studentIdx) {
-          studentRecordText = \`세부능력: \${document.getElementById("subject-records")?.value || ""}
-창체: \${document.getElementById("creative-activities")?.value || ""}
-행특: \${document.getElementById("behavioral-records")?.value || ""}\`;
-        } else {
-          alert("해당 학생의 생활기록부 데이터를 찾을 수 없습니다. 개인 분석 탭에서 학생을 선택하고 생기부를 확인해주세요.");
-          return;
-        }
-      }
+      const studentRecordText = \`성적/이수과목: \${rec.courses || "자료 없음"}
+평균 등급: \${rec.average || "자료 없음"}
+세부능력 및 특기사항: \${rec.subject}
+창체활동(진로등): \${rec.creative}
+행동특성 및 종합의견: \${rec.behavior}\`;
 
       const ivLoadingState = document.getElementById("iv-loadingState");
       const ivResultContainer = document.getElementById("iv-resultContainer");
-      const ivMarkdownResult = document.getElementById("iv-markdown-result");
       const ivAnalyzeBtn = document.getElementById("iv-analyzeBtn");
 
       ivLoadingState.classList.add("hidden");
@@ -55710,257 +55522,6 @@ window.SUSI_IPGYEOL_DATA = {"version":"2026-통합","keyCols":["지역","대학�
 
   window.hxShowWordSentences = function (word) { showWordSentencesModal(word); };
 
-  // ── 학생 배치 데이터 추출 (globalBatchJsons → { subject, creative, behavior }) ──
-  function getStudentRecords(globalBatchJsons, targetName) {
-    const tgt = (targetName || '').replace(/\\s+/g, '');
-    let subjectParts = [], creativeParts = [], behaviorParts = [];
-
-    for (const dataObj of (globalBatchJsons || [])) {
-      const { fileName = '', jsonData } = dataObj;
-      if (!jsonData || !jsonData.length) continue;
-
-      // 파일 유형 추정
-      let fileType;
-      if (fileName.includes('행동') || fileName.includes('행특') || fileName.includes('종합'))
-        fileType = 'behavior';
-      else if (fileName.includes('창체') || fileName.includes('자율') || fileName.includes('동아리') || fileName.includes('봉사') || fileName.includes('진로'))
-        fileType = 'creative';
-      else if (fileName.includes('교과') || fileName.includes('세특') || fileName.includes('과목'))
-        fileType = 'subject';
-      else
-        fileType = 'creative';
-
-      // 헤더 행 탐색
-      let headerRowIdx = -1, nameCol = -1;
-      for (let i = 0; i < Math.min(jsonData.length, 10); i++) {
-        if (!jsonData[i]) continue;
-        for (let j = 0; j < jsonData[i].length; j++) {
-          const ct = String(jsonData[i][j] || '').replace(/\\s+/g, '');
-          if (ct === '성명' || ct === '이름') { nameCol = j; headerRowIdx = i; break; }
-        }
-        if (headerRowIdx !== -1) break;
-      }
-      if (headerRowIdx === -1 || nameCol === -1) continue;
-
-      const headerRow = jsonData[headerRowIdx] || [];
-      const subRow    = jsonData[headerRowIdx + 1] || [];
-
-      // 서브헤더 여부
-      let dataStart = headerRowIdx + 1;
-      {
-        const sub = subRow.map(c => String(c || '').replace(/\\s+/g, ''));
-        const hasKey = sub.some(c => c === '구분' || c === '특기사항' || c === '활동내용' || c === '시간');
-        const hasName = sub.some(c => c.length >= 2 && /[가-힣]/.test(c) && !['구분','특기사항','활동내용','시간','학기','학년','번호'].includes(c));
-        if (hasKey && !hasName) dataStart = headerRowIdx + 2;
-      }
-
-      // 컬럼 감지
-      let detectedType = fileType;
-      let subjCol = -1, detailCol = -1, areaCol = -1;
-      const maxCols = Math.max(headerRow.length, subRow.length);
-      for (let j = 0; j < maxCols; j++) {
-        const h   = String(headerRow[j] || '').replace(/\\s+/g, '');
-        const sub = String(subRow[j]    || '').replace(/\\s+/g, '');
-        const combined = h + ' ' + sub;
-        if (combined.includes('행동특성') || combined.includes('종합의견')) { detectedType = 'behavior'; if (detailCol === -1) detailCol = j; }
-        if (detectedType !== 'behavior' && (h === '교과' || h === '과목' || h === '과목명' || h === '교과목' || h === '교과목명')) { detectedType = 'subject'; subjCol = j; }
-        if (detectedType !== 'behavior' && combined.includes('세부능력')) { detectedType = 'subject'; if (detailCol === -1) detailCol = j; }
-        if (h === '구분' || h === '영역' || h === '활동영역' || sub === '구분' || h.includes('창의적')) { if (detectedType !== 'behavior') { detectedType = 'creative'; areaCol = j; } }
-        if (detailCol === -1 && (h === '특기사항' || sub === '특기사항' || h.includes('특기사항') || sub.includes('특기사항'))) detailCol = j;
-        if (detailCol === -1 && (h === '활동내용' || sub === '활동내용')) detailCol = j;
-      }
-
-      // 폴백: 가장 긴 텍스트 컬럼
-      if (detailCol === -1) {
-        for (let i = dataStart; i < Math.min(jsonData.length, dataStart + 5); i++) {
-          const row = jsonData[i]; if (!row) continue;
-          let mx = 0;
-          for (let j = 0; j < row.length; j++) {
-            const len = String(row[j] || '').length;
-            if (len > mx) { mx = len; detailCol = j; }
-          }
-          if (detailCol !== -1) break;
-        }
-      }
-      if (detailCol === -1) continue;
-
-      // 데이터 추출
-      let currentStudent = '';
-      if (detectedType === 'subject') {
-        const sjMap = new Map();
-        for (let i = dataStart; i < jsonData.length; i++) {
-          const row = jsonData[i]; if (!row) continue;
-          const cn = String(row[nameCol] || '').replace(/\\s+/g, '');
-          if (cn) currentStudent = cn;
-          if (!currentStudent || currentStudent !== tgt) continue;
-          const subj   = subjCol !== -1 ? String(row[subjCol] || '').trim() : '기타';
-          const detail = String(row[detailCol] || '').trim();
-          if (detail && detail.length > 2) {
-            if (!sjMap.has(subj)) sjMap.set(subj, []);
-            sjMap.get(subj).push(detail);
-          }
-        }
-        sjMap.forEach((ds, subj) => {
-          subjectParts.push((subj !== '기타' ? subj + ': ' : '') + ds.join(' '));
-        });
-
-      } else if (detectedType === 'creative') {
-        const ag = { '자율': [], '동아리': [], '봉사': [], '진로': [], '기타': [] };
-        for (let i = dataStart; i < jsonData.length; i++) {
-          const row = jsonData[i]; if (!row) continue;
-          const cn = String(row[nameCol] || '').replace(/\\s+/g, '');
-          if (cn) currentStudent = cn;
-          if (!currentStudent || currentStudent !== tgt) continue;
-          const area   = areaCol !== -1 ? String(row[areaCol] || '').trim() : '';
-          const detail = String(row[detailCol] || '').trim();
-          if (!detail || detail.length <= 2) continue;
-          if      (area.includes('자율'))   ag['자율'].push(detail);
-          else if (area.includes('동아리')) ag['동아리'].push(detail);
-          else if (area.includes('봉사'))   ag['봉사'].push(detail);
-          else if (area.includes('진로'))   ag['진로'].push(detail);
-          else                              ag['기타'].push(detail);
-        }
-        Object.entries(ag).forEach(([k, v]) => {
-          if (v.length) creativeParts.push(\`[\${k}활동] \` + v.join(' '));
-        });
-
-      } else {
-        // behavior
-        for (let i = dataStart; i < jsonData.length; i++) {
-          const row = jsonData[i]; if (!row) continue;
-          const cn = String(row[nameCol] || '').replace(/\\s+/g, '');
-          if (cn) currentStudent = cn;
-          if (!currentStudent || currentStudent !== tgt) continue;
-          const detail = String(row[detailCol] || '').trim();
-          if (detail && detail.length > 2) behaviorParts.push(detail);
-        }
-      }
-    }
-
-    return {
-      subject:  subjectParts.join('\\n\\n'),
-      creative: creativeParts.join('\\n\\n'),
-      behavior: behaviorParts.join('\\n\\n'),
-    };
-  }
-
-  // ── 이수과목 성적 추출 (globalCourseJson 플랫 배열 사용) ──────
-  function getStudentGrades(courseJson, targetName) {
-    if (!courseJson || !courseJson.length) return '';
-    const tgt = (targetName || '').replace(/\\s+/g, '');
-
-    // 헤더 행 탐색 (성명/이름 열 기준)
-    let headerRowIdx = -1, nameCol = -1;
-    for (let i = 0; i < Math.min(courseJson.length, 15); i++) {
-      if (!courseJson[i]) continue;
-      for (let j = 0; j < courseJson[i].length; j++) {
-        const ct = String(courseJson[i][j] || '').replace(/\\s+/g, '');
-        if (ct === '성명' || ct === '이름') { nameCol = j; headerRowIdx = i; break; }
-      }
-      if (headerRowIdx !== -1) break;
-    }
-    if (headerRowIdx === -1 || nameCol === -1) return '';
-
-    // 컬럼 탐지 (app.js extractCourseData 와 동일 로직)
-    const headerRow = courseJson[headerRowIdx] || [];
-    let subjectCol = -1, subjectCol2 = -1, creditCol = -1, gradeCol = -1,
-        achieveCol = -1, rawScoreCol = -1, yearCol = -1, termCol = -1;
-
-    for (let j = 0; j < headerRow.length; j++) {
-      const cell = String(headerRow[j] || '').replace(/\\s+/g, '');
-      if (!cell) continue;
-      if (yearCol    === -1 && cell.includes('학년'))                                        yearCol    = j;
-      if (termCol    === -1 && cell.includes('학기'))                                        termCol    = j;
-      if (subjectCol === -1 && (cell.includes('과목') || cell.includes('교과목')))           subjectCol = j;
-      else if (subjectCol2 === -1 && (cell.includes('교과') || cell.includes('과목군')))     subjectCol2 = j;
-      if (creditCol  === -1 && (cell.includes('단위') || cell.includes('이수단위')))         creditCol  = j;
-      if (gradeCol   === -1 && (cell.includes('등급') || cell.includes('석차등급') || cell === '성적')) gradeCol = j;
-      if (achieveCol === -1 && cell.includes('성취도'))                                      achieveCol = j;
-      if (rawScoreCol === -1 && cell.includes('원점수'))                                     rawScoreCol = j;
-    }
-    // 위치 기반 폴백 (app.js 동일)
-    if (subjectCol  === -1 && headerRow.length >= 6)  subjectCol  = 5;
-    if (creditCol   === -1 && headerRow.length >= 7)  creditCol   = 6;
-    if (gradeCol    === -1 && headerRow.length >= 10) gradeCol    = 9;
-
-    const courseRows = [];
-    let totalWeightedSum = 0, totalCredits = 0;
-    let currentStudent = '';
-
-    for (let i = headerRowIdx + 1; i < courseJson.length; i++) {
-      const row = courseJson[i]; if (!row) continue;
-      const cn = String(row[nameCol] || '').replace(/\\s+/g, '');
-      if (cn) currentStudent = cn;
-      if (!currentStudent || currentStudent !== tgt) continue;
-
-      let subject = subjectCol  !== -1 ? String(row[subjectCol]  || '').trim() : '';
-      if (!subject && subjectCol2 !== -1) subject = String(row[subjectCol2] || '').trim();
-      if (!subject || subject === 'undefined') continue;
-      if (/평균|합계|소계|^계$/.test(subject)) continue;
-
-      const yearVal  = yearCol    !== -1 ? String(row[yearCol]    || '').trim() : '';
-      const termVal  = termCol    !== -1 ? String(row[termCol]    || '').trim() : '';
-      const rawGrade = gradeCol   !== -1 ? String(row[gradeCol]   || '').trim() : '';
-      const achieve  = achieveCol !== -1 ? String(row[achieveCol] || '').trim().split('(')[0].trim() : '';
-      const rawScore = rawScoreCol !== -1 ? String(row[rawScoreCol] || '').trim() : '';
-
-      let credit = 1;
-      if (creditCol !== -1 && row[creditCol] != null) {
-        const cm = String(row[creditCol]).match(/\\d+(\\.\\d+)?/);
-        if (cm) credit = parseFloat(cm[0]);
-      }
-      if (credit <= 0) credit = 1;
-
-      // 등급 파싱 (P 제외)
-      let gradeNum = NaN;
-      const isPass = /^[Pp]$/.test(rawGrade) || (rawGrade.toUpperCase().includes('P') && !/\\d/.test(rawGrade));
-      if (!isPass) {
-        const gm = rawGrade.match(/^(\\d+(\\.\\d+)?)/);
-        if (gm) gradeNum = parseFloat(gm[1]);
-      }
-
-      // 원점수/평균(표준편차) 파싱
-      let scoreInfo = '';
-      const sm = rawScore.match(/^(\\d+)\\s*\\/\\s*([\\d.]+)(?:\\(([\\d.]+)\\))?/);
-      if (sm) scoreInfo = \`원점수\${sm[1]}/평균\${sm[2]}\${sm[3] ? '/표준편차' + sm[3] : ''}\`;
-
-      const cleanAchieve = achieve.toUpperCase() === 'P' ? '' : achieve;
-
-      courseRows.push({ subject, yearVal, termVal, gradeNum, rawGrade, achieve: cleanAchieve, credit, scoreInfo });
-      if (!isNaN(gradeNum) && gradeNum >= 1 && gradeNum <= 9) {
-        totalWeightedSum += credit * gradeNum;
-        totalCredits += credit;
-      }
-    }
-
-    if (!courseRows.length) return '';
-
-    const avgGrade = totalCredits > 0 ? (totalWeightedSum / totalCredits).toFixed(2) : null;
-    let text = avgGrade ? \`내신 가중평균등급: \${avgGrade}등급\\n\\n\` : '';
-
-    // 학년/학기별 그룹
-    const grouped = {};
-    for (const c of courseRows) {
-      const key = (c.yearVal && c.termVal) ? \`\${c.yearVal}학년 \${c.termVal}학기\`
-                : c.yearVal ? \`\${c.yearVal}학년\` : '기타';
-      if (!grouped[key]) grouped[key] = [];
-      grouped[key].push(c);
-    }
-    for (const [period, courses] of Object.entries(grouped)) {
-      text += \`[\${period}]\\n\`;
-      for (const c of courses) {
-        let line = \`  \${c.subject}(\${c.credit}단위): \`;
-        if (!isNaN(c.gradeNum) && c.gradeNum >= 1 && c.gradeNum <= 9) line += \`\${c.gradeNum}등급\`;
-        else if (c.rawGrade) line += c.rawGrade;
-        else if (c.achieve)  line += \`성취도 \${c.achieve}\`;
-        if (c.scoreInfo) line += \` [\${c.scoreInfo}]\`;
-        text += line + '\\n';
-      }
-      text += '\\n';
-    }
-    return text.trim();
-  }
-
   // ── Gemini API 호출 ──────────────────────────────────────────
   async function callGemini(text, apiKey) {
     const prompt = \`당신은 대한민국 고등학교 학생부를 분석하는 엄격한 전문 입학사정관입니다.
@@ -56088,79 +55649,17 @@ window.SUSI_IPGYEOL_DATA = {"version":"2026-통합","keyCols":["지역","대학�
     throw lastErr;
   }
 
-  // ── 학년/반/학생 계층 드롭다운 ────────────────────────────────
-  function buildHierarchyDropdowns(students) {
-    const gradeSel = document.getElementById('hx-grade-sel');
-    const classSel = document.getElementById('hx-class-sel');
-    const nameSel  = document.getElementById('hx-name-sel');
-    if (!gradeSel || !classSel || !nameSel) return;
-
-    // 학년 목록 (빈 값 제외)
-    const grades = [...new Set(students.map(s => String(s.grade || '').trim()).filter(Boolean))].sort();
-
-    if (grades.length === 0) {
-      // 학년 정보 없으면 전체 학생을 이름 드롭다운에 직접 표시
-      gradeSel.innerHTML = '<option value="all">전체</option>';
-      classSel.innerHTML = '<option value="all">전체</option>';
-      const sorted = [...students].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-      nameSel.innerHTML = '<option value="">학생 선택</option>' +
-        sorted.map(s => \`<option value="\${s.name}">\${s.name}</option>\`).join('');
-      gradeSel.onchange = null;
-      classSel.onchange = null;
-      return;
-    }
-
-    gradeSel.innerHTML = '<option value="">학년 선택</option>' +
-      grades.map(g => \`<option value="\${g}">\${g}학년</option>\`).join('');
-
-    function updateClasses() {
-      const g = gradeSel.value;
-      const classes = [...new Set(students.filter(s => String(s.grade || '').trim() === g).map(s => String(s.class || '').trim()).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
-      classSel.innerHTML = '<option value="">반 선택</option>' +
-        classes.map(c => \`<option value="\${c}">\${c}반</option>\`).join('');
-      nameSel.innerHTML = '<option value="">학생 선택</option>';
-    }
-
-    function updateNames() {
-      const g = gradeSel.value;
-      const c = classSel.value;
-      const names = students.filter(s => String(s.grade || '').trim() === g && String(s.class || '').trim() === c).sort((a, b) => Number(a.number) - Number(b.number));
-      nameSel.innerHTML = '<option value="">학생 선택</option>' +
-        names.map(s => \`<option value="\${s.name}">\${s.number ? s.number + '번 ' : ''}\${s.name}</option>\`).join('');
-    }
-
-    gradeSel.onchange = () => { updateClasses(); };
-    classSel.onchange = () => { updateNames(); };
-  }
-
   // ── 분석 실행 ────────────────────────────────────────────────
+  let hxResultParts = null;
   async function runAnalysis() {
-    const nameSel  = document.getElementById('hx-name-sel');
     const apiKey   = (document.getElementById('uni-api-key') || document.getElementById('api-key') || {}).value?.trim() || '';
-    const targetName = nameSel ? nameSel.value.trim() : '';
+    const records    = window.getStudentRecord ? window.getStudentRecord() : null;
+    const targetName = records ? records.name || records.label : '';
 
-    if (!targetName) { alert('학생을 선택해 주세요.'); return; }
+    if (!records) { alert('학생을 선택해 주세요.'); return; }
     if (!apiKey)     { alert('상단 통합 설정에서 Gemini API 키를 입력해 주세요.'); return; }
 
-    let records, gradeText;
-    if (targetName === '__pdf__' && window.hxPdfRecord) {
-      // 생기부 PDF로 바로 분석
-      const rec = window.hxPdfRecord;
-      records = {
-        subject:  (rec.setuk    || []).join('\\n\\n'),
-        creative: (rec.creative || []).join('\\n\\n'),
-        behavior: (rec.behavior || []).join('\\n\\n'),
-      };
-      gradeText = (rec.courses || []).map(c => {
-        const unit = c.credit ? \`(\${c.credit}단위)\` : '';
-        const val  = c.rank ? \`\${c.rank}등급\` : ((c.achv || 'P').replace(/\\(\\d+\\)/, '') || 'P');
-        return \`\${c.subject}\${unit}: \${val}\`;
-      }).join(', ');
-    } else {
-      const appData = window.getHexagonAppData ? window.getHexagonAppData() : { students: [], globalBatchJsons: [], globalCourseJson: null };
-      records   = getStudentRecords(appData.globalBatchJsons, targetName);
-      gradeText = getStudentGrades(appData.globalCourseJson, targetName);
-    }
+    const gradeText = records.courses && [records.courses, /\\d/.test(records.average) ? '가중평균등급: ' + records.average + (records.formula ? ' = ' + records.formula : '') : ''].filter(Boolean).join('\\n');
     const fullText = [
       gradeText        ? '=== 이수과목 및 성적 ===\\n' + gradeText    : '',
       records.subject  ? '=== 교과 세특 ===\\n'        + records.subject  : '',
@@ -56169,7 +55668,7 @@ window.SUSI_IPGYEOL_DATA = {"version":"2026-통합","keyCols":["지역","대학�
     ].filter(Boolean).join('\\n\\n');
 
     if (!fullText.trim()) {
-      alert('해당 학생의 세특/창체/행특 데이터가 없습니다.\\n이 탭의 "생기부 EXCEL 업로드"에서 세특/비교과 파일을 먼저 올려 주세요.');
+      alert('이 학생의 학생부 자료가 없습니다.\\n위의 "학생부 올리기"에서 파일을 먼저 올려 주세요.');
       return;
     }
 
@@ -56182,6 +55681,12 @@ window.SUSI_IPGYEOL_DATA = {"version":"2026-통합","keyCols":["지역","대학�
 
     // 전문 텍스트 저장 (워드클라우드 클릭 시 문장 검색용)
     hxCurrentFullText = recordsText;
+
+    // 결과 칸은 보고서 창으로 옮겨 가므로, 다시 분석할 때는 탭으로 되돌려 놓고 그린다
+    if (!hxResultParts) hxResultParts = ['hx-keyword-section', 'hx-radar-section'].map(id => document.getElementById(id));
+    hxResultParts.forEach(el => document.getElementById('view-hexagon').appendChild(el));
+    setSection('hx-keyword-section', false);
+    setSection('hx-radar-section', false);
 
     // 키워드 분석 (AI 없이 바로)
     const keywords = extractKeywords(recordsText);
@@ -56310,15 +55815,6 @@ window.SUSI_IPGYEOL_DATA = {"version":"2026-통합","keyCols":["지역","대학�
 
   // ── 탭 초기화 ────────────────────────────────────────────────
   window.initHexagonTab = function () {
-    let appData = window.getHexagonAppData ? window.getHexagonAppData() : { students: [], globalBatchJsons: [] };
-    // localStorage 폴백: getHexagonAppData가 없거나 students가 비어있을 때
-    if (!appData.students || appData.students.length === 0) {
-      try {
-        const saved = JSON.parse(localStorage.getItem('individualStudentsData') || '[]');
-        if (Array.isArray(saved) && saved.length > 0) appData = { ...appData, students: saved };
-      } catch (e) { /* ignore */ }
-    }
-    buildHierarchyDropdowns(appData.students || []);
     // 초기 섹션 숨김
     setSection('hx-keyword-section', false);
     setSection('hx-radar-section', false);
