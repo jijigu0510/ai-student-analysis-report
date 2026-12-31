@@ -16,8 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/ 의
 # type="module" 인 firebase-visitors.js 는 아래에서 따로 처리한다.
 COMPANIONS = [
     "csat_data.js", "csat-check.js", "interview_data.js", "recommended_subjects.js", "passfail_reports.js",
-    "card.js", "app.js", "grade-rank.js", "univ-score.js", "admission_dist.js",
-    "susi_ipgyeol_data.js", "susi-ipgyeol.js", "hexagon.js", "admission-analysis.js",
+    "card.js", "app.js", "grade-rank.js", "univ-score.js",
+    "hexagon.js", "admission-analysis.js",
 ]
 
 def readf(name):

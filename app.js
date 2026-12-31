@@ -530,7 +530,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const tabGpaMockCompare = document.getElementById("tab-gpa-mock-compare");
   const tabGradeRank = document.getElementById("tab-grade-rank");
   const tabPassFailExamples = document.getElementById("tab-passfail-examples");
-  const tabAdmissionDist = document.getElementById("tab-admission-dist");
   const tabSchoolMockStatus = document.getElementById("tab-school-mock-status");
   const tabHexagon = document.getElementById("tab-hexagon");
   const tabAdmissionAnalysis = document.getElementById("tab-admission-analysis");
@@ -548,17 +547,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const viewMockExam = document.getElementById("view-mock-exam");
   const viewGpaMockCompare = document.getElementById("view-gpa-mock-compare");
   const viewGradeRank = document.getElementById("view-grade-rank");
-  const viewAdmissionDist = document.getElementById("view-admission-dist");
-  const tabSusiIpgyeol = document.getElementById("tab-susi-ipgyeol");
-  const viewSusiIpgyeol = document.getElementById("view-susi-ipgyeol");
   const viewSchoolMockStatus = document.getElementById("view-school-mock-status");
   const viewHexagon = document.getElementById("view-hexagon");
 
   const tabSubjectPath = document.getElementById("tab-subject-path");
   const viewSubjectPath = document.getElementById("view-subject-path");
 
-  const allTabs = [tabIndividual, tabPassFail, tabPassFailExamples, tabSetech, tabSubjectPath, tabCsat, tabInterview, tabMockExam, tabGpaMockCompare, tabGradeRank, tabUnivScore, tabAdmissionDist, tabSusiIpgyeol, tabSchoolMockStatus, tabHexagon, tabAdmissionAnalysis, tabCard].filter(Boolean);
-  const allViews = [viewIndividual, viewPassFail, viewPassFailExamples, viewSetech, viewSubjectPath, viewCsat, viewInterview, viewMockExam, viewGpaMockCompare, viewGradeRank, viewUnivScore, viewAdmissionDist, viewSusiIpgyeol, viewSchoolMockStatus, viewHexagon, viewAdmissionAnalysis, viewCard].filter(Boolean);
+  const allTabs = [tabIndividual, tabPassFail, tabPassFailExamples, tabSetech, tabSubjectPath, tabCsat, tabInterview, tabMockExam, tabGpaMockCompare, tabGradeRank, tabUnivScore, tabSchoolMockStatus, tabHexagon, tabAdmissionAnalysis, tabCard].filter(Boolean);
+  const allViews = [viewIndividual, viewPassFail, viewPassFailExamples, viewSetech, viewSubjectPath, viewCsat, viewInterview, viewMockExam, viewGpaMockCompare, viewGradeRank, viewUnivScore, viewSchoolMockStatus, viewHexagon, viewAdmissionAnalysis, viewCard].filter(Boolean);
 
   // 구역이 많은 화면은 제목 아래에 바로 가기를 둔다
   function renderPageJump(view) {
@@ -596,7 +592,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (activeView) {
       activeView.classList.remove("hidden");
       activeView.classList.add("active");
-      activeView.style.display = (activeView.id === "view-csat" || activeView.id === "view-grade-rank" || activeView.id === "view-univ-score" || activeView.id === "view-passfail-examples" || activeView.id === "view-admission-dist" || activeView.id === "view-susi-ipgyeol" || activeView.id === "view-school-mock-status" || activeView.id === "view-hexagon" || activeView.id === "view-subject-path" || activeView.id === "view-admission-analysis" || activeView.id === "view-mock-exam" || activeView.id === "view-gpa-mock-compare" || activeView.id === "view-card") ? "block" : "grid";
+      activeView.style.display = (activeView.id === "view-csat" || activeView.id === "view-grade-rank" || activeView.id === "view-univ-score" || activeView.id === "view-passfail-examples" || activeView.id === "view-school-mock-status" || activeView.id === "view-hexagon" || activeView.id === "view-subject-path" || activeView.id === "view-admission-analysis" || activeView.id === "view-mock-exam" || activeView.id === "view-gpa-mock-compare" || activeView.id === "view-card") ? "block" : "grid";
     }
 
     // Sidebar Interview Settings Visibility
@@ -653,15 +649,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (tabUnivScore) tabUnivScore.addEventListener("click", () => {
     switchTabTo(tabUnivScore, viewUnivScore);
     if (typeof window.renderUnivScoreTab === 'function') window.renderUnivScoreTab();
-  });
-  if (tabAdmissionDist) tabAdmissionDist.addEventListener("click", () => {
-    switchTabTo(tabAdmissionDist, viewAdmissionDist);
-    if (typeof window.initAdmissionDist === "function") window.initAdmissionDist();
-  });
-  if (tabSusiIpgyeol) tabSusiIpgyeol.addEventListener("click", () => {
-    switchTabTo(tabSusiIpgyeol, viewSusiIpgyeol);
-    if (typeof window.initSusiIpgyeol === "function") window.initSusiIpgyeol();
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 100);
   });
   if (tabSchoolMockStatus) tabSchoolMockStatus.addEventListener("click", () => {
     switchTabTo(tabSchoolMockStatus, viewSchoolMockStatus);
@@ -10694,15 +10681,6 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
         uniMajorMap[u] = allMajors;
       });
 
-      // 대학별 학종 학과 입결 (admission_dist.js 데이터 활용)
-      const uniDeptGradeMap = {};
-      if (typeof window.getAdmissionGradeSummary === 'function') {
-        uniList.forEach(u => {
-          const grades = window.getAdmissionGradeSummary(u);
-          if (grades.length) uniDeptGradeMap[u] = grades;
-        });
-      }
-
       const uniCriteriaText = uniList.map(u => {
         const crit = universityEvalCriteria[u];
         const factorsStr = Array.isArray(crit.factors)
@@ -10714,27 +10692,7 @@ overallEvaluation 필드는 아래 형식을 반드시 따르십시오:
         const gradeTag = gi?.avg ? `입결:${gi.avg}등 | ${gi.chance}` : '입결미확인';
         const majors = uniMajorMap[u] ? `개설학과: ${uniMajorMap[u].slice(0, 30).join(', ')}${uniMajorMap[u].length > 30 ? ' 외' : ''}` : '';
 
-        // 학종 학과별 입결 — 희망 학과와 유사한 항목을 앞에 배치
-        let deptGrade = '';
-        const dg = uniDeptGradeMap[u];
-        if (dg && dg.length) {
-          const hint = majorHint ? majorHint.replace(/[학과부원]/g, '').toLowerCase() : '';
-          const sorted = hint
-            ? [...dg].sort((a, b) => {
-                const ak = a.dept.replace(/[학과부원]/g, '').toLowerCase().includes(hint) ? -1 : 0;
-                const bk = b.dept.replace(/[학과부원]/g, '').toLowerCase().includes(hint) ? -1 : 0;
-                return ak - bk;
-              })
-            : dg;
-          deptGrade = '\n학종 학과 입결(최근): ' + sorted.slice(0, 16).map(d => {
-            const parts = [];
-            if (d.cut70 != null) parts.push(`70%cut:${d.cut70}등`);
-            if (d.avg != null) parts.push(`평균:${d.avg}등`);
-            return `${d.dept}(${parts.join('/')})`;
-          }).join(', ');
-        }
-
-        return `【${u}】 [${gradeTag}] (${weights})\n${majors}${deptGrade}\n${factorsSnippet}`;
+        return `【${u}】 [${gradeTag}] (${weights})\n${majors}\n${factorsSnippet}`;
       }).join('\n\n---\n\n');
 
       // 합격 가능성 구간 요약 (프롬프트용)
@@ -10818,7 +10776,7 @@ ${uniTypeGuide}
 
 5. reasoning: 다음 세 가지를 반드시 포함해 2~4문장으로 서술하세요.
    ① 해당 대학의 평가 기준(학업역량·진로역량·공동체역량 가중치)에 비추어 학생 생기부의 구체적 강점/약점
-   ② 추천 학과의 학종 학과별 입결(등급)을 명시하세요 — "[학과명] 70%cut X.X등 / 평균 X.X등" 형식으로. 해당 대학 입결 데이터가 있는 경우 반드시 포함하세요.
+   ② 추천 학과가 학생의 활동과 맞는 이유 (학과별 입결 등급은 제공되지 않으므로 지어내지 마세요)
    ③ 입결 가능성 구간에 따른 지원 현실성 판단
 6. strength/weakness: 막연한 표현 금지 — 학생 생기부의 구체적 탐구 주제나 활동을 근거로 서술하세요.
 7. summary: 학생의 전반적 위치, 경쟁력 있는 등급대, 추천 지원 전략을 3~4문장으로 총평하세요.
@@ -15617,19 +15575,17 @@ ${univPromptSupplement}
 7. **내신·모의고사 비교:** 내신과 모의고사의 상관관계를 그래프로 보여주고, 학생별 내신을 영역별로 조합해 출력하며, 회차에 따른 모의고사 성적 변화를 시각화합니다. **(담임교사용)**
 8. **학교 모의고사 현황:** 「내신·모의고사 비교」에서 해당 학년 데이터를 불러온 뒤 이용합니다. 성적 우수자 현황, 원점수 합 분포·급간별 통계, 선택과목·평균 분석, 과목별 분포도, 수능 최저학력기준 충족 현황을 확인합니다.
 
-### 합불·입결 자료
+### 합불 자료
 
 9. **학종 합불 분석:** 수시진학관리와 졸업생 성적·세특을 바탕으로, 각 대학 모집요강·가이드북을 학습한 AI가 우리 학교의 합격/불합격 사례의 원인을 분석해 상담 방향을 제시합니다. **(담임교사용)**
 10. **과거 합불 사례:** 우리 학교의 지난 대학 입시 결과를 한눈에 보는 시각화 자료로, 진학 상담 방향을 잡는 데 활용합니다.
-11. **수시 입결:** 대학 → 학과 → 전형 계층 선택으로 과거 수시 입결(경쟁률·컷·충원 인원 등)을 표와 차트로 확인합니다.
-12. **대학별 입결 분포:** 주요 대학들의 전형별 입결을 시각화 차트로 확인합니다. 50%cut·70%cut, 평균 등급, 경쟁률, 추가합격 인원 등 자세한 입학 데이터를 제공합니다.
 
 ### 지원 전략·상담
 
-13. **수능 최저 확인:** 대학별 수능 최저학력기준을 모은 표입니다. 관심 대학을 누르면 상세 기준이 출력됩니다.
-14. **대학별 교과 점수:** 대학별 교과전형 점수 계산 방식을 내장하여, 학생마다 각 대학의 교과전형 환산 점수를 확인할 수 있습니다.
-15. **수시 전형 분석:** 대학별 수시 전형의 특징과 방법을 정리해 지원 전략 수립을 돕습니다.
-16. **수시 상담카드:** 학생별 지원 대학·학과·전형·전략을 카드로 작성하고, 서버(구글시트)에 저장하거나 불러올 수 있습니다.
+11. **수능 최저 확인:** 대학별 수능 최저학력기준을 모은 표입니다. 관심 대학을 누르면 상세 기준이 출력됩니다.
+12. **대학별 교과 점수:** 대학별 교과전형 점수 계산 방식을 내장하여, 학생마다 각 대학의 교과전형 환산 점수를 확인할 수 있습니다.
+13. **수시 전형 분석:** 대학별 수시 전형의 특징과 방법을 정리해 지원 전략 수립을 돕습니다.
+14. **수시 상담카드:** 학생별 지원 대학·학과·전형·전략을 카드로 작성하고, 서버(구글시트)에 저장하거나 불러올 수 있습니다.
    * 학년 - 연도 - 회차 선택 후 데이터 갱신을 합니다.
    * **성적 우수자 현황:** 한국사 과목을 제외한 국어, 수학, 영어, 탐구1, 탐구2 과목의 원점수 합, 원점수 평균, 표준점수 합, 백분위 평균을 확인합니다. 원점수, 표준점수, 백분위 각각을 기준으로 정렬할 수 있습니다.
    * **원점수 합 분포 & 급간별 인원 통계:** 급간을 설정하여 급간별 인원수를 확인합니다. 막대를 누르면 해당 학생들의 모의고사 성적을 확인할 수 있습니다.
