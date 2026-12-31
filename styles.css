@@ -3780,6 +3780,15 @@ header.header { padding: 0.75rem 0 0.5rem !important; text-align: left !importan
 .pf-report .pf-card { border: 1px solid var(--panel-border); border-radius: 10px; padding: 0.9rem; text-align: center; background: var(--glass-bg); }
 .pf-report .pf-card-n { font-size: 1.35rem; font-weight: 800; color: var(--accent-primary); }
 .pf-report .pf-card-l { font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.3rem; }
+.pf-report .pf-fig { margin: 0.8rem 0; }
+.pf-report .pf-fig figcaption { font-size: 0.88rem; font-weight: 700; margin-bottom: 0.4rem; }
+.pf-report .pf-fig svg { display: block; width: 100%; max-width: 640px; margin: 0 auto; color: var(--text-primary); }
+.pf-report .pf-scroll { overflow-x: auto; }
+.pf-report td small { color: var(--text-secondary); white-space: nowrap; }
+.pf-report td.pf-few { opacity: 0.55; }
+body:not(.light-mode) .pf-report .pf-b0 { fill: #2f6fbd; }
+body:not(.light-mode) .pf-report .pf-b1 { fill: #6aa9ee; }
+body:not(.light-mode) .pf-report .pf-b2 { fill: #c3defb; }
 
 /* 분석 보고서 모달 (모의서류평가 / 학종 합불) */
 .rpt-modal-overlay { position: fixed; inset: 0; z-index: 980; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -4164,3 +4173,12 @@ body.light-mode #view-univ-score [style*="color:#fbbf24"] { color: #b45309 !impo
   .card-toolbar .card-hint::after { content: " 아래 표는 옆으로 밀어서 볼 수 있습니다."; }
 }
 @media print { .card-inner { width: 100%; } }
+
+/* 휴대폰: 보고서 창 제목 아래로 버튼을 내려 닫기까지 보이게 */
+@media (max-width: 620px) {
+  .rpt-modal-head { flex-wrap: wrap; gap: 0.5rem; padding: 0.7rem 0.8rem; }
+  .rpt-modal-title { flex: 1 1 100%; }
+  .rpt-modal-actions { flex: 1 1 100%; }
+  .rpt-modal-actions .rpt-btn { flex: 1 1 auto; padding-left: 0.3rem; padding-right: 0.3rem; font-size: 0.78rem; white-space: nowrap; }
+  .rpt-modal-body { padding: 1rem 0.9rem; }
+}
