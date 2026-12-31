@@ -4073,14 +4073,13 @@ body.light-mode .tabs-container .app-tabs .tab-btn.active { background: rgba(94,
 #react-passfail-root, #react-passfail-root > div { padding: 0 !important; }
 #react-passfail-root > div { min-height: 0 !important; background: none !important; }
 #view-gpa-mock-compare select { padding-right: 2rem !important; }
-#adist-root, #si-root { padding: 0 !important; }
 .gr-container { padding: 0 !important; max-width: none !important; margin: 0 !important; }
 
 /* 모서리·그림자 통일(동그란 점과 알약 모양은 그대로) */
 .view-section [style*="border-radius"]:not([style*="50%"]):not([style*="999px"]),
-#si-root .si-panel, #si-root .si-kpi, #si-root .si-fig, #si-root .si-tablewrap, #si-root select, #si-root input, #si-root button, .history-panel, .card-sheet, .gr-container .card, .gr-container .controls, .course-item, .csat-filters, .cc-seg button { border-radius: 2px !important; }
-#si-root .si-panel, #si-root .si-fig, .history-panel, .card-sheet, .gr-container .card, .gr-container .controls, #adist-root [style*="box-shadow"] { box-shadow: none !important; }
-.view-section [style*="backdrop-filter"], .si-panel { backdrop-filter: none !important; }
+.history-panel, .card-sheet, .gr-container .card, .gr-container .controls, .course-item, .csat-filters, .cc-seg button { border-radius: 2px !important; }
+.history-panel, .card-sheet, .gr-container .card, .gr-container .controls { box-shadow: none !important; }
+.view-section [style*="backdrop-filter"] { backdrop-filter: none !important; }
 
 /* 구역 제목과 설명 */
 .sec-h { font-size: 1.08rem; font-weight: 700; line-height: 1.4; margin: 0 0 0.3rem; color: var(--text-primary); }
@@ -4155,7 +4154,6 @@ body.light-mode #view-univ-score [style*="color:#fbbf24"] { color: #b45309 !impo
   #view-admission-analysis [style*="position:sticky"] { position: static !important; margin: 0 0 1rem !important; }
   .csat-filters { display: grid; grid-template-columns: 1fr 1fr; padding: 1rem; gap: 0.8rem; margin-bottom: 1.2rem; }
   .csat-filters > :first-child, .csat-filters > :last-child { grid-column: 1 / -1; }
-  #si-root .si-kpis { grid-template-columns: 1fr 1fr; }
   #view-grade-rank .formula-box { flex-wrap: wrap; justify-content: flex-start; padding: 0.9rem 1rem; }
   #view-grade-rank .card-header { flex-wrap: wrap; gap: 0.4rem; }
   .btn-row > select { flex: 1 1 40%; }

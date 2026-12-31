@@ -34,7 +34,7 @@
     });
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=26">
   <!-- 학년부 온라인 교무실(교무실.html) iframe 내장 모드: 중복 메뉴/상단바 숨김 -->
   <script>
     (function(){
@@ -134,11 +134,9 @@
         <button id="tab-mock-exam" class="tab-btn" data-desc="성적통지표를 올리면 학생별로 틀린 문항과 학습 방향을 정리합니다.">모의고사 문항 분석</button>
         <button id="tab-gpa-mock-compare" class="tab-btn" data-desc="내신과 모의고사 성적을 한 그래프에 놓고 회차별 변화를 봅니다.">내신·모의고사 비교</button>
         <button id="tab-school-mock-status" class="tab-btn" data-desc="학년 전체의 회차별 추이, 우수자, 분포, 수능 최저 충족 현황입니다.">학교 모의고사 현황</button>
-        <div class="tab-group">합불·입결 자료</div>
+        <div class="tab-group">합불 자료</div>
         <button id="tab-passfail" class="tab-btn" data-desc="졸업생의 성적과 학생부를 바탕으로 합격·불합격 원인을 분석합니다.">학종 합불 분석</button>
         <button id="tab-passfail-examples" class="tab-btn" data-desc="우리 학교 졸업생의 지원 결과를 대학·전형·등급별로 찾아봅니다.">과거 합불 사례</button>
-        <button id="tab-susi-ipgyeol" class="tab-btn" data-desc="대학, 학과, 전형 순으로 좁혀 가며 경쟁률과 최종등록 등급을 확인합니다.">수시 입결</button>
-        <button id="tab-admission-dist" class="tab-btn" data-desc="막대를 누르면 학과별 상세 정보가 나옵니다.">대학별 입결 분포</button>
         <div class="tab-group">지원 전략·상담</div>
         <button id="tab-csat" class="tab-btn" data-desc="대학별 수능 최저학력기준을 찾고, 학생이 충족하는지 자동으로 점검합니다.">수능 최저 확인</button>
         <button id="tab-univ-score" class="tab-btn" data-desc="등록된 학생의 교과 성적을 대학별 계산 방식으로 환산합니다.">대학별 교과 점수</button>
@@ -1319,16 +1317,6 @@
       </div>
     </div>
   </div>
-
-  <!-- ===== 대학별 입결 분포 탭 뷰 ===== -->
-  <main id="view-admission-dist" class="main-container view-section hidden" style="display:none;">
-    <div id="adist-root" style="width: 100%; padding: 1.5rem 0;"></div>
-  </main>
-
-  <!-- ===== 수시 입결 탭 뷰 ===== -->
-  <main id="view-susi-ipgyeol" class="main-container view-section hidden" style="display:none;">
-    <div id="si-root"></div>
-  </main>
 
   <!-- ===== 학교 모의고사 현황 탭 ===== -->
   <main id="view-school-mock-status" class="main-container view-section hidden" style="display:none;">
@@ -4656,12 +4644,9 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="card.js?v=101" defer></script>
-  <script src="app.js?v=120"></script>
+  <script src="app.js?v=121"></script>
   <script src="grade-rank.js?v=79"></script>
   <script src="univ-score.js"></script>
-  <script src="admission_dist.js?v=3"></script>
-  <script src="susi_ipgyeol_data.js"></script>
-  <script src="susi-ipgyeol.js?v=2"></script>
   <script src="hexagon.js?v=8"></script>
   <script src="admission-analysis.js?v=12"></script>
   <script type="module" src="firebase-visitors.js"></script>
