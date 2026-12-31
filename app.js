@@ -4207,6 +4207,8 @@ ${lines.join('\n')}
         .pf-report .pf-card-n{font-size:17px;font-weight:800;color:#2563eb;}
         .pf-report .pf-card-l{font-size:9.5px;color:#666;margin-top:3px;}
         .pf-report strong{color:#1e2a6e;}
+        .pf-report .pf-fig{margin:10px 0;break-inside:avoid;} .pf-report .pf-fig figcaption{font-weight:700;margin-bottom:4px;} .pf-report .pf-fig svg{display:block;width:100%;max-width:640px;margin:0 auto;}
+        .pf-report path,.pf-report rect{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .pf-report tr{break-inside:avoid;} .pf-report td small{color:#555;} .pf-report td.pf-few{opacity:.55;}
         @media print{body{padding:12px;}}
       </style></head><body>${window.PASSFAIL_REPORTS[curKey]}
       <p style="text-align:right;color:#999;font-size:9px;margin-top:14px;">출력일: ${new Date().toLocaleDateString('ko-KR')}</p>
@@ -4236,6 +4238,7 @@ ${lines.join('\n')}
           <button type="button" class="sm-seg" data-report="2025">2025학년도</button>
           <button type="button" class="sm-seg" data-report="2026">2026학년도</button>
           <button type="button" class="sm-seg" data-report="2024_2026">2024~2026 통합</button>
+          <button type="button" class="sm-seg" data-report="compare">연도 비교</button>
         </div>
         <div id="pfReportModalBody"></div>`);
       document.querySelectorAll('#pfReportModalSeg .sm-seg').forEach(btn => {
