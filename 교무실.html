@@ -65620,6 +65620,7 @@ if (EMBEDDED) {
             '<button class="btn" id="rst-fill" title="학번 끝 2자리=번호, 그 앞=반 규칙으로 빈 칸 채우기">학번→반·번호</button>'+
             '<button class="btn" id="rst-import">엑셀·CSV 가져오기</button>'+
             '<input type="file" id="rst-file" accept=".xlsx,.xls,.csv" multiple hidden>'+
+            '<button class="btn" id="rst-xlsx">엑셀 내보내기</button>'+
             '<button class="btn" id="rst-export">CSV 내보내기</button>'+
           '</div>'+
           '<div id="rst-pre"></div>'+
@@ -65637,6 +65638,7 @@ if (EMBEDDED) {
       content.querySelector('#rst-import').addEventListener('click',()=>content.querySelector('#rst-file').click());
       content.querySelector('#rst-file').addEventListener('change',onImport);
       content.querySelector('#rst-export').addEventListener('click',exportCsv);
+      content.querySelector('#rst-xlsx').addEventListener('click',exportXlsx);
 
       loadGrade();
     }
@@ -65736,14 +65738,33 @@ if (EMBEDDED) {
       alert(n? (n+'개 행의 반·번호를 학번에서 채웠습니다.') : '학번에서 더 채울 반·번호가 없습니다.');
     }
 
+    function exportRows(list){
+      const sx=list.some(s=>s.sex);   // 화면에는 없지만 적어 둔 성별이 있으면 파일에는 남긴다
+      return [['반','번호','학번','이름'].concat(sx?['성별']:[])].concat(list.map(s=>[s.ban,s.no,s.hak,s.name].concat(sx?[s.sex]:[])));
+    }
+    const exportName=()=>'명렬표_'+grade+'학년'+(banView?'_'+banName(banView):'');
+    // 엑셀: 전체를 보고 있으면 첫 시트는 전체, 그 뒤로 반마다 시트 하나씩
+    function exportXlsx(){
+      if(!loaded)return;
+      if(!window.XLSX){ alert('엑셀 라이브러리를 불러오지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.'); return; }
+      const list=filtered(); if(!list.length){ alert('내보낼 학생이 없습니다.'); return; }
+      const wb=XLSX.utils.book_new(), num=v=>/^[1-9]\d*$/.test(cellv(v))?+v:v;
+      const add=(name,l)=>{
+        const ws=XLSX.utils.aoa_to_sheet(exportRows(l).map((r,i)=>i?r.map((c,k)=>k<3?num(c):c):r));
+        ws['!cols']=[{wch:6},{wch:6},{wch:9},{wch:12},{wch:6}];
+        XLSX.utils.book_append_sheet(wb,ws,name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31));
+      };
+      const bans=[...new Set(list.map(banOf))].sort((a,b)=>(+a||999)-(+b||999));
+      if(banView)add(banName(banView),list);
+      else{ add('전체',list); if(bans.length>1)bans.forEach(b=>add(banName(b),list.filter(s=>banOf(s)===b))); }
+      XLSX.writeFile(wb,exportName()+'.xlsx');
+    }
     function exportCsv(){
       if(!loaded)return;
-      const list=filtered(), sx=list.some(s=>s.sex);   // 화면에는 없지만 적어 둔 성별이 있으면 파일에는 남긴다
-      const rows=[['반','번호','학번','이름'].concat(sx?['성별']:[])];
-      list.forEach(s=>rows.push([s.ban,s.no,s.hak,s.name].concat(sx?[s.sex]:[])));
+      const rows=exportRows(filtered());
       const csv='\uFEFF'+rows.map(r=>r.map(c=>{ c=String(c==null?'':c); return /[",\n]/.test(c)?('"'+c.replace(/"/g,'""')+'"'):c; }).join(',')).join('\r\n');
       const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob);
-      const a=document.createElement('a'); a.href=url; a.download='명렬표_'+grade+'학년'+(banView?'_'+banName(banView):'')+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const a=document.createElement('a'); a.href=url; a.download=exportName()+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
 
     // ----- 엑셀·CSV 가져오기 (반·번호·학번·이름·성별 자동 인식, 없으면 학번에서 파생) -----
