@@ -960,7 +960,7 @@ window.initCardTab = function() {
       const ox = k => `<span class="card-ox" data-ox="${k}" title="클릭하면 O → X → 빈칸 순으로 바뀝니다">${escapeHtml(h[k] || '')}</span>`;
       return `
       <div class="card-title" style="position:relative">
-        <button type="button" id="cardResetBtn" class="card-reset-corner no-print">🗑️ 초기화</button>
+        <button type="button" id="cardResetBtn" class="card-reset-corner no-print">초기화</button>
         <span class="card-title-school">부안고등학교</span>
         <span class="card-title-main">수시 지원 상담카드</span>
         <span class="card-title-year">2027학년도 대입전형</span>
@@ -1134,19 +1134,15 @@ window.initCardTab = function() {
       buildCardIndex();
       if (!cardBuilt) {
         panel.innerHTML = `
-          <div class="panel-head no-print">
-            <h2>수시 지원 상담카드</h2>
-            <span>대학명 → 전형명 → 학과명 순으로 입력하면 나머지 칸이 자동으로 채워집니다. 입력 내용은 이 컴퓨터에 자동 저장되며, 편집파일로 저장하면 다른 컴퓨터에서 그대로 이어서 작성할 수 있습니다.</span>
-          </div>
           <div class="card-file-status no-print" id="cardFileStatus"></div>
           <div class="card-toolbar no-print">
-            <button type="button" id="cardXlsxBtn">📥 엑셀로 저장</button>
+            <button type="button" id="cardXlsxBtn">엑셀로 저장</button>
             <button type="button" id="cardPrintBtn">PDF로 저장</button>
             <button type="button" id="cardImportBtn">관심 비교 목록 불러오기</button>
-            <button type="button" class="primary" id="cardSheetsBtn">📊 구글 시트로 저장</button>
-            <button type="button" id="cardSheetsLoadBtn">📥 시트에서 불러오기</button>
-            <button type="button" id="cardSheetsConfigBtn" title="구글 시트 URL 설정">⚙️ URL 설정</button>
-            <button type="button" id="cardSheetsViewBtn">📋 데이터 확인하기</button>
+            <button type="button" class="primary" id="cardSheetsBtn">구글 시트로 저장</button>
+            <button type="button" id="cardSheetsLoadBtn">시트에서 불러오기</button>
+            <button type="button" id="cardSheetsConfigBtn" title="구글 시트 URL 설정">URL 설정</button>
+            <button type="button" id="cardSheetsViewBtn">데이터 확인하기</button>
             <span class="card-hint">상담 전에는 학생작성본, 상담 기록이 있으면 교사상담본이라는 이름으로 자동 저장됩니다.</span>
           </div>
           <div class="card-workspace"><aside class="history-panel no-print" id="historyPanel" aria-live="polite"></aside><div class="card-sheet"><div class="card-inner">${cardHeaderHtml()}${cardTableHtml()}${cardTeacherHtml()}</div></div></div>

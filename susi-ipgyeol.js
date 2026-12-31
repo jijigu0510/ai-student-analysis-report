@@ -218,9 +218,7 @@
   <section class="si-panel">
     <div class="si-head-row">
       <div>
-        <h2 class="si-title">📈 수시 입결 확인하기</h2>
-        <p class="si-desc">2026_수시입결_통합 자료(${D.rows.length.toLocaleString('ko-KR')}건 · 대학 ${D.dicts.univ.length}개)입니다.
-        <b>대학 → 학과 → 전형</b> 순으로 좁혀가며 입결을 확인하세요.</p>
+        <p class="si-desc">2026_수시입결_통합 자료(${D.rows.length.toLocaleString('ko-KR')}건 · 대학 ${D.dicts.univ.length}개)입니다.</p>
       </div>
       <button type="button" class="si-btn" id="si-reset">필터 초기화</button>
     </div>
