@@ -4208,7 +4208,7 @@ ${lines.join('\n')}
         .pf-report .pf-card-l{font-size:9.5px;color:#666;margin-top:3px;}
         .pf-report strong{color:#1e2a6e;}
         .pf-report .pf-fig{margin:10px 0;break-inside:avoid;} .pf-report .pf-fig figcaption{font-weight:700;margin-bottom:4px;} .pf-report .pf-fig svg{display:block;width:100%;max-width:640px;margin:0 auto;}
-        .pf-report path,.pf-report rect{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .pf-report tr{break-inside:avoid;} .pf-report td small{color:#555;} .pf-report td.pf-few{opacity:.55;}
+        .pf-report path,.pf-report rect,.pf-report circle{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .pf-report tr{break-inside:avoid;} .pf-report h2,.pf-report h3{break-after:avoid;} .pf-report td small{color:#555;} .pf-report td.pf-few{opacity:.55;}
         @media print{body{padding:12px;}}
       </style></head><body>${window.PASSFAIL_REPORTS[curKey]}
       <p style="text-align:right;color:#999;font-size:9px;margin-top:14px;">출력일: ${new Date().toLocaleDateString('ko-KR')}</p>
@@ -4225,20 +4225,17 @@ ${lines.join('\n')}
         const on = b.dataset.report === key;
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on);
-        b.style.cssText = `padding:0.45rem 0.9rem;border:0;cursor:pointer;font:inherit;font-size:0.85rem;font-weight:600;background:${on ? 'var(--accent-primary)' : 'transparent'};color:${on ? '#fff' : 'var(--text-secondary)'};`;
       });
     }
 
     openBtn.addEventListener('click', () => {
       ReportModal.open('📑 합불 분석 보고서', printCurrent);
       ReportModal.setHTML(`
-        <p style="font-size:0.85rem;color:var(--text-secondary);margin:0 0 0.9rem;">연도를 선택하면 해당 보고서가 표시됩니다. (전수 분석 · 내장 · API 키 불필요)</p>
-        <div id="pfReportModalSeg" style="display:inline-flex;border:1px solid var(--input-border);border-radius:8px;overflow:hidden;margin-bottom:1.1rem;flex-wrap:wrap;">
-          <button type="button" class="sm-seg" data-report="2024">2024학년도</button>
-          <button type="button" class="sm-seg" data-report="2025">2025학년도</button>
-          <button type="button" class="sm-seg" data-report="2026">2026학년도</button>
-          <button type="button" class="sm-seg" data-report="2024_2026">2024~2026 통합</button>
-          <button type="button" class="sm-seg" data-report="compare">연도 비교</button>
+        <p style="font-size:0.85rem;color:var(--text-secondary);margin:0 0 0.9rem;">보고서를 고르면 아래에 표시됩니다. API 키는 필요 없습니다.</p>
+        <div id="pfReportModalSeg" class="pf-pick">
+          <div class="pf-pick-row"><span>연도별</span>${[2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].map(y => `<button type="button" class="sm-seg" data-report="${y}">${y}</button>`).join('')}</div>
+          <div class="pf-pick-row"><span>통합</span><button type="button" class="sm-seg" data-report="2017_2023">2017~2023</button><button type="button" class="sm-seg" data-report="2024_2026">2024~2026</button></div>
+          <div class="pf-pick-row"><span>비교</span><button type="button" class="sm-seg" data-report="compare">2024~2026 비교</button><button type="button" class="sm-seg" data-report="compare10">2017~2026 비교</button></div>
         </div>
         <div id="pfReportModalBody"></div>`);
       document.querySelectorAll('#pfReportModalSeg .sm-seg').forEach(btn => {
