@@ -4094,7 +4094,8 @@ ${lines.join('\n')}
       const genGrade = _pfGasGetVal(row, ['일반등급']);
       const g5Key = Object.keys(row).find(k => { const c = k.replace(/\s/g,''); return c.includes('일반등급') && (c.includes('5등급')||c.includes('(5)')||c.includes('5급')); });
       const genGrade5 = g5Key ? String(row[g5Key]||'').trim() : '-';
-      result.push({ name, univ, dept, result: res, type: admType, genGrade, genGrade5, failReason: '' });
+      const cell = k => String(row[k] ?? '').trim();
+      result.push({ name, ban: cell('반'), no: cell('번호'), univ, dept, result: res, type: admType, genGrade, genGrade5, failReason: '' });
     });
     return result;
   }
@@ -4109,23 +4110,49 @@ ${lines.join('\n')}
     });
   }
 
+  let _pfLoadSeq = 0;
+  const _pfRecords = new Map();   // '2026|1|3' → 그 학생의 기록(화면을 닫으면 사라진다)
+  async function _loadPfRecord(s) {
+    const k = [s.year, s.ban, s.no].join('|');
+    if (!_pfRecords.has(k)) {
+      const p = (async () => {
+        const res = await fetch(`${PF_GAS_URL}&action=record&year=${s.year}&ban=${encodeURIComponent(s.ban)}&no=${encodeURIComponent(s.no)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const j = await res.json();
+        if (j.error) throw new Error(j.error);
+        return j.sheets || {};
+      })();
+      p.catch(() => _pfRecords.delete(k));
+      _pfRecords.set(k, p);
+    }
+    return _pfRecords.get(k);
+  }
+
   async function loadPfDataFromGAS(year) {
     const statusEl = document.getElementById('pf-gas-status');
     const setStatus = (msg, color) => { if (statusEl) { statusEl.textContent = msg; statusEl.style.color = color || 'var(--text-secondary)'; } };
     setStatus(`${year}년 스프레드시트에서 불러오는 중...`, 'var(--clr-h4-blue)');
     try {
-      const res = await fetch(`${PF_GAS_URL}&action=all&year=${year}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (json.error) throw new Error(json.error);
+      const seq = ++_pfLoadSeq;
+      const ask = async (q) => {
+        const res = await fetch(`${PF_GAS_URL}&${q}&year=${year}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (json.error) throw new Error(json.error);
+        return json;
+      };
+      const adm = await ask('action=admission');
+      const admRows = adm.data || [];
+      // 머리글이 두 줄인 시트를 옛 Apps Script가 읽으면 등급을 잃어버린다
+      if (admRows[0] && '(9등급)' in admRows[0]) throw new Error(`${year}년 시트는 Apps Script(합불 사례)를 새 버전으로 배포해야 볼 수 있습니다.`);
 
-      // 수시진학관리 → pfStudents
-      const admRows = (json.admission && json.admission.data) || [];
+      // 새 Apps Script는 학생을 고를 때 그 학생 기록만 읽는다(세특 포함). 옛 버전은 한꺼번에 받는다.
+      const perStudent = adm.v >= 2;
+      const gs = perStudent ? {} : ((await ask('action=grades')).sheets || {});
+      if (seq !== _pfLoadSeq) return;
       pfStudents = _parsePfStudents(admRows);
+      if (perStudent) pfStudents.forEach(s => { s.year = String(year); });
       _populatePfSelect(pfStudents);
-
-      // 성적·세특·창체·행특 → pfDetails
-      const gs = (json.grades && json.grades.sheets) || {};
       pfDetails.grades   = [
         ...(gs['일반과목성적']?.data || []),
         ...(gs['진로선택과목성적']?.data || []),
@@ -4140,7 +4167,7 @@ ${lines.join('\n')}
       localStorage.setItem('pfStudentsData', JSON.stringify(pfStudents));
       localStorage.setItem('pfGasYear', year);
 
-      setStatus(`✓ ${year}년 데이터 로드 완료 — 학생 ${pfStudents.length}명`, '#10B981');
+      setStatus(`✓ ${year}년 데이터 로드 완료 — 학생 ${new Set(pfStudents.map(s => s.ban + '-' + s.no + s.name)).size}명, 종합전형 지원 ${pfStudents.length}건`, '#10B981');
     } catch (err) {
       console.error('[PF-GAS]', err);
       setStatus('로드 실패: ' + err.message, '#EF4444');
@@ -4151,11 +4178,13 @@ ${lines.join('\n')}
   (function() {
     const tabBtn = document.getElementById('tab-passfail');
     if (!tabBtn) return;
+    const savedYear = localStorage.getItem('pfGasYear'), yearSel = document.getElementById('pf-year-select');
+    if (savedYear && yearSel) yearSel.value = savedYear;
     let loaded = false;
     tabBtn.addEventListener('click', () => {
       if (!loaded && pfStudents.length === 0) {
         loaded = true;
-        const yr = localStorage.getItem('pfGasYear') || '2025';
+        const yr = localStorage.getItem('pfGasYear') || '2026';
         const sel = document.getElementById('pf-year-select');
         if (sel) sel.value = yr;
         loadPfDataFromGAS(yr);
@@ -4166,11 +4195,11 @@ ${lines.join('\n')}
   window.loadPfDataFromGAS = loadPfDataFromGAS;
   // ────────────────────────────────────────────────────────────────────────────
 
-  // ─── 내장 합불 분석 보고서 (2024 / 2025 / 통합) ───────────────────────────
+  // ─── 내장 합불 분석 보고서 (연도별 / 통합) ───────────────────────────
   (function setupPassfailReports() {
     const openBtn = document.getElementById('pfReportOpenBtn');
     if (!openBtn || typeof window.PASSFAIL_REPORTS === 'undefined') return;
-    let curKey = '2024_2025';
+    let curKey = '2026';
 
     function printCurrent() {
       const html = window.PASSFAIL_REPORTS[curKey];
@@ -4206,7 +4235,12 @@ ${lines.join('\n')}
       curKey = key;
       const target = document.getElementById('pfReportModalBody');
       if (target) target.innerHTML = window.PASSFAIL_REPORTS[key] || '';
-      document.querySelectorAll('#pfReportModalSeg .sm-seg').forEach(b => b.classList.toggle('active', b.dataset.report === key));
+      document.querySelectorAll('#pfReportModalSeg .sm-seg').forEach(b => {
+        const on = b.dataset.report === key;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on);
+        b.style.cssText = `padding:0.45rem 0.9rem;border:0;cursor:pointer;font:inherit;font-size:0.85rem;font-weight:600;background:${on ? 'var(--accent-primary)' : 'transparent'};color:${on ? '#fff' : 'var(--text-secondary)'};`;
+      });
     }
 
     openBtn.addEventListener('click', () => {
@@ -4216,7 +4250,8 @@ ${lines.join('\n')}
         <div id="pfReportModalSeg" style="display:inline-flex;border:1px solid var(--input-border);border-radius:8px;overflow:hidden;margin-bottom:1.1rem;flex-wrap:wrap;">
           <button type="button" class="sm-seg" data-report="2024">2024학년도</button>
           <button type="button" class="sm-seg" data-report="2025">2025학년도</button>
-          <button type="button" class="sm-seg" data-report="2024_2025">2024+2025 통합</button>
+          <button type="button" class="sm-seg" data-report="2026">2026학년도</button>
+          <button type="button" class="sm-seg" data-report="2024_2026">2024~2026 통합</button>
         </div>
         <div id="pfReportModalBody"></div>`);
       document.querySelectorAll('#pfReportModalSeg .sm-seg').forEach(btn => {
@@ -6607,8 +6642,27 @@ ${lines.join('\n')}
       const pfTableContainer = document.getElementById("pf-course-table-container");
       if (pfTableContainer) pfTableContainer.innerHTML = "";
 
-      updatePfStudentDetails(s.name);
+      showPfStudent(s);
     });
+  }
+
+  // 서버에서 그 학생 기록을 읽는 동안에는 분석 버튼을 막는다(빈 기록으로 분석하지 않게)
+  let _pfShowSeq = 0;
+  async function showPfStudent(s) {
+    const seq = ++_pfShowSeq, btn = document.getElementById("pf-analyzeBtn"), statusEl = document.getElementById("pf-gas-status");
+    if (!s.year || !s.ban || !s.no) { if (btn) btn.disabled = false; updatePfStudentDetails(s); return; }
+    if (btn) btn.disabled = true;
+    if (statusEl) { statusEl.textContent = "학생 기록을 불러오는 중..."; statusEl.style.color = "var(--clr-h4-blue)"; }
+    let rec = null, msg = "";
+    try {
+      rec = await _loadPfRecord(s);
+      const miss = Object.keys(rec).filter(k => rec[k] && rec[k].error);
+      if (miss.length) msg = `${s.year}년 시트에서 찾지 못한 자료: ${miss.join(", ")}`;
+    } catch (err) { console.error("[PF-GAS]", err); msg = "학생 기록을 불러오지 못했습니다: " + err.message + " — 학생을 다시 선택해 주세요."; }
+    if (seq !== _pfShowSeq) return;
+    if (btn) btn.disabled = !rec;
+    if (statusEl) { statusEl.textContent = msg || "✓ 학생 기록을 불러왔습니다."; statusEl.style.color = msg ? "#EF4444" : "#10B981"; }
+    updatePfStudentDetails(s, rec);
   }
 
   function setupPfFileUpload(id, key) {
@@ -6634,7 +6688,7 @@ ${lines.join('\n')}
             await StorageManager.save("pfDetails", pfDetails);
             if (pfStudentSelect.value !== "") {
               const s = pfStudents[pfStudentSelect.value];
-              if (s) updatePfStudentDetails(s.name);
+              if (s) showPfStudent(s);
             }
           } catch (err) { console.error(err); }
         };
@@ -6648,7 +6702,8 @@ ${lines.join('\n')}
   setupPfFileUpload("pf-upload-creative", "creatives");
   setupPfFileUpload("pf-upload-behavior", "behaviors");
 
-  function updatePfStudentDetails(studentName) {
+  function updatePfStudentDetails(student, rec) {
+    const studentName = student.name;
     console.log(`[PF] Updating details for: ${studentName}`);
     const getVal = (row, keys) => {
       if (!row) return "";
@@ -6665,6 +6720,9 @@ ${lines.join('\n')}
 
     const nameKeys = ["성명", "이름"];
     const findRows = (arr, tag) => (arr || []).filter(row => {
+      // 반·번호를 아는 학생은 그것으로만 찾는다(동명이인이나 이름이 겹치는 학생이 섞이지 않게)
+      const rb = getVal(row, ["반"]), rn = getVal(row, ["번호"]);
+      if (student.ban && student.no && rb !== "" && rn !== "") return Number(rb) === Number(student.ban) && Number(rn) === Number(student.no);
       const val = getVal(row, nameKeys);
       if (val && String(val).trim().includes(studentName.trim())) {
         console.log(`[PF] Found match in ${tag}: ${val}`);
@@ -6679,10 +6737,11 @@ ${lines.join('\n')}
       return false;
     });
 
-    const gRows = findRows(pfDetails.grades, "Grades");
-    const sRows = findRows(pfDetails.subjects, "Subjects");
-    const cRows = findRows(pfDetails.creatives, "Creatives");
-    const bRows = findRows(pfDetails.behaviors, "Behaviors");
+    const recRows = keys => [].concat(...keys.map(k => (rec && rec[k] && rec[k].data) || []));
+    const gRows = recRows(['일반과목성적', '진로선택과목성적', '체육음악미술과목성적']).concat(findRows(pfDetails.grades, "Grades"));
+    const sRows = recRows(['세특']).concat(findRows(pfDetails.subjects, "Subjects"));
+    const cRows = recRows(['창체']).concat(findRows(pfDetails.creatives, "Creatives"));
+    const bRows = recRows(['행특']).concat(findRows(pfDetails.behaviors, "Behaviors"));
 
     console.log(`[PF] Summary - Grades: ${gRows.length}, Subjects: ${sRows.length}, Creative: ${cRows.length}, Behavior: ${bRows.length}`);
 

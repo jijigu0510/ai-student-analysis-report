@@ -17,7 +17,7 @@
   <script src="csat-check.js"></script>
   <script src="interview_data.js?v=2"></script>
   <script src="recommended_subjects.js"></script>
-  <script src="passfail_reports.js?v=1"></script>
+  <script src="passfail_reports.js?v=2"></script>
   <!-- React & Recharts CDN for Admission Analysis Tab -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -408,6 +408,7 @@
             <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
               <span style="font-size: 0.88rem; color: var(--text-secondary); font-weight: 500;">📅 연도</span>
               <select id="pf-year-select" style="padding: 0.4rem 0.8rem; border-radius: 8px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-primary); font-size: 0.9rem; font-weight: 700; cursor: pointer;">
+                <option value="2026">2026년</option>
                 <option value="2025">2025년</option>
                 <option value="2024">2024년</option>
               </select>
@@ -2045,7 +2046,9 @@ const UNIV_GROUPS = [
     exclude: ['미래', '원주', '세종', '글로컬', '충주', '와이즈', 'WISE', '경주'],
   },
 ];
-const YEAR_OPTIONS = ['2025', '2024', '전체'];
+const PF_YEARS = ['2026', '2025', '2024'];          // 합불 시트가 있는 연도(최신순). 새 연도는 여기에만 추가한다
+const YEAR_OPTIONS = [...PF_YEARS, '전체'];
+const yearLabel = (y) => y === '전체' ? `전체 (${PF_YEARS[PF_YEARS.length - 1].slice(2)}~${PF_YEARS[0].slice(2)})` : `${y}년`;
 
 // ─── SVG 아이콘 ─────────────────────────────────────────────────────────────
 const Icons = {
@@ -2434,7 +2437,8 @@ function parseAdmissionRows(rows) {
           return resultRaw || '기타';
         })(),
         reason:      getVal(row, ['불합격사유', '사유'])        || '',
-        rank:        getVal(row, ['최초후보순위', '후보순위', '예비번호']) || '-',
+        // '직접입력'이면 실제 순위는 바로 옆 칸(최초후보순위_2)에 있다
+        rank:        getVal(row, ['최초후보순위_2']) || getVal(row, ['최초후보순위', '후보순위', '예비번호']) || '-',
         admName:     getVal(row, ['전형명(대)', '전형명'])      || '-',
         minStandard: getVal(row, ['최저학력기준', '수능최저'])  || '',
         track:       getVal(row, ['계열'])                      || '',
@@ -2463,7 +2467,7 @@ const YearSelector = ({ year, onChange, isDark, t }) => (
       }}
     >
       {YEAR_OPTIONS.map(y => (
-        <option key={y} value={y}>{y === '전체' ? '전체 (24+25)' : `${y}년`}</option>
+        <option key={y} value={y}>{yearLabel(y)}</option>
       ))}
     </select>
   </div>
@@ -2474,7 +2478,7 @@ const AdmissionAnalysis = () => {
   const [data, setData]                   = useState([]);
   const [loading, setLoading]             = useState(false);
   const [gasError, setGasError]           = useState('');
-  const [selectedYear, setSelectedYear]   = useState(() => localStorage.getItem('reactPfYear') || '2025');
+  const [selectedYear, setSelectedYear]   = useState(() => localStorage.getItem('reactPfYear') || PF_YEARS[0]);
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [selectedUniPassData, setSelectedUniPassData]   = useState(null);
   const [selectedUniChartData, setSelectedUniChartData] = useState(null);
@@ -2517,32 +2521,35 @@ const AdmissionAnalysis = () => {
   };
 
   // ─── GAS에서 데이터 로드 ─────────────────────────────────────────────────
+  const loadSeq = useRef(0);
+  const fetchYear = async (y) => {
+    const res = await fetch(`${GAS_URL}&action=admission&year=${y}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    const rows = json.data || [];
+    // 머리글이 두 줄인 시트를 옛 Apps Script가 읽으면 내신 자리에 점수가 들어온다
+    if (rows[0] && '(9등급)' in rows[0]) throw new Error(`${y}년 시트는 Apps Script(합불 사례)를 새 버전으로 배포해야 볼 수 있습니다.`);
+    return parseAdmissionRows(rows).map(d => ({ ...d, year: y }));
+  };
   const loadDataFromGAS = async (year) => {
     if (!GAS_URL) return;
+    const seq = ++loadSeq.current;
     setLoading(true);
     setGasError('');
     try {
-      let parsed = [];
+      let parsed = [], notice = '';
       if (year === '전체') {
-        // 2024+2025 병렬 fetch 후 연도 태그 붙여 합산
-        const [r24, r25] = await Promise.all(
-          ['2024', '2025'].map(y => fetch(`${GAS_URL}&action=admission&year=${y}`).then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.json();
-          }))
-        );
-        if (r24.error) throw new Error(r24.error);
-        if (r25.error) throw new Error(r25.error);
-        const p24 = parseAdmissionRows(r24.data || []).map(d => ({ ...d, year: '2024' }));
-        const p25 = parseAdmissionRows(r25.data || []).map(d => ({ ...d, year: '2025' }));
-        parsed = [...p24, ...p25].map((d, i) => ({ ...d, id: i }));
+        // 못 읽은 연도가 있어도 나머지는 보여 주고, 빠진 연도를 알린다
+        const got = await Promise.all(PF_YEARS.map(y => fetchYear(y).catch(e => e)));
+        notice = got.map((g, i) => g instanceof Error ? `${PF_YEARS[i]}년 제외: ${g.message}` : '').filter(Boolean).join(' / ');
+        parsed = [].concat(...got.filter(Array.isArray)).map((d, i) => ({ ...d, id: i }));
+        if (!parsed.length && notice) throw new Error(notice);
       } else {
-        const res = await fetch(`${GAS_URL}&action=admission&year=${year}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (json.error) throw new Error(json.error);
-        parsed = parseAdmissionRows(json.data || []).map(d => ({ ...d, year }));
+        parsed = await fetchYear(year);
       }
+      if (seq !== loadSeq.current) return;   // 그사이 다른 연도를 골랐다
+      if (notice) setGasError(notice);
       if (parsed.length > 0) {
         setData(parsed);
         setYDomain([1, 9]);
@@ -2554,9 +2561,11 @@ const AdmissionAnalysis = () => {
       }
     } catch (err) {
       console.error('GAS fetch error:', err);
+      if (seq !== loadSeq.current) return;
+      setData([]);   // 고른 연도와 다른 연도의 자료가 남아 보이지 않게
       setGasError('데이터 로드 실패: ' + (err.message || err.toString()));
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   };
 
@@ -2593,7 +2602,7 @@ const AdmissionAnalysis = () => {
 
     // GAS URL이 있으면 자동 로드 (파일 업로드 불필요)
     if (GAS_URL) {
-      const savedYear = localStorage.getItem('reactPfYear') || '2025';
+      const savedYear = localStorage.getItem('reactPfYear') || PF_YEARS[0];
       loadDataFromGAS(savedYear);
       return;
     }
@@ -2642,7 +2651,7 @@ const AdmissionAnalysis = () => {
   const [mockError, setMockError] = useState('');
 
   useEffect(() => {
-    const years = selectedYear === '전체' ? ['2025', '2024'] : [selectedYear];
+    const years = selectedYear === '전체' ? PF_YEARS : [selectedYear];
     const missing = years.filter(y => !mockGrades[y]);
     if (!missing.length) { setMockState('ready'); return; }
 
@@ -2653,8 +2662,10 @@ const AdmissionAnalysis = () => {
       const errors = [];
       for (const y of missing) {
         try {
-          const rows = (await window.__loadMockSheets())[MOCK_SHEET_NAME(y)];
-          if (!rows) throw new Error('성적은 Apps Script를 새 버전으로 배포해야 볼 수 있습니다.');
+          // 올해 3학년 성적은 연도가 붙지 않은 시트에 있다
+          const sheets = await window.__loadMockSheets();
+          const rows = sheets[MOCK_SHEET_NAME(y)] || (y === PF_YEARS[0] && sheets['3학년 모의고사 성적'] || []).filter(r => Number(r[0]) === Number(y));
+          if (!rows.length) throw new Error('모의고사 성적 시트를 찾지 못했습니다.');
           const byStudent = {};
           rows.forEach(cells => {
             const raw = (i) => (cells[i] != null ? cells[i] : '');
@@ -3130,6 +3141,10 @@ const AdmissionAnalysis = () => {
       {!loading && data.length > 0 && (
         <>
           {/* ── 통계 헤더 ── */}
+          {gasError && (
+            <p role="alert" style={{ margin: 0, padding: '0.6rem 0.9rem', borderRadius: '8px', border: '1px solid #fca5a5',
+              backgroundColor: isDark ? '#450a0a' : '#fef2f2', color: isDark ? '#fca5a5' : '#b91c1c', fontSize: '0.82rem' }}>⚠ {gasError}</p>
+          )}
           <div style={{ borderRadius: '14px', padding: '1.25rem 1.5rem', marginBottom: '1.25rem',
             backgroundColor: isDark ? '#1e1e5a' : '#312e81', color: '#fff', border: 'none',
             boxShadow: isDark ? '0 4px 20px rgba(0,0,0,0.4)' : '0 4px 20px rgba(49,46,129,0.25)',
@@ -3161,7 +3176,7 @@ const AdmissionAnalysis = () => {
                       outline: 'none',
                     }}
                   >
-                    {YEAR_OPTIONS.map(y => <option key={y} value={y} style={{ color: '#1e293b' }}>{y === '전체' ? '전체 (24+25)' : `${y}년`}</option>)}
+                    {YEAR_OPTIONS.map(y => <option key={y} value={y} style={{ color: '#1e293b' }}>{yearLabel(y)}</option>)}
                   </select>
                 </div>
               )}
@@ -4733,7 +4748,7 @@ if (document.readyState === 'loading') {
 
   </script>
   <script src="card.js?v=100" defer></script>
-  <script src="app.js?v=115"></script>
+  <script src="app.js?v=116"></script>
   <script src="grade-rank.js?v=78"></script>
   <script src="univ-score.js"></script>
   <script src="admission_dist.js?v=2"></script>
