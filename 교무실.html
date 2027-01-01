@@ -63808,6 +63808,43 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
+     우리 학교 수시 기록 — 지원 대학 입력 칸 아래에 2017~2026학년도 합불 집계를 보여 준다
+     DB: 대학 → 캠퍼스('' = 하나뿐) → [지원,합격, 교과 지원,합격, 종합 지원,합격, 최근3년 지원,합격]
+     4년제만. 학생이 드러나지 않게 지원 5건 미만인 대학·전형은 넣지 않았다(전형 칸은 0).
+     ======================================================== */
+  const ApplyHistory = (function(){
+    const DB={"가천대학교":{"메디컬":[9,0,0,0,6,0,0,0],"성남":[47,10,20,2,21,8,9,2]},"가톨릭관동대학교":{"":[5,2,0,0,0,0,0,0]},"가톨릭대학교":{"":[15,2,0,0,11,1,6,1]},"강남대학교":{"":[5,0,0,0,0,0,0,0]},"강원대학교":{"":[16,3,12,2,0,0,6,1]},"건국대학교":{"글로컬":[29,5,7,2,8,1,6,1],"서울":[38,4,0,0,35,3,11,1]},"건양대학교":{"논산":[15,8,10,5,0,0,0,0],"대전":[13,2,8,2,5,0,0,0]},"경기대학교":{"수원":[32,9,12,1,20,8,12,2]},"경남대학교":{"":[10,8,10,8,0,0,0,0]},"경북대학교":{"대구":[29,3,9,0,20,3,12,1],"상주":[5,2,0,0,0,0,0,0]},"경상국립대학교":{"진주":[55,20,30,8,25,12,26,12]},"경성대학교":{"":[8,2,0,0,0,0,0,0]},"경운대학교":{"":[9,3,8,3,0,0,0,0]},"경일대학교":{"":[7,4,5,3,0,0,0,0]},"경희대학교":{"국제":[32,4,0,0,28,4,7,0],"서울":[29,3,0,0,25,2,6,1]},"계명대학교":{"":[21,5,6,2,11,1,6,1]},"고려대학교":{"서울":[42,8,8,2,34,6,7,0],"세종":[13,3,10,3,0,0,0,0]},"광운대학교":{"":[34,12,0,0,30,9,10,3]},"광주교육대학교":{"":[13,3,0,0,13,3,0,0]},"광주대학교":{"":[120,67,120,67,0,0,35,20]},"국립경국대학교":{"":[6,3,0,0,0,0,0,0]},"국립공주대학교":{"공주":[87,23,46,17,37,5,29,7],"예산":[19,11,12,8,7,3,7,4],"천안":[56,22,31,13,25,9,12,3]},"국립군산대학교":{"":[277,131,194,106,82,25,85,45]},"국립금오공과대학교":{"":[17,8,16,7,0,0,7,5]},"국립목포대학교":{"":[74,28,49,20,24,7,8,5]},"국립목포해양대학교":{"":[31,13,31,13,0,0,15,3]},"국립순천대학교":{"":[74,21,34,15,36,6,16,8]},"국립한국교통대학교":{"충주":[38,16,26,13,12,3,8,1]},"국립한국해양대학교":{"":[13,6,11,6,0,0,9,3]},"국립한밭대학교":{"":[42,14,35,12,6,2,23,4]},"국민대학교":{"":[42,12,8,1,33,11,12,2]},"극동대학교":{"":[12,4,12,4,0,0,0,0]},"나사렛대학교":{"":[5,4,5,4,0,0,0,0]},"남부대학교":{"":[74,39,74,39,0,0,21,14]},"남서울대학교":{"":[12,2,9,2,0,0,0,0]},"단국대학교":{"죽전":[55,12,9,2,42,10,11,2],"천안":[27,7,0,0,22,4,10,2]},"대구대학교":{"":[16,6,9,4,7,2,7,3]},"대전대학교":{"":[68,30,38,20,30,10,6,2]},"대진대학교":{"":[7,1,0,0,0,0,0,0]},"동국대학교":{"WISE":[9,6,9,6,0,0,0,0],"서울":[49,8,5,0,41,8,18,3]},"동명대학교":{"":[9,1,7,1,0,0,0,0]},"동서대학교":{"":[8,2,5,2,0,0,6,2]},"동신대학교":{"":[45,26,40,25,5,1,10,6]},"동아대학교":{"":[14,6,0,0,9,4,6,4]},"동의대학교":{"":[15,5,7,3,5,2,0,0]},"명지대학교":{"서울":[11,1,0,0,8,1,0,0],"용인":[23,5,0,0,15,4,0,0]},"목원대학교":{"":[44,22,28,18,0,0,6,4]},"배재대학교":{"":[36,15,33,15,0,0,5,2]},"백석대학교":{"":[16,4,8,3,0,0,0,0]},"부산대학교":{"부산":[16,4,11,3,0,0,10,3]},"부산외국어대학교":{"":[7,5,7,5,0,0,0,0]},"상명대학교":{"서울":[7,2,0,0,5,0,0,0],"천안":[18,2,7,2,0,0,5,1]},"서강대학교":{"":[16,3,0,0,12,2,7,1]},"서경대학교":{"":[7,2,0,0,0,0,0,0]},"서울과학기술대학교":{"":[45,8,12,4,31,4,18,3]},"서울대학교":{"":[21,1,0,0,21,1,6,0]},"서울시립대학교":{"":[34,9,17,7,15,2,8,1]},"서원대학교":{"":[27,10,26,10,0,0,10,4]},"선문대학교":{"":[19,7,12,5,0,0,0,0]},"성결대학교":{"":[7,2,0,0,0,0,0,0]},"성공회대학교":{"":[8,3,5,2,0,0,0,0]},"성균관대학교":{"서울":[16,2,0,0,13,1,0,0],"수원":[12,3,0,0,10,2,5,0]},"세명대학교":{"":[13,10,9,7,0,0,0,0]},"세종대학교":{"":[31,5,21,5,9,0,10,2]},"세한대학교":{"당진":[7,5,6,5,0,0,0,0],"영암":[8,5,8,5,0,0,0,0]},"송원대학교":{"":[37,24,37,24,0,0,7,6]},"수원대학교":{"":[40,16,32,14,0,0,5,3]},"순천향대학교":{"":[38,11,17,6,16,4,10,2]},"숭실대학교":{"":[42,14,9,3,33,11,11,3]},"신라대학교":{"":[18,10,18,10,0,0,0,0]},"아주대학교":{"":[58,23,16,5,41,18,7,1]},"안양대학교":{"안양":[5,3,0,0,0,0,0,0]},"연세대학교":{"서울":[27,6,6,2,21,4,8,3],"원주":[9,4,0,0,9,4,0,0]},"영남대학교":{"":[5,1,0,0,0,0,0,0]},"예수대학교":{"":[16,6,16,6,0,0,0,0]},"용인대학교":{"":[14,2,7,0,0,0,6,2]},"우석대학교":{"완주":[142,61,106,48,25,9,52,26],"진천":[10,7,7,7,0,0,0,0]},"우송대학교":{"":[37,9,33,8,0,0,11,1]},"원광대학교":{"":[430,205,205,107,202,94,123,58]},"을지대학교":{"성남":[9,3,6,1,0,0,0,0]},"인천대학교":{"":[18,5,7,1,10,4,5,1]},"인하대학교":{"":[67,20,5,1,62,19,22,5]},"전남대학교":{"광주":[183,67,122,42,60,24,69,27],"여수":[63,26,44,18,19,8,17,8]},"전북대학교":{"익산":[16,0,11,0,5,0,9,0],"전주":[515,155,265,77,245,77,172,60]},"전주교육대학교":{"":[15,3,0,0,11,3,0,0]},"전주대학교":{"":[470,216,293,156,164,57,109,72]},"조선대학교":{"":[175,63,83,29,83,33,82,32]},"중부대학교":{"고양":[14,6,10,6,0,0,0,0],"금산":[6,4,0,0,0,0,0,0]},"중앙대학교":{"다빈치":[6,2,0,0,0,0,0,0],"서울":[46,7,8,4,33,3,13,3]},"진주교육대학교":{"":[5,1,0,0,5,1,0,0]},"차의과학대학교":{"":[8,5,0,0,7,5,0,0]},"청운대학교":{"홍성":[5,1,5,1,0,0,0,0]},"청주대학교":{"":[34,21,30,20,0,0,5,3]},"초당대학교":{"":[39,28,36,27,0,0,7,7]},"총신대학교":{"":[9,7,0,0,5,4,0,0]},"충남대학교":{"":[104,31,63,21,39,8,36,17]},"충북대학교":{"":[71,13,27,4,44,9,17,1]},"한경국립대학교":{"안성":[12,4,10,3,0,0,7,1]},"한국공학대학교":{"":[11,5,6,2,5,3,0,0]},"한국교원대학교":{"":[13,5,0,0,13,5,0,0]},"한국기술교육대학교":{"":[25,9,12,4,12,5,8,4]},"한국외국어대학교":{"글로벌":[5,1,0,0,5,1,0,0],"서울":[5,1,0,0,0,0,0,0]},"한국항공대학교":{"":[29,10,18,7,11,3,0,0]},"한남대학교":{"":[11,2,5,2,0,0,0,0]},"한서대학교":{"서산":[18,10,12,9,0,0,0,0],"태안":[15,3,7,1,8,2,0,0]},"한세대학교":{"":[6,2,0,0,0,0,0,0]},"한양대학교":{"ERICA":[29,6,7,5,21,0,6,1],"서울":[24,5,0,0,19,2,7,1]},"한일장신대학교":{"":[11,5,11,5,0,0,0,0]},"협성대학교":{"":[7,4,0,0,0,0,0,0]},"호남대학교":{"":[115,49,115,49,0,0,22,10]},"호서대학교":{"아산":[19,8,13,6,0,0,0,0],"천안":[6,2,0,0,0,0,0,0]},"호원대학교":{"":[44,26,43,25,0,0,0,0]},"홍익대학교":{"서울":[35,16,20,10,15,6,15,7],"세종":[23,4,14,3,7,1,6,0]}};
+    const ALIAS={'KAIST':'한국과학기술원','카이스트':'한국과학기술원','GIST':'광주과학기술원','지스트':'광주과학기술원','UNIST':'울산과학기술원','유니스트':'울산과학기술원','DGIST':'대구경북과학기술원','디지스트':'대구경북과학기술원','POSTECH':'포항공대','포스텍':'포항공대','외대':'한국외대','시립대':'서울시립대','교원대':'한국교원대','교통대':'한국교통대','항공대':'한국항공대','해양대':'한국해양대','한체대':'한국체대','한기대':'한국기술교대','코리아텍':'한국기술교대','산기대':'한국공학대','한국산업기술대':'한국공학대','한경대':'한경국립대','경상대':'경상국립대','경남과기대':'경상국립대','안동대':'경국대','영동대':'유원대','U1대':'유원대','차의과대':'차의과학대','에리카':'한양대ERICA','글로컬':'건국대글로컬'};
+    // 캠퍼스를 부르는 다른 이름
+    const CAMP={'WISE':['경주','와이즈'],'ERICA':['에리카','안산'],'글로컬':['충주'],'글로벌':['용인'],'국제':['용인','수원'],'다빈치':['안성'],'원주':['미래'],'메디컬':['인천'],'성남':['글로벌'],'수원':['자연과학'],'여수':['둔덕'],'익산':['특성화']};
+    const short=s=>String(s||'').toUpperCase().replace(/[\s()\[\]·,._-]/g,'').replace(/캠퍼스|캠$/g,'').replace(/^국립(?=.{2,})/,'').replace(/대학교/g,'대').replace(/교육대/,'교대').replace(/외국어대/,'외대').replace(/과학기술대/,'과기대').replace(/공과대/,'공대').replace(/체육대/,'체대');
+    const IDX=Object.keys(DB).map(n=>[short(n),n]).sort((a,b)=>b[0].length-a[0].length);
+    const AL=Object.keys(ALIAS).sort((a,b)=>b.length-a.length);
+    // 입력한 글자 → {name, rows:[{camp,a}]} | null
+    function find(text){
+      let q=short(text); if(q.length<2)return null;
+      const hit=s=>IDX.find(x=>s.startsWith(x[0]));
+      let h=hit(q); if(!h){ const a=AL.find(k=>q.startsWith(k)); if(a){ q=ALIAS[a]+q.slice(a.length); h=hit(q); } }
+      if(!h)return null;
+      const all=DB[h[1]], rest=q.slice(h[0].length), cs=Object.keys(all);
+      const named=rest?cs.filter(c=>c&&(rest.includes(c)||(CAMP[c]||[]).some(x=>rest.includes(x)))):[];
+      const exact=named.filter(c=>rest.includes(c));   // 정식 이름이 적혀 있으면 별명보다 먼저
+      return {name:h[1],rows:(exact.length?exact:named.length?named:cs).map(c=>({camp:c,a:all[c]})).sort((x,y)=>y.a[0]-x.a[0])};
+    }
+    const cell=(label,n,w,b)=>{ const t=label+' '+n+'건 중 '+w+'건 합격'+(n<10?' (참고용)':' ('+Math.round(w/n*100)+'%)'); return b?'<b>'+t+'</b>':t; };
+    function html(text,type){
+      const r=find(text);
+      if(!r)return /(대|대학|대학교|과학기술원)$/.test(String(text||'').trim())||ALIAS[short(text)]?'우리 학교 수시 기록이 없거나 5건 미만입니다.':'';
+      const k=type==='교과'?2:type==='종합'?4:0;
+      return r.rows.map(x=>{ const a=x.a, p=[];
+        if(k)p.push(a[k]?cell(type,a[k],a[k+1],true):type+' 5건 미만');
+        if(!k||a[k]!==a[0])p.push(cell('전체',a[0],a[1],!k)); if(a[6])p.push(cell('최근 3년',a[6],a[7]));
+        return '<div>📊 '+(x.camp?'<span class="ap-camp">'+x.camp+'</span> ':'')+p.join(' · ')+'</div>'; }).join('');
+    }
+    return { find, html, NOTE:'📊 우리 학교의 2017~2026학년도 수시(4년제) 기록입니다. 학과와 내신은 반영하지 않았고, 결과가 적히지 않은 지원도 지원 건수에 들어 있어 실제 합격률은 조금 더 높을 수 있습니다. ‘최근 3년’은 2024~2026학년도이며 모든 전형을 합한 값입니다.' };
+  })();
+
+  /* ========================================================
      3학년부 · 지원 대학 관리 · 합불 추적
      학생별 수시(6)/정시(가·나·다) 지원·결과 입력 + 학년 현황판
      공용 kv(apply_<g>)에 저장(선생님 공유, 백엔드 변경 없음)
@@ -63876,6 +63913,8 @@ if (EMBEDDED) {
       .ap-dd.hot{background:rgba(229,72,77,.14);color:#e5484d}
       .ap-row input,.ap-row select{padding:7px 9px;border:1px solid var(--panel-border);border-radius:8px;background:transparent;color:var(--text-primary);font-family:inherit;font-size:.85rem}
       .ap-row .u{flex:1.3;min-width:90px}.ap-row .m{flex:1.6;min-width:110px}.ap-row .t{flex:.9}.ap-row .r{flex:1}
+      .ap-hist{flex:1 1 100%;font-size:.84rem;line-height:1.6;color:var(--text-secondary)}.ap-hist:empty{display:none}.ap-hist b{color:var(--text-primary)}
+      .ap-camp{display:inline-block;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-primary);font-size:.76rem;font-weight:700}
       .ap-row .ap-gun{font-weight:700;color:var(--text-secondary);min-width:34px;font-size:.85rem}
       .ap-del{border:0;background:transparent;color:var(--text-muted);cursor:pointer;font-size:.95rem;font-family:inherit}
       .ap-del:hover{color:#e5484d}
@@ -63979,7 +64018,7 @@ if (EMBEDDED) {
         '<label>예비번호 <input class="w" data-k="wt" inputmode="numeric" value="'+esc(e.wt||'')+'"></label><input class="nt" data-k="nt" placeholder="메모(시간·장소 등)" value="'+esc(e.nt||'')+'"></div></details>';
     }
     function readDates(row,o){ row.querySelectorAll('[data-k]').forEach(i=>{ const v=i.value.trim(); if(v)o[i.dataset.k]=v; }); return o; }
-    function susiRow(e){ e=e||{}; return '<div class="ap-row"><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="t">'+typeOpts(e.type)+'</select><select class="r">'+resOpts(e.result||'미정')+'</select><button class="ap-del" title="삭제">✕</button>'+datesHTML(e)+'</div>'; }
+    function susiRow(e){ e=e||{}; return '<div class="ap-row"><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="t">'+typeOpts(e.type)+'</select><select class="r">'+resOpts(e.result||'미정')+'</select><button class="ap-del" title="삭제">✕</button><div class="ap-hist">'+ApplyHistory.html(e.univ,e.type)+'</div>'+datesHTML(e)+'</div>'; }
     function jeongsiRow(gun,e){ e=e||{}; return '<div class="ap-row" data-gun="'+gun+'"><span class="ap-gun">'+gun+'군</span><input class="u" placeholder="대학" value="'+esc(e.univ||'')+'"><input class="m" placeholder="모집단위(학과)" value="'+esc(e.major||'')+'"><select class="r">'+resOpts(e.result||'미정')+'</select>'+datesHTML(e,!!e.univ)+'</div>'; }
     function renderEdit(){
       const body=document.getElementById('ap-body'); if(!body)return;
@@ -63992,15 +64031,17 @@ if (EMBEDDED) {
       const jmap={}; (a.jeongsi||[]).forEach(x=>{ if(x.gun) jmap[x.gun]=x; });
       body.innerHTML=
         '<div class="ap-editbar"><label>학생 선택</label><select id="ap-stu">'+opts+'</select><span id="ap-status" class="ap-status"></span></div>'+
-        '<div class="ap-card"><h3>📄 수시 <small>최대 6개</small></h3><div id="ap-susi">'+susi.slice(0,6).map(susiRow).join('')+'</div><button class="ap-add" id="ap-add">＋ 수시 추가</button></div>'+
+        '<div class="ap-card"><h3>📄 수시 <small>최대 6개</small></h3><div id="ap-susi">'+susi.slice(0,6).map(susiRow).join('')+'</div><button class="ap-add" id="ap-add">＋ 수시 추가</button><div class="ap-muted" style="font-size:.8rem;padding:10px 2px 0">'+ApplyHistory.NOTE+'</div></div>'+
         '<div class="ap-card"><h3>🎯 정시 <small>가·나·다군</small></h3><div id="ap-jeongsi">'+GUNS.map(g=>jeongsiRow(g,jmap[g])).join('')+'</div></div>'+
         '<div class="ap-savebar"><button class="ap-save" id="ap-save">💾 저장</button></div>';
       document.getElementById('ap-stu').onchange=function(){ curHak=this.value; renderEdit(); };
       document.getElementById('ap-add').onclick=function(){ const w=document.getElementById('ap-susi'); if(w.querySelectorAll('.ap-row').length>=6)return; w.insertAdjacentHTML('beforeend', susiRow({})); bindDel(); };
+      const hist=ev=>{ const r=ev.target.closest('.ap-row'); if(r&&ev.target.matches('.u,.t'))r.querySelector('.ap-hist').innerHTML=ApplyHistory.html(r.querySelector('.u').value,r.querySelector('.t').value); };
+      document.getElementById('ap-susi').oninput=hist; document.getElementById('ap-susi').onchange=hist;
       document.getElementById('ap-save').onclick=save;
       bindDel();
     }
-    function bindDel(){ document.querySelectorAll('#ap-susi .ap-del').forEach(b=>b.onclick=function(){ const rows=document.querySelectorAll('#ap-susi .ap-row'); const row=this.closest('.ap-row'); if(rows.length<=1){ row.querySelectorAll('input').forEach(i=>i.value=''); return; } row.remove(); }); }
+    function bindDel(){ document.querySelectorAll('#ap-susi .ap-del').forEach(b=>b.onclick=function(){ const rows=document.querySelectorAll('#ap-susi .ap-row'); const row=this.closest('.ap-row'); if(rows.length<=1){ row.querySelectorAll('input').forEach(i=>i.value=''); row.querySelector('.ap-hist').innerHTML=''; return; } row.remove(); }); }
     function collectForm(){
       const susi=[...document.querySelectorAll('#ap-susi .ap-row')].map(r=>readDates(r,{univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), type:r.querySelector('.t').value, result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
       const jeongsi=[...document.querySelectorAll('#ap-jeongsi .ap-row')].map(r=>readDates(r,{gun:r.dataset.gun, univ:r.querySelector('.u').value.trim(), major:r.querySelector('.m').value.trim(), result:r.querySelector('.r').value})).filter(x=>x.univ||x.major);
