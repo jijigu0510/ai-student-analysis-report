@@ -58491,7 +58491,6 @@ if (EMBEDDED) {
   const WORK_MENU = [
     { key:'grade3',   group:'3학년부', icon:'🎓', items:[
       { id:'dashboard', name:'3학년부 홈', desc:'오늘 한눈에 보는 요약 화면입니다. 해야 할 일을 직접 적어 학급별로 체크하고, 다가오는 일정, 야자 결석 주의 학생, 지원·합불 현황, 기초조사서·지원현황 입력 점검을 모아 보여 주고 각 메뉴로 바로 이동합니다.' },
-      { id:'todo', name:'할 일 자동 모음', desc:'챙겨야 할 학생을 자동으로 추립니다. 합격 후 미등록·지원현황 미입력·기초조사서 미작성·야자 결석 주의 학생을 공용 데이터에서 모아 목록으로 보여 주고, 각 항목에서 해당 메뉴로 바로 이동합니다.' },
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
@@ -58505,7 +58504,7 @@ if (EMBEDDED) {
       { id:'student360', name:'학생 통합(상담) 보기', desc:'명렬표에서 학생을 고르면 기본정보·모의고사·내신·지원과 합불·정시·챌린지·상담 일정·야자 출석·방과후 수강·기초 조사서를 한 화면에 모아 봅니다. 상담 전에 학생 하나를 빠르게 파악하는 용도입니다.' },
       { id:'counsel', name:'상담 일정·예약 관리', desc:'학생별 상담 날짜·시간을 잡고 완료를 체크합니다. 예정된 상담 목록, 아직 상담을 배정하지 않은 학생, 상담 완료 현황을 한눈에 봅니다(3학년부 공유).' },
       { id:'attend-report', name:'출결 월간 리포트', desc:'학년·월을 고르면 야자·방과후 출결을 한 달 단위로 모아 봅니다. 전체 출석률·결석 주의 학생(월 3회 이상)·학생별/강좌별 표를 보여 주고, 인쇄·PDF로 내보낼 수 있습니다.' },
-      { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 면접·발표·등록 마감일과 예비번호를 넣으면 홈과 할 일에 D-day로 알려 줍니다. 인쇄·PDF 지원.' },
+      { id:'apply-track', name:'지원 대학 관리·합불', desc:'학생별 수시(최대 6)·정시(가·나·다) 지원 대학과 합불 결과를 입력하고, 학년 전체 현황판(지원·합격·등록 집계, 대학별 집계)으로 봅니다. 면접·발표·등록 마감일과 예비번호를 넣으면 홈에 D-day로 알려 줍니다. 인쇄·PDF 지원.' },
       { id:'backup', name:'데이터 백업·복원', desc:'지금까지 입력한 모든 공용 데이터(명렬표·출결·지원·상담·내신·학년부 일정 등)를 파일 하나로 내보내고, 필요할 때 그 파일에서 원하는 항목만 되돌립니다. 매일 새벽 자동 백업의 상태도 볼 수 있습니다. 서버 사고·실수에 대비한 안전장치입니다.' },
       { id:'new-year', name:'새 학년도 전환', desc:'한 해가 끝나면 올해 자료를 연도별로 보관하고, 1·2학년 명렬표와 내신을 한 학년씩 올린 뒤 새 학년도를 시작합니다. 지난해 자료도 여기서 봅니다.' },
     ]},
@@ -58769,7 +58768,6 @@ if (EMBEDDED) {
     if(item.id==='gicho-survey'){ GichoSurvey.render(group,item); return; }
     if(item.id==='gicho-form'){ GichoForm.render(group,item); return; }
     if(item.id==='dashboard'){ Dashboard.render(group,item); return; }
-    if(item.id==='todo'){ TodoList.render(group,item); return; }
     if(item.id==='mock-exam'){ MockExam.render(group,item); return; }
     if(item.id==='mock-report'){ MockReport.render(group,item); return; }
     if(item.id==='naesin'){ NaesinGrades.render(group,item); return; }
@@ -63770,7 +63768,7 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
-     지원 일정 공용 계산 — 지원 관리·홈·할 일·학생 통합 보기에서 함께 사용
+     지원 일정 공용 계산 — 지원 관리·홈·학생 통합 보기에서 함께 사용
      지원 한 건의 일정 칸: iv 면접일, an 발표일, rg 등록 마감일, wt 예비번호, nt 메모
      ======================================================== */
   const ApplyDates = (function(){
@@ -64078,7 +64076,7 @@ if (EMBEDDED) {
       setTimeout(function(){ try{ document.body.removeChild(f); }catch(_){ } }, 60000);
     }
 
-    // 홈·할 일에서 지원 일정을 바로 연다
+    // 홈에서 지원 일정을 바로 연다
     function openSchedule(g){ grade=String(g); store.set('bago_apply_grade',grade); curHak=null; mode='sched'; const b=document.querySelector('.nav-item[data-id="apply-track"]'); if(b)b.click(); }
     return { render, openSchedule };
   })();
@@ -64088,7 +64086,7 @@ if (EMBEDDED) {
      여러 모듈의 공용 데이터를 읽어 요약만 보여 주고 바로가기 제공
      ======================================================== */
   /* ========================================================
-     챌린지(영어 듣기·영단어) 공용 통계 헬퍼 — 홈 요약·할 일 연동에서 함께 사용
+     챌린지(영어 듣기·영단어) 공용 통계 헬퍼 — 홈 요약 등에서 함께 사용
      각 모듈과 동일한 산식: 출석률=출석일/전체일, 정답률=Σ맞힌/Σ총(출석·점수 있는 날만)
      ======================================================== */
   const ChallengeStats = (function(){
@@ -64369,149 +64367,6 @@ if (EMBEDDED) {
       grid.innerHTML=h;
       grid.querySelector('[data-sched]').onclick=()=>ApplyTrack.openSchedule(grade);
       grid.querySelectorAll('.db-go[data-go]').forEach(b=>b.onclick=()=>goMenu(b.dataset.go));
-    }
-
-    return { render };
-  })();
-
-  /* ========================================================
-     3학년부 · 할 일 자동 모음 — 챙겨야 할 학생을 자동으로 추려 목록화
-     합격 미등록·지원현황 미입력·기초조사서 미작성·야자 결석 주의를
-     공용 데이터에서 자동 집계. 각 항목 바로가기 제공. (읽기 전용)
-     ======================================================== */
-  const TodoList = (function(){
-    const API='/api/calendar';
-    const PASS=['최초합격','충원합격','등록'];
-    const YAJA_THRESH=3;
-    const CHAL_ABSENT=3;   // 챌린지 결석 주의 기준 횟수
-    let curGroup=null, curItem=null;
-    let grade=(store.get('bago_s360_grade'))||(store.get('bago_attend_grade'))||'3';
-
-    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-    function pad2(n){ return String(n).padStart(2,'0'); }
-    function ymd(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
-    function goMenu(id){ const b=document.querySelector('.nav-item[data-id="'+id+'"]'); if(b)b.click(); }
-
-    function api(params, body){
-      const qs=new URLSearchParams(params||{}).toString();
-      const init = body ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)} : {method:'GET'};
-      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{ const t=await r.text(); let j; try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답 해석 실패'); } if(!r.ok||(j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; });
-    }
-    function kvGet(key){ return api({action:'kv_get',key:key}).then(r=>{ try{ return (r&&r.value)?JSON.parse(r.value):null; }catch(_){ return null; } }); }
-
-    function ensureCss(){
-      if(document.getElementById('td-style'))return;
-      const st=document.createElement('style'); st.id='td-style';
-      st.textContent=`
-      .td{max-width:980px}
-      .td-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:4px 0 14px}
-      .td-seg{display:flex;gap:6px}
-      .td-seg button{padding:7px 15px;border:1px solid var(--panel-border);background:var(--panel-bg);border-radius:999px;cursor:pointer;font-weight:600;color:var(--text-secondary);font-family:inherit}
-      .td-seg button.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
-      .td-sum{margin-left:auto;font-size:.9rem;color:var(--text-secondary)}
-      .td-sum b{color:var(--text-primary);font-size:1.05rem}
-      .td-card{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:14px 16px;margin-bottom:14px}
-      .td-h{display:flex;align-items:center;gap:9px;margin-bottom:10px}
-      .td-h .td-ic{font-size:1.1rem}
-      .td-h b{font-size:.98rem;color:var(--text-primary)}
-      .td-n{min-width:24px;text-align:center;padding:1px 9px;border-radius:999px;background:var(--panel-border);color:var(--text-secondary);font-size:.82rem;font-weight:700}
-      .td-n.on{background:rgba(229,72,77,.16);color:#e5484d}
-      .td-go{margin-left:auto;font-size:.82rem;font-weight:600;color:var(--accent-primary);background:transparent;border:0;cursor:pointer;font-family:inherit}
-      .td-go:hover{text-decoration:underline}
-      .td-chips{display:flex;flex-wrap:wrap;gap:7px}
-      .td-chip{padding:5px 11px;border-radius:999px;background:var(--accent-soft, rgba(99,102,241,.1));color:var(--text-primary);font-size:.83rem;border:1px solid var(--panel-border)}
-      .td-chip em{font-style:normal;color:var(--text-muted);font-size:.78rem}
-      .td-ok{color:var(--text-muted);font-size:.86rem}
-      .td-lock{color:var(--text-muted);font-size:.86rem;line-height:1.5}
-      .td-muted{color:var(--text-muted);font-size:.86rem}
-      `;
-      document.head.appendChild(st);
-    }
-
-    function render(group,item){
-      curGroup=group; curItem=item; ensureCss();
-      content.classList.remove('frame-mode');
-      content.innerHTML=
-        '<div class="crumb">업무 · '+esc(group.group)+'</div>'+
-        '<h1 class="page-title">'+esc(item.name)+'</h1>'+
-        '<p class="page-desc">'+esc(item.desc||'')+'</p>'+
-        '<div class="td">'+
-          '<div class="td-top">'+
-            '<div class="td-seg" id="td-seg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
-            '<div class="td-sum" id="td-sum"></div>'+
-          '</div>'+
-          '<div id="td-body"><div class="td-muted">불러오는 중…</div></div>'+
-        '</div>';
-      markSeg();
-      [...document.querySelectorAll('#td-seg button')].forEach(b=>b.onclick=()=>{ if(b.dataset.g===grade)return; grade=b.dataset.g; store.set('bago_s360_grade',grade); markSeg(); load(); });
-      load();
-    }
-    function markSeg(){ [...document.querySelectorAll('#td-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
-
-    function load(){
-      const g=grade;
-      const body=document.getElementById('td-body'); if(body)body.innerHTML='<div class="td-muted">불러오는 중…</div>';
-      Promise.all([
-        Roster.getStudents(g).catch(()=>[]),
-        kvGet('apply_'+g).catch(()=>null),
-        kvGet('yaja_attend_'+g).catch(()=>null),
-        kvGet('listening_'+g).catch(()=>null),
-        kvGet('vocab_'+g).catch(()=>null)
-      ]).then(([roster,apply,yaja,listening,vocab])=>{
-        if(g!==grade)return;
-        let gicho=null; try{ gicho=GichoSurvey.getUnlocked(); }catch(_){ }
-        draw(roster||[], apply||{}, yaja||{}, gicho, {listening:listening,vocab:vocab});
-      });
-    }
-
-    function draw(roster, apply, yaja, gicho, chal){
-      const body=document.getElementById('td-body'); if(!body)return;
-      chal=chal||{};
-      const byHak={}; roster.forEach(s=>{ byHak[String(s.hak)]=s; });
-      function chip(s, extra){ return '<span class="td-chip">'+esc((s.ban?s.ban+'반 ':'')+(s.no?s.no+'번 ':'')+(s.name||'(이름없음)'))+(extra?' <em>'+esc(extra)+'</em>':'')+'</span>'; }
-
-      // 1) 합격했는데 미등록
-      const unreg=[];
-      roster.forEach(s=>{ const a=apply[String(s.hak)]; if(!a)return; const es=(a.susi||[]).concat(a.jeongsi||[]); const pass=es.filter(e=>PASS.indexOf(e.result)>=0); const reg=es.some(e=>e.result==='등록'); if(pass.length && !reg) unreg.push({s:s, univs:pass.filter(e=>e.univ).map(e=>{ const n=ApplyDates.diff(e.rg); return e.univ+(n==null?'':'(마감 '+ApplyDates.dd(n)+')'); }), due:Math.min(...pass.map(e=>{ const n=ApplyDates.diff(e.rg); return n==null?9999:n; }))}); });
-      unreg.sort((a,b)=>a.due-b.due);   // 등록 마감이 급한 학생부터
-      // 면접·발표 3일 이내이거나, 발표일이 지났는데 결과가 없는 지원(등록 마감은 위 항목에 표시)
-      const soon=ApplyDates.collect(roster,apply).events.filter(e=>e.k!=='rg'&&(e.over||e.n<=3));
-      // 2) 지원현황 미입력
-      const noApply=roster.filter(s=>{ const a=apply[String(s.hak)]; return !(a && (a.susi||[]).concat(a.jeongsi||[]).some(e=>e.univ)); });
-      // 3) 기초조사서 미작성
-      let gichoMissing=null, gichoLocked=(gicho===null);
-      if(!gichoLocked)gichoMissing=roster.filter(s=>!gicho.some(x=>Roster.sameHak(x.hakbun,s.hak)));
-      // 4) 야자 결석 주의(이번 달)
-      const mon=ymd(new Date()).slice(0,7); const studs=(yaja&&yaja.students)||[]; const att=(yaja&&yaja.att)||{};
-      const badY=studs.map(s=>{ let X=0; Object.keys(att).forEach(ds=>{ if(ds.slice(0,7)===mon && att[ds] && att[ds][s.id]==='X')X++; }); return {s:(byHak[String(s.hak)]||{name:s.name}), X:X}; }).filter(o=>o.X>=YAJA_THRESH).sort((a,b)=>b.X-a.X);
-
-      // 5) 챌린지 결석 주의('결석'으로 입력한 날만 셈 — 미입력은 제외)
-      const chalBad=[];
-      ChallengeStats.DEFS.forEach(d=>{ const st=ChallengeStats.statsOf(chal[d.key]); st.per.forEach(p=>{ if(p.nDates>0 && p.absent>=CHAL_ABSENT){ const s=byHak[String(p.hak)]||{name:p.name,ban:p.ban,no:p.no}; chalBad.push({s:s, label:d.label, menu:d.menu, absent:p.absent}); } }); });
-      chalBad.sort((a,b)=>b.absent-a.absent);
-
-      const total=unreg.length+soon.length+noApply.length+(gichoMissing?gichoMissing.length:0)+badY.length+chalBad.length;
-      const sum=document.getElementById('td-sum'); if(sum) sum.innerHTML=total? ('확인할 일 <b>'+total+'</b>건') : '<b>모두 정리됨</b> 🎉';
-
-      function card(ic,title,count,go,goLabel,inner){ return '<div class="td-card"><div class="td-h"><span class="td-ic">'+ic+'</span><b>'+title+'</b><span class="td-n'+(count?' on':'')+'">'+count+'</span>'+(go?'<button class="td-go" data-go="'+go+'">'+goLabel+' ›</button>':'')+'</div><div class="td-body">'+inner+'</div></div>'; }
-
-      let h='';
-      h+=card('🎓','합격했는데 미등록', unreg.length, 'apply-track', '지원 관리',
-        unreg.length? '<div class="td-chips">'+unreg.map(o=>chip(o.s, o.univs.join('·'))).join('')+'</div>' : '<div class="td-ok">합격 후 미등록 상태인 학생이 없습니다. 👍</div>');
-      h+=card('⏰','면접·발표 임박 / 결과 미입력', soon.length, '__sched', '지원 일정',
-        soon.length? '<div class="td-chips">'+soon.map(e=>chip(e.s, e.x.univ+' '+e.label+' '+ApplyDates.dd(e.n))).join('')+'</div>' : '<div class="td-ok">3일 안의 면접·발표와 결과 미입력이 없습니다. 👍</div>');
-      h+=card('📋','지원현황 미입력', noApply.length, 'apply-track', '지원 입력',
-        noApply.length? '<div class="td-chips">'+noApply.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 지원현황이 입력되어 있습니다. 👍</div>');
-      h+=card('📝','기초조사서 미작성', gichoLocked?'🔒':gichoMissing.length, 'gicho-survey', '기초 조사서',
-        gichoLocked? '<div class="td-lock">기초조사서가 잠겨 있어 미작성자를 확인할 수 없습니다. 「기초 조사서」에서 비밀번호로 연 뒤 다시 보세요.</div>'
-          : (gichoMissing.length? '<div class="td-chips">'+gichoMissing.map(s=>chip(s)).join('')+'</div>' : '<div class="td-ok">모든 학생의 기초조사서가 작성되어 있습니다. 👍</div>'));
-      h+=card('🌙','야자 결석 주의 (이번 달 '+YAJA_THRESH+'회↑)', badY.length, 'yaja-attend', '야자 출석부',
-        badY.length? '<div class="td-chips">'+badY.map(o=>chip(o.s, '결석 '+o.X)).join('')+'</div>' : '<div class="td-ok">결석 '+YAJA_THRESH+'회 이상 학생이 없습니다. 👍</div>');
-      h+=card('🎧','챌린지 결석 주의 (결석 '+CHAL_ABSENT+'회↑)', chalBad.length, chalBad.length?chalBad[0].menu:'listening', (chalBad.length?chalBad[0].label:'영어 듣기')+' 챌린지',
-        chalBad.length? '<div class="td-chips">'+chalBad.map(o=>chip(o.s, o.label+' 결석 '+o.absent)).join('')+'</div>' : '<div class="td-ok">챌린지에서 '+CHAL_ABSENT+'회 이상 결석으로 입력된 학생이 없습니다. 👍</div>');
-
-      body.innerHTML=h;
-      body.querySelectorAll('.td-go[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='__sched'?ApplyTrack.openSchedule(grade):goMenu(b.dataset.go));
     }
 
     return { render };
