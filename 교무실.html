@@ -58524,7 +58524,9 @@ if (EMBEDDED) {
       { id:'as-timetable', name:'방과후 시간표 확인하기', desc:'학년별 방과후 시간표를 봅니다. 1·2학년은 월~금 8~11교시, 3학년은 토요일(1~6교시)까지. 엑셀·구글시트를 올려 강좌를 채우고, 강좌 칸을 누르면 수강생 출석부가 열립니다.' },
       { id:'as-attend', name:'출석부 확인하기', desc:'학년별·교과(강좌)별로 방과후 출석부를 모아 봅니다. 강좌를 누르면 그 강좌의 출석부가 바로 열립니다.' },
     ]},
-    { key:'media',     group:'정보방송', icon:'📡', items:[] },
+    { key:'media',     group:'정보방송', icon:'📡', items:[
+      { id:'accounts', name:'학생 계정 확인', desc:'학생의 AIEP 아이디와 비밀번호를 찾아봅니다. 접근 비밀번호를 아는 선생님만 볼 수 있습니다.' },
+    ]},
     { key:'character', group:'인성인권', icon:'🤝', items:[] },
     { key:'regulations', group:'각종 규정 확인하기', icon:'📋',
       direct:{ id:'regulations', name:'각종 규정 확인하기', desc:'학업성적관리 시행지침 등 학교 규정·지침 문서(.hwpx·.pdf)를 올려 보관하고, 미리보기와 다운로드를 제공합니다.' } },
@@ -58648,6 +58650,7 @@ if (EMBEDDED) {
       if(/^counsel_/.test(key)) return ['counsel'];
       if(/^s360_notes_/.test(key)) return ['student360','counsel'];
       if(key==='gicho_survey_v1') return ['gicho-survey'];
+      if(key==='student_accounts_v1') return ['accounts'];
       if(key==='academic_schedule') return ['schedule'];
       if(key==='curriculum') return ['curr-student'];
       if(key==='events') return ['__workcal'];   // 학년부 일정(업무 홈 캘린더)
@@ -58779,6 +58782,7 @@ if (EMBEDDED) {
     if(item.id==='counsel'){ CounselSchedule.render(group,item); return; }
     if(item.id==='attend-report'){ AttendReport.render(group,item); return; }
     if(item.id==='apply-track'){ ApplyTrack.render(group,item); return; }
+    if(item.id==='accounts'){ StudentAccounts.render(group,item); return; }
     if(item.id==='backup'){ BackupRestore.render(group,item); return; }
     if(item.id==='new-year'){ NewYear.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
@@ -64591,6 +64595,209 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
+     정보방송 · 학생 계정 확인 (개인정보 — 접근 비밀번호로 AES-GCM 암호화 저장)
+     엑셀은 브라우저에서 읽고 암호화해 '암호문'만 서버(kv)에 저장한다.
+     키는 접근 비밀번호에서 PBKDF2로 만들어 메모리에만 두고, 이 기기에도 내용을 남기지 않는다.
+     ======================================================== */
+  const StudentAccounts = (function(){
+    const API='/api/calendar', KEY='student_accounts_v1', ITER=600000, MINPW=8, IDLE=10*60*1000;
+    let group0=null, item0=null, key=null, model=null, pending=null, busy=false, last=0;
+    let grade='1', ban='', query='', showPw=false;
+    const te=new TextEncoder(), td=new TextDecoder(), $=id=>document.getElementById(id);
+    const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const num=x=>{ const n=parseInt(x,10); return isNaN(n)?99999:n; };
+    const blank=()=>({grades:{}});
+
+    /* ---- 엑셀 → {학년:[{ban,no,name,id,pw}]} ---- */
+    function parseBook(buf,fname){
+      const wb=XLSX.read(buf,{type:'array'}), out={}, clean=v=>String(v==null?'':v).trim(), head=v=>clean(v).replace(/\s/g,'');
+      let found=false, skipped=0;
+      wb.SheetNames.forEach(n=>{
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+        const h=rows.slice(0,15).findIndex(r=>{ const c=r.map(head); return c.includes('이름')&&c.includes('아이디')&&c.includes('비밀번호'); });
+        if(h<0)return; found=true;
+        const c=rows[h].map(head), at=k=>c.indexOf(k), G=at('학년'), B=at('반'), N=at('번호'), M=at('이름'), I=at('아이디'), P=at('비밀번호');
+        const cell=(r,i)=>i<0?'':clean(r[i]), body=rows.slice(h+1).filter(r=>r.some(v=>clean(v)));
+        const gOf=v=>(String(v).match(/[123]/)||[''])[0], cnt={};
+        body.forEach(r=>{ const g=gOf(cell(r,G)); if(g)cnt[g]=(cnt[g]||0)+1; });
+        // 학년 칸이 빈 줄은 그 파일의 다른 학생과 같은 학년으로 본다
+        const main=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||(String(fname||'').match(/([123])\s*학년/)||[])[1]||'';
+        body.forEach(r=>{ const g=gOf(cell(r,G))||main, id=cell(r,I), name=cell(r,M); if(!g||!id||!name){ skipped++; return; }
+          const l=out[g]=out[g]||[]; if(l.some(x=>x.id===id)){ skipped++; return; }
+          l.push({ban:cell(r,B).replace(/\D/g,''),no:cell(r,N).replace(/\D/g,''),name:name,id:id,pw:cell(r,P)}); });
+      });
+      if(!found)throw new Error('‘이름·아이디·비밀번호’ 제목 줄이 없습니다.');
+      if(!Object.keys(out).length)throw new Error('읽을 수 있는 계정이 없습니다.');
+      return {grades:out,skipped:skipped};
+    }
+
+    /* ---- 암호화 ---- */
+    function b64(buf){ let s=''; new Uint8Array(buf).forEach(x=>{ s+=String.fromCharCode(x); }); return btoa(s); }
+    const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+    async function makeKey(pw,salt){
+      const base=await crypto.subtle.importKey('raw',te.encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);
+      return { salt:b64(salt), k:await crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']) };
+    }
+    async function seal(ky,obj){ const iv=crypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({v:1,salt:ky.salt,iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},ky.k,te.encode(JSON.stringify(obj))))}); }
+    async function unseal(ky,box){ return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},ky.k,unb64(box.ct)))); }   // 비밀번호가 다르면 여기서 실패한다
+
+    /* ---- 서버 ---- */
+    async function call(params,body){
+      const r=await fetch(API+'?'+new URLSearchParams(params), body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{method:'GET'});
+      let j; try{ j=JSON.parse(await r.text()); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+      if(j&&j.conflict)return j;
+      if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||('HTTP '+r.status));
+      return j;
+    }
+    async function read(){
+      const j=await call({action:'kv_get',key:KEY});
+      if(!('value' in j))throw new Error('서버 응답에 데이터가 없습니다.');
+      let box=null; if(j.value){ try{ box=JSON.parse(j.value); }catch(_){ throw new Error('저장된 데이터를 읽을 수 없습니다.'); } }
+      return {box:box,rev:j.cas?(+j.updated||0):null};
+    }
+    // 읽은 뒤 다른 저장이 있었으면 false
+    async function write(value,rev){ const b={action:'kv_set',key:KEY,value:value}; if(rev!=null)b.ifUpdated=rev; return !(await call({},b)).conflict; }
+    async function change(fn){
+      if(window.__DEMO){ fn(model); return; }
+      const ky=key;
+      for(let n=0;n<6;n++){
+        const cur=await read(); let m;
+        if(!cur.box||cur.box.salt!==ky.salt)throw new Error('접근 비밀번호가 새로 설정되었습니다. 잠근 뒤 새 비밀번호로 다시 열어 주세요.');
+        m=await unseal(ky,cur.box); fn(m);
+        if(await write(await seal(ky,m),cur.rev)){ if(key===ky)model=m; return; }
+      }
+      throw new Error('다른 저장이 계속 겹치고 있습니다. 잠시 후 다시 시도해 주세요.');
+    }
+
+    /* ---- 화면 ---- */
+    function css(){
+      if($('ac-style'))return; const st=document.createElement('style'); st.id='ac-style';
+      st.textContent=`
+      .ac{max-width:980px;color:var(--text-primary)}
+      .ac button,.ac input{font:inherit}
+      .ac-btn{padding:.5rem .95rem;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font-size:.88rem!important;font-weight:600!important;cursor:pointer}
+      .ac-btn:hover{background:var(--card-hover)}.ac-btn.pri{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}.ac-btn:disabled{opacity:.6;cursor:default}
+      .ac-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}.ac-sp{flex:1}
+      .ac-chip{padding:.4rem .85rem;border:1px solid var(--panel-border);border-radius:999px;background:var(--panel-bg);color:var(--text-primary);font-size:.88rem!important;font-weight:600!important;cursor:pointer}
+      .ac-chip.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .ac-in{padding:.55rem .75rem;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font-size:.9rem!important;min-width:0}
+      #ac-q{flex:1 1 200px;max-width:320px}
+      .ac-tb{overflow-x:auto;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg)}
+      .ac-tb table{width:100%;border-collapse:collapse;font-size:.9rem}
+      .ac-tb th,.ac-tb td{padding:7px 14px;border-bottom:1px solid var(--panel-border);text-align:left;white-space:nowrap}
+      .ac-tb tr:last-child td{border-bottom:0}.ac-tb th{background:var(--soft-surface);color:var(--text-secondary);font-size:.8rem}
+      .ac-cp{margin-left:8px;padding:2px 9px;border:1px solid var(--panel-border);border-radius:7px;background:transparent;color:var(--text-secondary);font-size:.78rem!important;cursor:pointer}
+      .ac-cp:hover{background:var(--card-hover)}
+      .ac-tb code{font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+      .ac-note{color:var(--text-secondary);font-size:.86rem;line-height:1.6;margin:0 0 10px}.ac-err{color:#dc2626;font-size:.88rem;min-height:1.3em;margin:4px 0}
+      .ac-box{border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg);padding:18px 20px;margin:0 0 14px}
+      .ac-box ul{margin:6px 0 12px;padding-left:20px;line-height:1.7;font-size:.92rem}
+      .ac-lock{max-width:430px;margin:1.6rem auto;text-align:center}.ac-lock h3{margin:.3rem 0 .6rem}
+      .ac-lock .ac-in{display:block;width:100%;box-sizing:border-box;margin:0 0 8px}.ac-lock .ac-btn.pri{width:100%}
+      .ac-link{margin-top:12px;border:0;background:none;color:var(--text-secondary);font-size:.84rem!important;text-decoration:underline;cursor:pointer}
+      `;
+      document.head.appendChild(st);
+    }
+    const here=()=>!!$('ac-root');   // 다른 메뉴로 옮겨 갔으면 화면을 건드리지 않는다
+    function shell(inner){
+      content.classList.remove('frame-mode');
+      content.innerHTML='<div class="crumb">업무 · '+esc(group0.group)+'</div><h1 class="page-title">'+esc(item0.name)+'</h1><p class="page-desc">'+esc(item0.desc||'')+'</p><div class="ac" id="ac-root">'+inner+'</div>';
+    }
+    const err=t=>{ const e=$('ac-err'); if(e)e.textContent=t||''; };
+
+    async function render(group,item){
+      group0=group; item0=item; css(); pending=null; query=''; ban=''; showPw=false;
+      if(window.__DEMO){ if(!model)model=demo(); key=key||{}; last=Date.now(); app(); return; }
+      shell('<p class="ac-note">불러오는 중…</p>');
+      if(!(window.crypto&&crypto.subtle)){ shell('<p class="ac-err">보안 연결(HTTPS)에서만 쓸 수 있습니다. 주소를 확인해 주세요.</p>'); return; }
+      let cur; try{ cur=await read(); }
+      catch(e){ if(here()){ shell('<p class="ac-err">불러오지 못했습니다: '+esc(e.message)+'</p><button class="ac-btn" id="ac-retry">다시 시도</button>'); $('ac-retry').onclick=()=>render(group,item); } return; }
+      if(!here())return;
+      if(!cur.box){ key=null; model=null; setup(false); return; }
+      if(key){ try{ model=await unseal(key,cur.box); if(here())app(); return; }catch(_){ key=null; model=null; if(!here())return; } }
+      unlock();
+    }
+
+    function unlock(note){
+      shell('<div class="ac-box ac-lock"><h3>🔒 접근 비밀번호 입력</h3><p class="ac-note">'+esc(note||'학생 계정은 암호화되어 있습니다. 접근 비밀번호를 입력하세요.')+'</p><form id="ac-f"><input class="ac-in" type="password" id="ac-pw" autocomplete="off" placeholder="접근 비밀번호" aria-label="접근 비밀번호"><div class="ac-err" id="ac-err" role="alert"></div><button class="ac-btn pri">열기</button></form><button class="ac-link" id="ac-forgot">비밀번호를 잊었어요</button></div>');
+      $('ac-pw').focus(); $('ac-forgot').onclick=()=>setup(true);
+      $('ac-f').onsubmit=async e=>{ e.preventDefault(); if(busy)return; const pw=$('ac-pw').value; if(!pw){ err('비밀번호를 입력하세요.'); return; }
+        busy=true; err('확인 중…');
+        try{ const cur=await read(); if(!cur.box){ if(here())setup(false); return; }
+          const ky=await makeKey(pw,unb64(cur.box.salt)); let m=null; try{ m=await unseal(ky,cur.box); }catch(_){ }
+          if(!here())return;
+          if(!m){ err('비밀번호가 올바르지 않습니다.'); return; }
+          key=ky; model=m; last=Date.now(); app();
+        }catch(x){ err('열지 못했습니다: '+x.message); } finally{ busy=false; } };
+    }
+    // reset: 비밀번호를 잊어 처음부터 다시 시작(저장된 계정은 지워진다)
+    function setup(reset){
+      shell('<div class="ac-box ac-lock"><h3>🔐 '+(reset?'새 비밀번호로 다시 시작':'접근 비밀번호 정하기')+'</h3><p class="ac-note">'+(reset?'<b>저장된 학생 계정이 모두 지워집니다.</b> 새 비밀번호를 정한 뒤 엑셀 파일을 다시 올려야 합니다.':'이 비밀번호로 학생 계정을 암호화합니다. 계정을 볼 선생님들께만 알려 주세요.')+' 교무실 접속 비밀번호와 다르게 정하세요.</p><form id="ac-f"><input class="ac-in" type="password" id="ac-p1" autocomplete="new-password" placeholder="비밀번호 ('+MINPW+'자 이상)" aria-label="새 비밀번호"><input class="ac-in" type="password" id="ac-p2" autocomplete="new-password" placeholder="비밀번호 확인" aria-label="비밀번호 확인"><div class="ac-err" id="ac-err" role="alert"></div><button class="ac-btn pri">'+(reset?'계정을 지우고 다시 시작':'정하고 시작')+'</button></form>'+(reset?'<button class="ac-link" id="ac-back">돌아가기</button>':'')+'</div>');
+      $('ac-p1').focus(); if(reset)$('ac-back').onclick=()=>unlock();
+      $('ac-f').onsubmit=async e=>{ e.preventDefault(); if(busy)return; const a=$('ac-p1').value, b=$('ac-p2').value;
+        if(a.length<MINPW){ err('비밀번호는 '+MINPW+'자 이상이어야 합니다.'); return; } if(a!==b){ err('두 비밀번호가 다릅니다.'); return; }
+        busy=true; err('설정 중…');
+        try{ const cur=await read(); if(cur.box&&!reset){ if(here())unlock('다른 선생님이 먼저 비밀번호를 정했습니다. 그 비밀번호를 입력하세요.'); return; }
+          const ky=await makeKey(a,crypto.getRandomValues(new Uint8Array(16))), m=blank();
+          if(!await write(await seal(ky,m),cur.rev))throw new Error('다른 선생님이 같은 때에 저장했습니다. 메뉴를 다시 열어 주세요.');
+          key=ky; model=m; last=Date.now(); if(here())app();
+        }catch(x){ err('설정하지 못했습니다: '+x.message); } finally{ busy=false; } };
+    }
+    function lock(note){ key=null; model=null; pending=null; showPw=false; query=''; if(here())unlock(note); }
+    ['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{ last=Date.now(); },true));
+    setInterval(()=>{ if(key&&!window.__DEMO&&!busy&&Date.now()-last>IDLE)lock('10분 동안 쓰지 않아 잠갔습니다. 접근 비밀번호를 입력하세요.'); },15000);
+
+    const list=()=>((model.grades[grade]||{}).list||[]);
+    function app(){
+      const had=Object.keys(model.grades);
+      if(had.length&&!had.includes(grade))grade=had.sort()[0];
+      shell('<div class="ac-row">'+['1','2','3'].map(g=>'<button class="ac-chip'+(g===grade?' on':'')+'" data-g="'+g+'">'+g+'학년</button>').join('')+'<span class="ac-sp"></span><button class="ac-btn" id="ac-up">엑셀 올리기</button><button class="ac-btn" id="ac-lock">🔒 잠그기</button><input type="file" id="ac-file" accept=".xlsx,.xls" multiple hidden></div><div class="ac-err" id="ac-err" role="alert"></div><div id="ac-body"></div>');
+      document.querySelectorAll('#ac-root [data-g]').forEach(b=>b.onclick=()=>{ grade=b.dataset.g; ban=''; pending=null; app(); });
+      $('ac-up').onclick=()=>$('ac-file').click(); $('ac-lock').onclick=()=>{ if(window.__DEMO){ err('체험 모드에서는 잠그지 않습니다.'); return; } lock(); };
+      $('ac-file').onchange=e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length)pick(f); };
+      if(pending)preview(); else table();
+    }
+    function table(){
+      const all=list(), info=model.grades[grade], bans=[...new Set(all.map(s=>s.ban).filter(Boolean))].sort((a,b)=>num(a)-num(b));
+      if(!all.length){ $('ac-body').innerHTML='<div class="ac-box"><b>'+grade+'학년 계정이 없습니다.</b><p class="ac-note" style="margin:6px 0 0">위의 ‘엑셀 올리기’로 학생 계정 파일을 올려 주세요. 여러 학년 파일을 한꺼번에 골라도 됩니다.</p></div>'; return; }
+      $('ac-body').innerHTML='<div class="ac-row">'+[''].concat(bans).map(b=>'<button class="ac-chip'+(b===ban?' on':'')+'" data-b="'+esc(b)+'">'+(b?esc(b)+'반':'전체')+'</button>').join('')+'</div><div class="ac-row"><input class="ac-in" id="ac-q" placeholder="이름·학번·아이디 검색" aria-label="학생 계정 검색" autocomplete="off"><span class="ac-note" id="ac-n" style="margin:0"></span><span class="ac-sp"></span><button class="ac-btn" id="ac-show"></button></div><div class="ac-tb"><table><thead><tr><th>학번</th><th>이름</th><th>아이디</th><th>비밀번호</th></tr></thead><tbody id="ac-rows"></tbody></table></div><p class="ac-note" style="margin-top:10px">'+esc(info.at||'')+'에 올린 파일 기준입니다. 학생이 비밀번호를 바꿨다면 여기 적힌 것과 다를 수 있습니다.</p>';
+      document.querySelectorAll('#ac-root [data-b]').forEach(b=>b.onclick=()=>{ ban=b.dataset.b; table(); });
+      $('ac-q').value=query; $('ac-q').oninput=e=>{ query=e.target.value; rows(); };
+      $('ac-show').onclick=()=>{ showPw=!showPw; rows(); };
+      rows();
+    }
+    const hakOf=s=>s.ban&&s.no?Roster.makeHak(grade,s.ban,s.no):'';
+    function rows(){
+      const q=query.trim().toLowerCase();
+      const l=list().filter(s=>(!ban||s.ban===ban)&&(!q||[s.name,s.id,hakOf(s)].some(v=>v.toLowerCase().includes(q)))).sort((a,b)=>num(a.ban)-num(b.ban)||num(a.no)-num(b.no)||a.name.localeCompare(b.name,'ko'));
+      $('ac-n').textContent=l.length+'명'; $('ac-show').textContent=showPw?'비밀번호 숨기기':'비밀번호 보기';
+      $('ac-rows').innerHTML=l.map((s,i)=>'<tr><td>'+(esc(hakOf(s))||'<span class="ac-note">반·번호 없음</span>')+'</td><td>'+esc(s.name)+'</td><td><code>'+esc(s.id)+'</code><button class="ac-cp" data-i="'+i+'" data-f="id">복사</button></td><td>'+(s.pw?'<code>'+(showPw?esc(s.pw):'••••••••')+'</code><button class="ac-cp" data-i="'+i+'" data-f="pw">복사</button>':'-')+'</td></tr>').join('')||'<tr><td colspan="4">찾는 학생이 없습니다.</td></tr>';
+      $('ac-rows').querySelectorAll('.ac-cp').forEach(b=>b.onclick=()=>{ navigator.clipboard.writeText(l[+b.dataset.i][b.dataset.f]).then(()=>{ b.textContent='복사됨'; setTimeout(()=>{ b.textContent='복사'; },1200); },()=>err('복사하지 못했습니다. ‘비밀번호 보기’를 누른 뒤 직접 복사해 주세요.')); });
+    }
+    async function pick(files){
+      const got={}, bad=[]; let skipped=0;
+      for(const f of files){ try{ const r=parseBook(new Uint8Array(await f.arrayBuffer()),f.name); skipped+=r.skipped;
+        Object.keys(r.grades).forEach(g=>{ const l=got[g]=got[g]||[]; r.grades[g].forEach(s=>{ if(!l.some(x=>x.id===s.id))l.push(s); }); });
+      }catch(e){ bad.push(f.name+': '+e.message); } }
+      if(!here()||!key)return;
+      pending=Object.keys(got).length?{grades:got,skipped:skipped}:null; app(); err(bad.join(' / '));
+    }
+    function preview(){
+      const gs=Object.keys(pending.grades).sort();
+      $('ac-body').innerHTML='<div class="ac-box"><b>이대로 저장할까요?</b><ul>'+gs.map(g=>{ const l=pending.grades[g], old=model.grades[g], no=l.filter(s=>!s.ban||!s.no).length; return '<li><b>'+g+'학년 '+l.length+'명</b>'+(no?' (반·번호 없음 '+no+'명)':'')+(old?' — 지금 저장된 '+old.list.length+'명을 이 명단으로 바꿉니다':'')+'</li>'; }).join('')+(pending.skipped?'<li>이름이나 아이디가 없거나 겹치는 '+pending.skipped+'줄은 뺐습니다.</li>':'')+'</ul><div class="ac-row" style="margin:0"><button class="ac-btn pri" id="ac-save">암호화해서 저장</button><button class="ac-btn" id="ac-no">취소</button></div></div>';
+      $('ac-no').onclick=()=>{ pending=null; app(); };
+      $('ac-save').onclick=async()=>{ if(busy)return; busy=true; $('ac-save').disabled=true; $('ac-save').textContent='저장 중…'; const p=pending, t=new Date(), at=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+        try{ await change(m=>{ gs.forEach(g=>{ m.grades[g]={at:at,list:p.grades[g]}; }); }); pending=null; grade=gs[0]; ban=''; if(here()&&key)app(); }
+        catch(e){ if(here()&&key){ app(); err('저장하지 못했습니다: '+e.message); } } finally{ busy=false; } };
+    }
+    function demo(){
+      const mk=a=>({at:'2026-03-10',list:a.map((x,i)=>({ban:x[0],no:x[1],name:x[2],id:'demo'+x[3]+'@example.com',pw:'Demo-pass'+(i+1)}))});
+      return {grades:{'1':mk([['1','1','한지우','101'],['1','2','오세훈','102'],['2','1','신유나','121']]),'2':mk([['1','1','임도현','201'],['2','1','조민서','221']]),'3':mk([['1','1','김하늘','301'],['1','2','이준서','302'],['1','3','박서연','303'],['2','1','강도윤','321']])}};
+    }
+    return { render, parseBook };
+  })();
+
+  /* ========================================================
      3학년부 · 데이터 백업/복원 — 모든 공용 데이터를 파일로 내보내고 되돌리기
      공용 kv 키를 그대로 읽고(kv_get) 되쓴다(kv_set). 백엔드 변경 없음.
      ======================================================== */
@@ -64601,6 +64808,7 @@ if (EMBEDDED) {
       {k:'yaja_2027',label:'야자 감독배정'},
       {k:'univ_ipgyeol',label:'대학 위치'},
       {k:'gicho_survey_v1',label:'기초 조사서'},
+      {k:'student_accounts_v1',label:'학생 계정'},
       {k:'academic_schedule',label:'대입 주요일정'},
       {k:'curriculum',label:'교육과정'}
     ];
@@ -65052,7 +65260,7 @@ if (EMBEDDED) {
         '<div class="ny-row"><button class="ny-btn" id="ny-reload">새로고침해 새 자료 보기</button></div></div>';
       $('ny-reload').onclick=()=>location.reload();
     }
-    function todoList(){ return '<ol><li><b>1학년</b>: 교무학사 → 명렬표에서 신입생 명단을 가져옵니다.</li><li><b>2·3학년</b>: 반 편성이 나오면 위의 <b>② 반 편성 반영</b>에 새 명단을 올립니다. 그전까지는 작년 학번으로 보입니다.</li><li>열려 있던 다른 선생님 화면은 새로고침해야 합니다.</li><li><b>기초 조사서(설문 응답)</b>은 구글 폼 응답이라 자동으로 비워지지 않습니다. 응답 시트에서 작년 응답을 따로 보관하고 지워 주세요.</li></ol>'; }
+    function todoList(){ return '<ol><li><b>1학년</b>: 교무학사 → 명렬표에서 신입생 명단을 가져옵니다.</li><li><b>2·3학년</b>: 반 편성이 나오면 위의 <b>② 반 편성 반영</b>에 새 명단을 올립니다. 그전까지는 작년 학번으로 보입니다.</li><li><b>학생 계정</b>: 정보방송 → 학생 계정 확인에 새 학년 계정 파일을 올립니다.</li><li>열려 있던 다른 선생님 화면은 새로고침해야 합니다.</li><li><b>기초 조사서(설문 응답)</b>은 구글 폼 응답이라 자동으로 비워지지 않습니다. 응답 시트에서 작년 응답을 따로 보관하고 지워 주세요.</li></ol>'; }
 
     /* ---- ① 전환 ---- */
     function count(p,d){ if(!d)return 0; if(p==='roster'||p==='yaja_attend')return (d.students||[]).filter(s=>hk(s)||nm(s.name)).length; if(p==='listening'||p==='vocab')return (d.students||[]).length; if(p==='as_tt')return Object.keys(d.classes||{}).length; if(p==='tasks')return (d.list||[]).length; if(p==='subjroster')return (d.sections||[]).length; return Object.keys(d).filter(h=>{ const v=d[h]; return Array.isArray(v)?v.length:v&&Object.keys(v).length; }).length; }
@@ -65063,7 +65271,7 @@ if (EMBEDDED) {
         '<ul><li><b>보관</b>: 1·2·3학년의 모든 자료를 연도별로 보관합니다. ‘지난 자료 보기’에서 언제든 볼 수 있습니다.</li>'+
         '<li><b>진급</b>: 1학년 명렬표와 내신을 2학년으로, 2학년은 3학년으로 올립니다.</li>'+
         '<li><b>비우기</b>: 야자·방과후 출석부, 교과별 명렬표, 챌린지, 지원·합불, 정시, 상담 일정, 기초 조사서는 빈 상태로 시작합니다.</li>'+
-        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정은 바꾸지 않습니다.</li></ul>';
+        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정은 바꾸지 않습니다.</li></ul>';
       if(early)h+='<p class="ny-muted">다음 전환은 '+y+'년 12월부터 할 수 있습니다.</p></div>';
       else h+='<div class="ny-row"><label>끝나는 학년도 <select id="ny-from">'+(y?[y]:[g-1,g,g+1]).map(v=>'<option value="'+v+'"'+(v===(y||g)?' selected':'')+'>'+v+'학년도</option>').join('')+'</select></label><b id="ny-to"></b></div>'+
         '<div class="ny-row"><label><input type="checkbox" id="ny-notes"> 1·2학년 상담 기록도 함께 올리기</label></div>'+
