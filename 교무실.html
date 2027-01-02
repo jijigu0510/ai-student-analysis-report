@@ -239,6 +239,9 @@
             var st=mock.filter(function(r){ return r.grade===g2&&r.year===y&&r.month===m&&r.subject===su&&String(r.option||'')===op; })
               .map(function(r){ return {no:r.no,name:r.name,count:r.total,scored:r.total,right:r.raw,rate:r.rate,raw:r.raw,total:r.total,grade5:r.grade5,weakArea:r.weakArea,responses:mkResp(r)}; });
             return J({ok:true, students:st, areas:[]}); }
+          if(action==='deleteAttempts'){ var dk=(bd.students||[]).map(function(x){ return x.no+'|'+x.name; }), before=mock.length;
+            mock=mock.filter(function(r){ return !(r.grade===bd.grade&&r.year===bd.year&&r.month===bd.month&&r.subject===bd.subject&&String(r.option||'')===bd.option&&dk.indexOf(r.no+'|'+r.name)>=0); });
+            return J({ok:true, deleted:before-mock.length}); }
           if(action==='getHistory') return J({ok:true, rows:[]});
           return J({ok:true});
         }
@@ -1523,6 +1526,11 @@ html.dark .mx{
 .mx .mx-dist span{padding:2px 7px; border-radius:6px; background:var(--surface2); font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap}
 .mx .mx-dist span.key{background:var(--ok-soft); color:var(--ok); font-weight:600}
 .mx .mx-dist span.none{color:var(--ink3)}
+.mx table.mx-stu{min-width:620px}
+.mx table.mx-stu th:first-child, .mx table.mx-stu td:first-child{width:34px}
+.mx table.mx-stu td:nth-child(3){white-space:nowrap}
+.mx .mx-miss{display:grid; gap:10px; line-height:1.7}
+.mx .mx-who .mx-miss, .mx .mx-who .mx-miss div{max-width:none}
 .mx .mx-who summary{cursor:pointer; white-space:nowrap}
 .mx .mx-who div{max-width:260px; line-height:1.7}
 .mx footer.sign{
@@ -67052,9 +67060,23 @@ const COACH = {
 "대기의 운동과 순환":["단열 변화와 대기 안정도는 기온 감률 그래프에서 두 선의 기울기 비교로 결정됩니다.","지균풍·경도풍은 작용하는 힘을 화살표로 그려야 방향을 틀리지 않습니다."],
 "행성의 운동":["천구 좌표계는 관측자의 위치와 시간을 함께 그려야 합니다. 적경·적위와 방위각·고도를 구분하세요.","케플러 법칙과 행성의 겉보기 운동은 공전 궤도를 위에서 내려다본 그림으로 정리하세요."],
 "우리 은하와 우주의 구조":["21 cm 수소선과 회전 속도 곡선으로 은하의 구조를 추론하는 문항이 반복됩니다.","허블 법칙과 우주 배경 복사는 우주의 팽창이라는 하나의 흐름으로 묶어 이해하세요."],
+// 고1 3월 학력평가는 중학교 과정이라 영역 이름을 따로 둔다
+"중학 · 수와 연산":["고등학교 수학의 계산 기초입니다. 제곱근·순환소수의 정의를 말로 설명할 수 있는지 먼저 확인하세요.","부호와 분수 계산 실수는 중간 식을 한 줄씩 남기는 습관으로 줄일 수 있습니다."],
+"중학 · 문자와 식":["인수분해와 일차·이차방정식은 고1 다항식·방정식 단원의 출발점입니다. 공식을 보지 않고 다시 써 보세요.","문장제는 구하려는 것을 먼저 문자로 놓고 식을 세운 뒤, 답이 조건에 맞는지 되짚으세요."],
+"중학 · 함수":["일차·이차함수의 기울기, 절편, 꼭짓점을 식에서 바로 읽고 그래프로 그리는 연습을 하세요.","그래프와 도형이 섞인 문항은 점의 좌표를 문자로 놓는 데서 시작합니다."],
+"중학 · 기하":["닮음, 피타고라스 정리, 원주각은 고등학교에서도 그대로 쓰입니다. 그림에 아는 길이와 각을 모두 적으세요.","풀이가 막히면 보조선(수선·평행선·반지름)을 하나 그어 닮은 삼각형을 찾으세요."],
+"중학 · 확률과 통계":["평균·중앙값·최빈값과 분산의 뜻을 구분하고, 표와 그림에서 값을 정확히 읽는 연습을 하세요.","확률은 전체 경우의 수를 먼저 세고, 경우를 빠짐없이 나눴는지 확인하세요."],
+"중학 · 도덕":["통합사회의 행복·정의·평화 단원으로 이어집니다. 제시문에서 주장과 근거를 한 줄로 정리해 보세요."],
+"중학 · 지리":["기후 그래프와 지도에서 지역을 찾는 연습이 통합사회 자연환경·문화권 단원의 바탕이 됩니다."],
+"중학 · 일반사회":["헌법의 기본권, 시장과 경제, 문화 이해 태도의 기본 개념어를 정확히 정의하고 사례에 연결하세요."],
+"중학 · 운동과 에너지":["속력·힘·에너지의 뜻을 구분하고, 그래프의 축과 기울기가 무엇을 나타내는지 먼저 확인하세요."],
+"중학 · 물질":["입자 모형으로 상태 변화와 화학 반응을 그려 보세요. 반응 전후 원자의 수가 같은지가 확인 기준입니다."],
+"중학 · 생명":["소화·순환·호흡·배설을 하나의 흐름으로 연결하고, 가계도는 확실한 유전자형부터 적으세요."],
+"중학 · 지구와 우주":["지권·수권·기권의 층과 달·별의 겉보기 움직임을 직접 그림으로 그려 정리하세요."],
 "기타":["이 문항의 영역이 아직 지정되지 않았습니다. 문제은행에서 영역을 지정하면 더 정확한 진단을 받을 수 있습니다."]
 };
 function coachFor(area){
+  area = String(area||"").replace(/^대수 · /,"수학Ⅰ · ").replace(/^미적분Ⅰ · /,"수학Ⅱ · ");
   if(COACH[area]) return COACH[area];
   const base = String(area||"").replace(/\s*단답$/,"");
   if(base !== area && COACH[base]) return COACH[base].concat(["단답형(주관식) 문항입니다. 답을 구한 뒤 문제가 요구한 형태(자연수·최댓값·서로소인 두 수의 합 등)로 바꿔 썼는지 마지막에 한 번 더 확인하세요."]);
@@ -67073,7 +67095,7 @@ function examFromKey(key, rec){
   const answers = rec.answers;
   let items = expandBlueprint(grade, subject, answers.length, option, year);
   if(!items) return null;
-  if(rec.areas)  items = items.map((it,i)=> rec.areas[i]  ? {...it, area:  rec.areas[i]}  : it);
+  if(rec.areas)  items = items.map((it,i)=> rec.areas[i]  ? {...it, area:  rec.areas[i], topic: rec.areas[i]===it.area ? it.topic : ""}  : it);
   if(rec.topics) items = items.map((it,i)=> rec.topics[i] ? {...it, topic: rec.topics[i]} : it);
   if(rec.forms)  items = items.map((it,i)=> rec.forms[i]  ? {...it, form:  rec.forms[i]}  : it);
   return {grade, year, month, subject, option,
@@ -67396,7 +67418,9 @@ function viewTake(root){
       el("p",{}, def.confident ? "문항별 영역이 청사진에 맞춰 표시됩니다." : "수학은 회차별 배치 차이가 큽니다. 문제은행에서 영역을 조정하면 진단이 정확해집니다.")),
     marchCaveat ? el("div",{class:"notice", style:"margin-bottom:12px"},
       el("b",{},"고1 3월 학력평가는 중학교 과정 범위입니다. "),
-      "표시된 영역은 고등학교 단원 기준이라 실제 시험지와 다를 수 있습니다. 문제은행에서 문항별 영역을 고쳐 저장하세요.") : null,
+      items.some(it=>/^중학 · /.test(it.area||""))
+        ? "문항별 영역도 중학교 단원 기준으로 표시됩니다."
+        : "표시된 영역은 고등학교 단원 기준이라 실제 시험지와 다를 수 있습니다. 문제은행에서 문항별 영역을 고쳐 저장하세요.") : null,
     el("div",{class:"card pad"},
       el("div",{class:"row", style:"margin-bottom:14px"},
         exam && exam.answers.some(x=>x!=null&&x!=="")
@@ -68277,12 +68301,12 @@ function viewClass(root){
   wrap.appendChild(el("div",{class:"card empty"},"집계 불러오는 중…"));
   const reqKey = [p.grade,p.year,p.month,p.subject,p.option||""].join("|");
   const opts = (subjectDef(p.grade, p.subject, p.year)||{}).options || [null], at = {...p};
-  Promise.all(opts.map(o=>callServer("classStats", {grade:at.grade, year:at.year, month:at.month, subject:at.subject, option:o||""})))
-    .then(all=>{
+  Promise.all([Roster.getStudents(at.grade.slice(1)).catch(()=>[]), ...opts.map(o=>callServer("classStats", {grade:at.grade, year:at.year, month:at.month, subject:at.subject, option:o||""}))])
+    .then(([roster, ...all])=>{
       if([S.pick.grade,S.pick.year,S.pick.month,S.pick.subject,S.pick.option||""].join("|") !== reqKey) return; // 선택이 바뀜 → 무시
       const parts = opts.map((o,i)=>{ const exam = S.bank[bulkExamId(at,o)]; return {option:o, exam, students:regrade((all[i]&&all[i].students)||[], exam)}; });
       const i = Math.max(0, opts.indexOf(at.option||null));
-      renderClassBody(wrap, {...all[i], students:parts[i].students, parts, exam:parts[i].exam});
+      renderClassBody(wrap, {...all[i], students:parts[i].students, parts, exam:parts[i].exam, roster:roster||[]});
     })
     .catch(e=>{
       wrap.textContent="";
@@ -68388,25 +68412,170 @@ function renderClassBody(wrap, res){
       el("div",{class:"card pad"}, bars)));
   }
 
-  /* 학생별 결과 */
-  const sorted = list.slice().sort((a,b)=> (b.rate==null?-1:b.rate) - (a.rate==null?-1:a.rate));
-  const tbl = el("table",{class:"tbl"},
-    el("thead",{}, el("tr",{},
-      el("th",{},"학번"), el("th",{},"이름"), el("th",{},"정답률"),
-      el("th",{},"원점수"), el("th",{},"등급"), el("th",{},"약한 영역"))),
-    el("tbody",{}, ...sorted.map(s=>el("tr",{},
-      el("td",{}, s.no||"—"),
-      el("td",{}, s.name||"—"),
-      el("td",{class:"num"}, s.rate==null? "—" : s.rate+"%"),
-      el("td",{class:"num"}, s.raw==null? "—" : (s.raw + (s.total!=null? "/"+s.total : ""))),
-      el("td",{class:"num"}, s.grade5==null? "—" : s.grade5),
-      el("td",{}, s.weakArea||"—")
-    )))
-  );
-  wrap.appendChild(el("section",{class:"block"},
-    el("div",{class:"sec-head"}, el("h2",{},"학생별 결과"), el("p",{},"정답률 높은 순 · "+list.length+"명")),
-    el("div",{class:"card pad scrollx"}, tbl)));
+  const miss = missingSection(res, classBan);
+  if(miss) wrap.appendChild(miss);
+  wrap.appendChild(studentSection(res, list));
 }
+/* ============================================================
+   13-3. 답안 없는 학생 · 학생별 결과 · 개인별 결과지
+   ============================================================ */
+const sKey = s=>String(s.no||"").trim()+"|"+String(s.name||"").trim();
+const CORE = ["국어","수학","영어","한국사","통합사회","통합과학"];
+/* 명렬표와 응시 기록을 맞춰 본다. parts는 선택과목별 기록 전부 */
+function compareRoster(roster, parts){
+  const nm = s=>String(s||"").replace(/\s/g,""), recs = parts.flatMap(pt=>pt.students.map(s=>({s, opt:pt.option})));
+  const hit = (r,x)=> Roster.sameHak(r.hak, x.s.no) && nm(r.name)===nm(x.s.name);
+  const people = (roster||[]).filter(r=>r.hak&&r.name);
+  const missing = people.filter(r=>!recs.some(x=>hit(r,x)));
+  const odd = {}, n = {};
+  if(people.length) recs.forEach(x=>{ if(!people.some(r=>hit(r,x))) odd[sKey(x.s)]=1; });
+  recs.forEach(x=>{ const k=sKey(x.s); (n[k]=n[k]||[]).push(x.opt); });
+  const twice = {}; Object.keys(n).forEach(k=>{ if(n[k].length>1) twice[k]=n[k]; });
+  return {missing, odd, twice, total:people.length};
+}
+function missingSection(res, ban){
+  const exam = res.exam, p = S.pick;
+  if(p.year!==schoolYearNow()) return null;                                  // 지난 학년도는 지금 명렬표와 학생이 다르다
+  const box = el("section",{class:"block"}, el("div",{class:"sec-head"}, el("h2",{},"답안이 없는 학생"),
+    exam && exam.option ? el("p",{},"선택과목을 모두 합쳐서 확인합니다") : null));
+  const c = compareRoster(res.roster, res.parts);
+  if(!c.total){ box.appendChild(el("div",{class:"card pad"}, el("div",{class:"notice"},"명렬표를 불러오지 못했거나 비어 있어 확인하지 못했습니다."))); return box; }
+  const want = c.missing.filter(r=>ban==="전체"||banOf(String(r.hak))===ban), by = {}, size = {};
+  res.roster.forEach(r=>{ if(r.hak&&r.name){ const b=banOf(String(r.hak)); size[b]=(size[b]||0)+1; } });
+  want.forEach(r=>{ const b=banOf(String(r.hak)); (by[b]=by[b]||[]).push(r); });
+  const body = el("div",{class:"card pad"}); box.appendChild(body);
+  if(!want.length){ body.appendChild(el("p",{style:"margin:0"},"모든 학생의 답안이 있습니다.")); return box; }
+  const list = el("div",{class:"mx-miss"}, ...Object.keys(by).sort((a,b)=>Number(a)-Number(b)).map(b=>el("div",{},
+    el("b",{}, banText(b)+" "), el("span",{class:"muted"}, by[b].length+"명"),
+    el("div",{}, by[b].length===size[b] ? "반 전체 답안이 없습니다" :
+      by[b].sort((x,y)=>Number(x.hak)-Number(y.hak)).map(r=>r.hak+" "+r.name).join(", ")))));
+  if(CORE.includes(p.subject)){ body.appendChild(el("p",{style:"margin:0 0 10px"}, `${want.length}명의 답안이 아직 없습니다. 결시한 학생도 함께 나옵니다.`)); body.appendChild(list); }
+  else body.appendChild(el("details",{class:"mx-who"}, el("summary",{}, `${want.length}명 보기 (이 과목을 선택하지 않은 학생도 포함)`), list));
+  return box;
+}
+
+/* ---------- 개인별 결과지 ---------- */
+/* '수학Ⅰ · 수열 단답'은 '수학Ⅰ · 수열'에 합친다: 결과지에서는 단원별로 보는 편이 알아보기 쉽다 */
+function mergeShort(areas){
+  const m = {};
+  areas.forEach(a=>{ const k=a.area.replace(/\s*단답$/,""), o=m[k]=m[k]||{area:k,n:0,right:0}; o.n+=a.n; o.right+=a.right; });
+  return Object.values(m).map(o=>({...o, rate:o.n?o.right/o.n:0})).sort((x,y)=>x.rate-y.rate||y.n-x.n);
+}
+function reportCtx(res){
+  const exam = res.exam, all = res.parts.flatMap(pt=> hasAnswers(pt.exam) ? entriesOf(pt.students, pt.exam) : []);
+  const common = res.parts.length>1 ? commonCount(exam.subject) : 0;
+  const withAns = res.students.filter(s=>entriesOf([s], exam).length);
+  const mean = l=>{ const v=l.filter(s=>s.rate!=null).map(s=>s.rate); return v.length>=5 ? Math.round(v.reduce((a,b)=>a+b,0)/v.length) : null; };
+  const areaOf = l=>{ const m={}; if(l.length>=5) areaMeans(l.map(s=>({areas:mergeShort(s.areas)}))).forEach(a=>{ m[a.area]=a.rate; }); return m; };
+  const bans = {};
+  withAns.forEach(s=>{ const b=banOf(s.no); (bans[b]=bans[b]||[]).push(s); });
+  const ban = {}; Object.keys(bans).forEach(b=>{ ban[b]={mean:mean(bans[b]), areas:areaOf(bans[b])}; });
+  return {exam, st:itemStats(exam, all, common), short:shortFlags(exam.grade,exam.subject,exam.count,exam.option,exam.year),
+    ban, mean:mean(withAns), areas:areaOf(withAns), def:subjectDef(exam.grade,exam.subject,exam.year)};
+}
+function reportPage(c, s){
+  const exam = c.exam, g = gradeAttempt(exam, entriesOf([s], exam)[0].r), b = c.ban[banOf(s.no)]||{areas:{}};
+  const num = (v,u)=> v==null ? "—" : v+u;
+  const gr = c.def&&c.def.abs&&g.hasPoints ? absGrade(c.def.abs,g.raw) : null;
+  const round = x=>Math.round(x*10)/10;
+  const box = (k,v,t)=>`<div class="bx"><span>${esc(k)}</span><b>${esc(v)}</b><i>${esc(t||"")}</i></div>`;
+  const show = (v,i)=> v==null||v==="" ? "빈칸" : markOf(v, c.short[i]);
+  const keyOf = (k,i)=> k==="*" ? "모두" : markOf(k, c.short[i]);
+  const cells = g.rows.map((r,i)=> r.key==null||r.key==="" ? `<div class="c"><em>${r.n}</em>—</div>` : r.correct
+    ? `<div class="c"><em>${r.n}</em>○</div>` : `<div class="c x"><em>${r.n}</em>${esc(show(r.given,i))} → <b>${esc(keyOf(r.key,i))}</b></div>`).join("");
+  /* 다른 학생들은 많이 맞힌 문항부터: 가장 빨리 되찾을 수 있는 점수 */
+  const wrong = g.rows.filter(r=>!r.correct && r.key!=null && r.key!=="").map(r=>({r, o:c.st[r.n-1]})).sort((x,y)=>(y.o.rate||0)-(x.o.rate||0) || x.r.n-y.r.n);
+  const mine = mergeShort(g.areas), areas = mine.map(a=>{ const m=pct(a.rate), v=b.areas[a.area], w=c.areas[a.area];
+    return `<tr><td class="l">${esc(a.area)}</td><td>${a.right} / ${a.n}</td><td class="bar"><div><u style="width:${m}%"></u></div></td><td><b>${m}%</b></td><td>${num(v,"%")}</td><td>${num(w,"%")}</td></tr>`; }).join("");
+  const weak = mine.filter(a=>a.rate<0.75).slice(0,2);
+  return `<section class="pg"><header><h1>모의고사 개인별 결과지</h1><p>${esc(examLabel(exam))}</p><div class="who">${esc(s.no)} <b>${esc(s.name)}</b></div></header>
+<div class="row">${box("맞은 문항", g.right+" / "+g.scoredCount, g.blanks?"빈칸 "+g.blanks+"개":"")}${g.hasPoints?box("원점수", String(round(g.raw)), "만점 "+round(g.totalPts)+"점"):""}${gr!=null?box("등급", gr+"등급","원점수 기준"):""}${box("정답률", pct(g.rate)+"%","")}${box("반 평균", num(b.mean,"%"),"정답률")}${box("전체 평균", num(c.mean,"%"),"정답률")}</div>
+<h2>문항별 결과</h2><div class="grid">${cells}</div><p class="tip">○는 맞은 문항, 굵은 테두리는 틀린 문항입니다(내 답 → 정답).</p>
+<h2>영역별 정답률</h2><table><thead><tr><th class="l">영역</th><th>맞은 문항</th><th class="l">내 정답률</th><th></th><th>반 평균</th><th>전체 평균</th></tr></thead><tbody>${areas}</tbody></table>
+${wrong.length?`<h2>먼저 다시 볼 문항</h2><table><thead><tr><th>번호</th><th class="l">영역</th><th class="l">내용</th><th>내 답</th><th>정답</th><th>전체 정답률</th></tr></thead><tbody>${wrong.slice(0, mine.length>6?5:7).map(({r,o})=>`<tr><td>${r.n}</td><td class="l">${esc(r.area)}</td><td class="l">${esc(r.topic||"")}</td><td>${esc(show(r.given,r.n-1))}</td><td>${esc(keyOf(r.key,r.n-1))}</td><td>${o.cnt>=5?pct(o.rate)+"%":"—"}</td></tr>`).join("")}</tbody></table><p class="tip">틀린 문항 중 다른 학생들이 많이 맞힌 순서입니다.</p>`:""}
+${weak.length?`<h2>공부 방향</h2><ul>${weak.map(a=>`<li><b>${esc(a.area)}</b> ${esc(coachFor(a.area)[0]||"")}</li>`).join("")}</ul>`:""}
+<footer>메모</footer></section>`;
+}
+const REPORT_CSS = `@page{size:A4;margin:11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;padding:0 1px;color:#111;font:10.5pt/1.4 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
+.pg{break-after:page;min-height:270mm;display:flex;flex-direction:column}.pg:last-child{break-after:auto}
+header{position:relative;border-bottom:2px solid #111;padding-bottom:6px}h1{font-size:16pt;margin:0}header p{margin:2px 0 0;color:#444}
+.who{position:absolute;right:0;bottom:6px;font-size:13pt}h2{font-size:11.5pt;margin:10px 0 4px}
+.row{display:flex;gap:6px;margin-top:10px}.bx{flex:1;border:1px solid #bbb;border-radius:5px;padding:5px 8px;text-align:center}
+.bx span,.bx i{display:block;font-size:8.5pt;color:#555;font-style:normal;min-height:1.2em}.bx b{font-size:14pt;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}.c{border:1px solid #ccc;border-radius:4px;padding:2px 4px;text-align:center;font-size:9pt;white-space:nowrap}
+.c em{font-style:normal;font-size:7.5pt;color:#666;display:block;line-height:1.1}.c.x{border:2px solid #111;background:#eee}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border-bottom:1px solid #ccc;padding:2px 6px;text-align:center}th{color:#444;font-weight:600;white-space:nowrap}.l{text-align:left}
+td.bar{width:28%}td.bar div{height:8px;background:#e5e5e5;border-radius:4px;overflow:hidden}td.bar u{display:block;height:100%;background:#444}
+.tip{font-size:8.5pt;color:#555;margin:3px 0 0}ul{margin:0;padding-left:18px;font-size:9.5pt}li{margin:2px 0}
+footer{flex:1;margin-top:8px;border:1px solid #bbb;border-radius:5px;padding:3px 8px;min-height:9mm;font-size:8.5pt;color:#555}`;
+function reportHtml(res, students){
+  const c = reportCtx(res), ok = students.filter(s=>entriesOf([s], c.exam).length);
+  return {n:ok.length, skip:students.length-ok.length, html:`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc("개인별결과지_"+examLabel(c.exam))}</title><style>${REPORT_CSS}</style></head><body>${ok.map(s=>reportPage(c,s)).join("")}</body></html>`};
+}
+function printReports(res, students){
+  const r = reportHtml(res, students);
+  if(!r.n){ alert("저장된 답안이 있는 학생이 없어 결과지를 만들 수 없습니다."); return; }
+  if(r.skip && !confirm(`${r.skip}명은 저장된 답안이 없어 빠집니다. ${r.n}명의 결과지를 인쇄할까요?`)) return;
+  const f = document.createElement("iframe"); f.setAttribute("aria-hidden","true"); f.id="mx-print";
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
+  const old = document.getElementById("mx-print"); if(old) old.remove();
+  document.body.appendChild(f);
+  const d = f.contentWindow.document; d.open(); d.write(r.html); d.close();
+  setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} }, 300);
+}
+
+/* ---------- 학생별 결과 표: 고르기·결과지·기록 지우기 ---------- */
+function studentSection(res, list){
+  const picked = res.picked = res.picked||new Set(), chk = compareRoster(res.roster, res.parts), now = S.pick.year===schoolYearNow();
+  const sorted = list.slice().sort((a,b)=> (b.rate==null?-1:b.rate) - (a.rate==null?-1:a.rate));
+  const sel = ()=> sorted.filter(s=>picked.has(sKey(s)));
+  const status = el("span",{class:"small grow", role:"status"});
+  const bPrint = el("button",{class:"btn sm primary", onClick:()=>{ const x=sel(), to=(x.length?x:sorted.slice()).sort((a,b)=>Number(a.no)-Number(b.no)); printReports(res, to); }});
+  const bDel = el("button",{class:"btn sm danger", onClick:del},"고른 기록 지우기");
+  const head = el("input",{type:"checkbox","aria-label":"모두 고르기", onChange:e=>{ sorted.forEach(s=>e.target.checked?picked.add(sKey(s)):picked.delete(sKey(s))); boxes.forEach(b=>{ b.checked=e.target.checked; }); sync(); }});
+  const boxes = [];
+  function sync(){
+    const n = sel().length;
+    bPrint.textContent = n ? `고른 ${n}명 결과지 인쇄` : `${sorted.length}명 결과지 인쇄`;
+    bDel.disabled = !n; head.checked = n>0 && n===sorted.length; head.indeterminate = n>0 && n<sorted.length;
+  }
+  async function del(){
+    const x = sel(); if(!x.length) return;
+    if(x.length>60){ alert("한 번에 60명까지 지울 수 있습니다."); return; }
+    const names = x.slice(0,10).map(s=>[s.no,s.name].filter(Boolean).join(" ")).join(", ")+(x.length>10?` 외 ${x.length-10}명`:"");
+    if(!confirm(`${examLabel(res.exam||S.pick)}\n${names}\n\n${x.length}명의 기록을 지울까요?\n지운 답안은 시트의 '지운기록' 탭에 남습니다.`)) return;
+    bDel.disabled=true; bPrint.disabled=true; status.textContent="지우는 중…"; status.style.color="";
+    const e = res.exam||S.pick;
+    try{
+      const r = await callServer("deleteAttempts",{grade:e.grade,year:e.year,month:e.month,subject:e.subject,option:e.option||"",students:x.map(s=>({no:s.no,name:s.name}))});
+      if(!r || r.deleted==null) throw new Error("서버 응답을 확인하지 못했습니다.");
+      setNet(r.deleted ? `기록 ${r.deleted}건을 지웠습니다` : "이미 지워진 기록입니다","ok");
+      if(S.view==="class") render();
+    }catch(err){
+      const m = (err&&err.message)||""; bPrint.disabled=false; sync(); status.style.color="var(--no)";
+      status.textContent = /알 수 없는 action/.test(m) ? "기록을 지우려면 모의고사 Apps Script를 새 버전으로 배포해야 합니다." : "지우지 못했습니다. "+m;
+    }
+  }
+  const tbl = el("table",{class:"tbl mx-stu"},
+    el("thead",{}, el("tr",{}, el("th",{}, head), ...["학번","이름","정답률","원점수","등급","약한 영역"].map(t=>el("th",{},t)))),
+    el("tbody",{}, ...sorted.map(s=>{
+      const k = sKey(s), cb = el("input",{type:"checkbox", checked:picked.has(k), "aria-label":(s.name||s.no||"학생")+" 고르기", onChange:e=>{ e.target.checked?picked.add(k):picked.delete(k); sync(); }});
+      boxes.push(cb);
+      return el("tr",{}, el("td",{}, cb), el("td",{}, s.no||"—"),
+        el("td",{}, s.name||"—", now&&chk.odd[k] ? el("div",{}, el("span",{class:"pill warn"},"명렬표와 다름")) : null,
+          chk.twice[k] ? el("div",{}, el("span",{class:"pill warn"}, "기록 "+chk.twice[k].length+"개: "+chk.twice[k].join(", "))) : null),
+        el("td",{class:"num"}, s.rate==null? "—" : s.rate+"%"),
+        el("td",{class:"num"}, s.raw==null? "—" : (s.raw + (s.total!=null? "/"+s.total : ""))),
+        el("td",{class:"num"}, s.grade5==null? "—" : s.grade5),
+        el("td",{}, s.weakArea||"—"));
+    })));
+  sync();
+  return el("section",{class:"block"},
+    el("div",{class:"sec-head"}, el("h2",{},"학생별 결과"), el("p",{},"정답률 높은 순 · "+list.length+"명")),
+    el("div",{class:"card pad"}, el("div",{class:"row",style:"margin-bottom:12px"}, bPrint, bDel, status), el("div",{class:"scrollx"}, tbl)));
+}
+
 function viewData(root){
   const payload = ()=>JSON.stringify({v:2, stu:S.stu, bank:S.bank, attempts:S.attempts}, null, 1);
   const ta = el("textarea",{style:"min-height:120px", placeholder:"백업해 둔 내용을 붙여넣고 [불러오기]를 누르세요."});
@@ -68534,7 +68703,7 @@ function callServer(fn){
                  "&year=" + encodeURIComponent(p.year||"") + "&month=" + encodeURIComponent(p.month||"") +
                  "&subject=" + encodeURIComponent(p.subject||"") + "&option=" + encodeURIComponent(p.option||"")).then(parseRes_);
   }
-  if(fn === "saveAttempt" || fn === "saveAttempts" || fn === "saveKey")
+  if(fn === "saveAttempt" || fn === "saveAttempts" || fn === "saveKey" || fn === "deleteAttempts")
     return fetch("/api/mock?action=" + fn, {
       method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
       body: JSON.stringify(args[0]||{})
