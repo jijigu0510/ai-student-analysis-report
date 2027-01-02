@@ -67550,6 +67550,7 @@ function splitPaste(text){
     return l.trim().split(/\s+/);
   });
 }
+const SCORE_HEAD = /^(실제|성적표|채점)?\s*(원\s*점\s*수|점\s*수|총\s*점)$/;
 /* 표 → 학생별 답안. short: 문항별 단답형 여부(길이 = 문항 수) */
 function parseBulk(rows, short, options, gradeNo){
   const N = short.length, c = v=>String(v==null?"":v).trim(), list = [];
@@ -67558,11 +67559,11 @@ function parseBulk(rows, short, options, gradeNo){
   for(let i=0;i<Math.min(rows.length,15);i++){
     const find = re=>rows[i].findIndex(x=>re.test(x));
     const hak=find(/^학\s*번$/), name=find(/^(이\s*름|성\s*명)$/), ban=find(/^반$/), no=find(/^번\s*호?$/);
-    if(hak>=0 || name>=0 || (ban>=0 && no>=0)){ hi=i; H={hak,name,ban,no,opt:find(/선택/),one:find(/^(답안|응답|마킹|학생\s*답)/)}; break; }
+    if(hak>=0 || name>=0 || (ban>=0 && no>=0)){ hi=i; H={hak,name,ban,no,opt:find(/선택/),score:find(SCORE_HEAD),one:find(/^(답안|응답|마킹|학생\s*답)/)}; break; }
   }
   let cols=null;
   if(H){
-    const at={}, used=[H.hak,H.name,H.ban,H.no,H.opt];
+    const at={}, used=[H.hak,H.name,H.ban,H.no,H.opt,H.score];
     rows[hi].forEach((x,i)=>{ const m=x.match(/^(?:문항|문|Q)?\s*0*(\d{1,2})\s*번?$/i); if(m && !used.includes(i) && at[+m[1]]==null) at[+m[1]]=i; });
     const seq=[]; for(let n=1;n<=N;n++) if(at[n]!=null) seq.push(at[n]);
     if(seq.length===N) cols=seq;
@@ -67570,16 +67571,17 @@ function parseBulk(rows, short, options, gradeNo){
   }
   rows.slice(hi+1).forEach((r,k)=>{
     if(!r.some(x=>x!=="")) return;
-    const row = {line:hi+2+k, hak:"", name:"", opt:null, responses:null, err:"", odd:0};
+    const row = {line:hi+2+k, hak:"", name:"", opt:null, score:null, responses:null, err:"", odd:0};
     let cells;
     if(H){
       const g = i=> i>=0 ? c(r[i]) : "";
       row.hak = g(H.hak); row.name = g(H.name); row.opt = optionOf(g(H.opt), options);
+      const sc = g(H.score).replace(/\s*점$/,""); if(/^\d{1,3}(\.\d+)?$/.test(sc)) row.score = Number(sc);
       if(!row.hak && g(H.ban) && g(H.no)) row.hak = Roster.makeHak(gradeNo, g(H.ban).replace(/\D/g,""), g(H.no).replace(/\D/g,""));
       if(!row.hak && !row.name) return;                                   // 합계 줄 같은 것
       if(cols) cells = cols.map(i=>c(r[i]));
       else if(H.one>=0) cells = [c(r[H.one])];
-      else cells = r.slice(Math.max(H.hak,H.name,H.ban,H.no,H.opt)+1);
+      else cells = r.slice(Math.max(H.hak,H.name,H.ban,H.no,H.opt,H.score)+1);
     }else{
       let i=0;
       if(/^\d{4,5}$/.test(r[0])) row.hak = r[i++];
@@ -67634,6 +67636,42 @@ function checkBulk(list, roster, isCurrent, defaultOpt){
   });
   return list;
 }
+/* 함께 적은 실제 점수와 앱이 채점한 점수를 비교한다. 다르면 저장을 보류한다. */
+const sameScore = (a,b)=> Math.abs(a-b) < 0.01;
+function checkScores(list, examFor){
+  const out = {n:0, diff:0};
+  list.forEach(r=>{
+    r.diff = r.cmp = false; if(r.err || r.score==null) return;
+    const g = gradeAttempt(examFor(r.opt), r.responses); if(!g.hasPoints) return;
+    if(r.score > g.totalPts){ r.on=false; r.warn.push(`실제 점수 ${r.score}점이 만점(${g.totalPts}점)보다 큽니다`); return; }
+    out.n++; r.cmp=true;
+    if(sameScore(g.raw, r.score)) return;
+    out.diff++; r.diff=true; r.on=false;
+    r.warn.push(`실제 점수 ${r.score}점, 앱 채점 ${g.raw}점`);
+  });
+  return out;
+}
+/* 점수가 다른 학생이 여럿이면, 정답 하나를 바꿨을 때 점수가 맞아떨어지는 문항을 찾는다 */
+function suspectKeys(list, examFor, common){
+  const rows = list.filter(r=>!r.err && r.score!=null).map(r=>{ const e=examFor(r.opt), g=gradeAttempt(e, r.responses); return {r, e, raw:g.raw, ok:g.hasPoints, same:sameScore(g.raw, r.score), top:g.totalPts}; }).filter(x=>x.ok && x.r.score<=x.top);
+  const bad = rows.filter(x=>!x.same), found = [];
+  if(bad.length<3) return found;
+  [...new Set(bad.map(x=>x.e))].forEach(e=>e.answers.forEach((key,i)=>{
+    if(key==null || key==="" || key==="*") return;
+    const use = rows.filter(x=> x.e===e || (i<common && String(x.e.answers[i])===String(key)));
+    new Set(use.map(x=>x.r.responses[i]).filter(v=>v!=null && v!=="" && String(v)!==String(key))).forEach(v=>{
+      let fix=0, hurt=0;
+      use.forEach(x=>{
+        const a = x.r.responses[i], pt = Number(x.e.points[i])||0;
+        const d = String(a)===String(v) ? pt : String(a)===String(key) ? -pt : 0;
+        if(!d) return;
+        if(sameScore(x.raw+d, x.r.score)) fix++; else if(x.same) hurt++;
+      });
+      if(fix>=3 && !hurt && fix*2>=use.filter(x=>!x.same).length && !found.some(f=>f.n===i+1 && f.to===String(v) && i<common)) found.push({n:i+1, opt:i<common?null:e.option||null, from:String(key), to:String(v), fix});
+    });
+  }));
+  return found.sort((a,b)=>b.fix-a.fix || a.n-b.n).filter((f,_,l)=>f.fix===l[0].fix).slice(0,3);
+}
 const schoolYearNow = ()=>{ const d=new Date(); return d.getFullYear() - (d.getMonth()<2 ? 1 : 0); };
 
 let bulk = {text:"", src:null, list:null, key:"", msg:"", busy:false, known:{}};
@@ -67656,11 +67694,11 @@ async function saveMany(bodies, onStep){
   return {done, failed};
 }
 function bulkTemplate(p, def, count, roster){
-  const head = ["학번","이름"].concat(def.options?["선택과목"]:[]).concat(Array.from({length:count},(_,i)=>i+1));
+  const head = ["학번","이름"].concat(def.options?["선택과목"]:[], ["실제 점수"]).concat(Array.from({length:count},(_,i)=>i+1));
   const key = s=>Number(s.hak)||0;
-  const rows = roster.filter(s=>s.hak&&s.name).sort((a,b)=>key(a)-key(b)).map(s=>[String(s.hak),s.name].concat(def.options?[""]:[]));
+  const rows = roster.filter(s=>s.hak&&s.name).sort((a,b)=>key(a)-key(b)).map(s=>[String(s.hak),s.name,""].concat(def.options?[""]:[]));
   const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
-  ws["!cols"] = head.map((h,i)=>({wch: i===0?8 : i===1?10 : h==="선택과목"?13 : 4}));
+  ws["!cols"] = head.map((h,i)=>({wch: i===0?8 : i===1?10 : h==="선택과목"?13 : h==="실제 점수"?10 : 4}));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "답안");
   XLSX.writeFile(wb, ["답안양식",p.year+"년"+p.month+"월",p.grade,p.subject].join("_")+".xlsx");
 }
@@ -67676,7 +67714,10 @@ function viewBulk(root){
       el("p",{},"엑셀 파일을 올리거나 표를 붙여넣으면 학생별로 채점해 저장합니다.")),
     el("div",{class:"card pad"}, pickerNode(()=>render()),
       def.options ? el("p",{class:"small muted",style:"margin:12px 0 0"},
-        "표에 ‘선택과목’ 칸이 있으면 학생마다 그 과목으로 채점합니다. 비어 있는 학생은 위에서 고른 과목("+p.option+")으로 채점합니다.") : null)));
+        "표에 ‘선택과목’ 칸이 있으면 학생마다 그 과목으로 채점합니다. 비어 있는 학생은 위에서 고른 과목("+p.option+")으로 채점합니다.") : null,
+      el("p",{class:"small muted",style:"margin:8px 0 0"},
+        "‘실제 점수’ 칸에 학생의 원점수를 적으면 앱 채점과 비교해 다른 학생을 알려 줍니다. 몇 명만 적어도 되고, 점수는 저장하지 않습니다."),
+      p.grade==="고3" && p.month===11 ? el("p",{class:"small muted",style:"margin:8px 0 0"}, "수능 정답은 홀수형 기준입니다. 짝수형을 푼 학생은 몇 문항의 정답이 달라 점수가 다르게 나올 수 있습니다.") : null)));
 
   if(!optsIn.some(x=>hasAnswers(x.e))){
     root.appendChild(el("section",{class:"block"}, el("div",{class:"card pad"}, el("div",{class:"notice"},
@@ -67725,6 +67766,7 @@ ${gradeNo}101	홍길동	3	1	5	…	2`, onInput:e=>{ bulk.text=e.target.value; }})
       const other = !x.err && optsIn.find(y=>y.o && y.o!==x.opt && bulk.known[x.hak+"|"+x.name+"|"+y.o]);
       if(other){ x.on=false; x.warn.push("이미 저장된 기록의 선택과목은 "+other.o+"입니다. 확인하세요"); }
     });
+    checkScores(bulk.list||[], o=>S.bank[bulkExamId(p,o)]);
     if(!root.isConnected || S.view!=="bulk") return;
     note.textContent = bulk.msg; draw();
   }
@@ -67759,8 +67801,18 @@ ${gradeNo}101	홍길동	3	1	5	…	2`, onInput:e=>{ bulk.text=e.target.value; }})
     out.appendChild(el("div",{class:"sec-head"}, el("h2",{},"저장 전 확인"), el("p",{}, [bulk.src, list.length+"명"].filter(Boolean).join(" · "))));
     if(bulk.rosterFail) out.appendChild(el("div",{class:"notice",style:"margin-bottom:12px"},"명렬표를 불러오지 못했거나 비어 있어 학번과 이름을 확인하지 못했습니다."));
     if(bulk.knownFail) out.appendChild(el("div",{class:"notice",style:"margin-bottom:12px"},"이미 저장된 기록이 있는지 확인하지 못했습니다. 저장하면 같은 학생의 이전 답안은 새 답안으로 바뀝니다."));
+    const ex = o=>S.bank[bulkExamId(p,o)], scored = list.some(r=>r.score!=null), sc = {n:list.filter(r=>r.cmp).length, diff:list.filter(r=>r.diff).length};
+    if(sc.n){
+      const sus = sc.diff ? suspectKeys(list, ex, def.options?commonCount(p.subject):0) : [], mk = v=>/^[1-5]$/.test(v)?MARK[v]:v;
+      out.appendChild(el("div",{class:"notice mx-score",style:"margin-bottom:12px"+(sc.diff?";border-left-color:var(--warn)":"")},
+        el("b",{}, sc.diff ? `실제 점수와 비교한 ${sc.n}명 중 ${sc.diff}명이 다릅니다. ` : `실제 점수와 비교한 ${sc.n}명 모두 앱 채점과 같습니다. `),
+        sc.diff ? "다른 학생은 저장에서 빼 두었습니다. 답안이나 점수를 잘못 옮겼는지, 선택과목이 맞는지 확인하세요." : "",
+        sus.length ? el("div",{style:"margin-top:8px"}, el("b",{},"정답표를 확인해 볼 문항: "),
+          sus.map(f=>`${f.opt?f.opt+" ":""}${f.n}번(지금 ${mk(f.from)}, ${mk(f.to)}이면 ${f.fix}명의 점수가 맞음)`).join(", "),
+          ". 점수로 짐작한 것이니 공식 정답을 보고 [문제은행]에서 고치세요.") : null));
+    }else if(scored) out.appendChild(el("div",{class:"notice",style:"margin-bottom:12px"},"실제 점수를 비교할 학생이 없습니다. 이 시험에 배점이 있는지, 점수를 바르게 적었는지 확인하세요."));
     const tb = el("table",{class:"tbl mx-review"},
-      el("thead",{}, el("tr",{}, ...["저장","학번","이름",def.options?"선택과목":null,"정답률","미입력","확인할 점"].filter(Boolean).map(t=>el("th",{},t)))),
+      el("thead",{}, el("tr",{}, ...["저장","학번","이름",def.options?"선택과목":null,"원점수",scored?"실제 점수":null,"정답률","미입력","확인할 점"].filter(Boolean).map(t=>el("th",{},t)))),
       el("tbody",{}, ...[...bad,...hold,...list.filter(r=>r.on)].map(r=>{
         const e = S.bank[bulkExamId(p,r.opt)], g = !r.err ? gradeAttempt(e, r.responses) : null;
         const msgs = r.err ? [r.err+" ("+r.line+"번째 줄)"] : r.warn.concat(bulk.known[r.hak+"|"+r.name+"|"+(r.opt||"")]?["기존 기록을 바꿉니다"]:[]);
@@ -67768,6 +67820,8 @@ ${gradeNo}101	홍길동	3	1	5	…	2`, onInput:e=>{ bulk.text=e.target.value; }})
           el("td",{}, el("input",{type:"checkbox", checked:r.on, disabled:!!r.err||bulk.busy, "aria-label":(r.name||r.hak||r.line+"번째 줄")+" 저장", onChange:ev=>{ r.on=ev.target.checked; draw(); }})),
           el("td",{class:"mono"}, r.hak||"—"), el("td",{}, r.name||"—"),
           def.options ? el("td",{}, r.opt||"—") : null,
+          el("td",{class:"num"}, g && g.hasPoints ? g.raw : "—"),
+          scored ? el("td",{class:"num",style:r.diff?"color:var(--no);font-weight:700":""}, r.score!=null ? r.score : "—") : null,
           el("td",{class:"num"}, g ? pct(g.rate)+"%" : "—"),
           el("td",{class:"num"}, g ? g.blanks : "—"),
           el("td",{class:"small", style: r.err?"color:var(--no)":""}, msgs.join(", ")||"—"));
