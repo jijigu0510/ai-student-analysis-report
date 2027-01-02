@@ -58492,6 +58492,7 @@ if (EMBEDDED) {
     { key:'grade3',   group:'3학년부', icon:'🎓', items:[
       { id:'dashboard', name:'3학년부 홈', desc:'오늘 한눈에 보는 요약 화면입니다. 해야 할 일을 직접 적어 학급별로 체크하고, 다가오는 일정, 야자 결석 주의 학생, 지원·합불 현황, 기초조사서·지원현황 입력 점검을 모아 보여 주고 각 메뉴로 바로 이동합니다.' },
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
+      { id:'site-links', name:'진학 사이트 모음', desc:'진학지도에 자주 쓰는 사이트와 대학 입학처를 모았습니다. 누르면 새 창으로 열립니다. 필요한 링크는 아래에서 직접 더할 수 있습니다.' },
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
       { id:'gicho-survey', name:'기초 조사서', desc:'학생 기초 상담 조사서를 기록·보관합니다. 개인정보가 많아 접근 비밀번호로 암호화하여 저장합니다(3학년부 공유).' },
@@ -58651,6 +58652,7 @@ if (EMBEDDED) {
       if(/^s360_notes_/.test(key)) return ['student360','counsel'];
       if(key==='gicho_survey_v1') return ['gicho-survey'];
       if(key==='student_accounts_v1') return ['accounts'];
+      if(key==='site_links') return ['site-links'];
       if(key==='academic_schedule') return ['schedule'];
       if(key==='curriculum') return ['curr-student'];
       if(key==='events') return ['__workcal'];   // 학년부 일정(업무 홈 캘린더)
@@ -58783,6 +58785,7 @@ if (EMBEDDED) {
     if(item.id==='attend-report'){ AttendReport.render(group,item); return; }
     if(item.id==='apply-track'){ ApplyTrack.render(group,item); return; }
     if(item.id==='accounts'){ StudentAccounts.render(group,item); return; }
+    if(item.id==='site-links'){ SiteLinks.render(group,item); return; }
     if(item.id==='backup'){ BackupRestore.render(group,item); return; }
     if(item.id==='new-year'){ NewYear.render(group,item); return; }
     if(item.id==='schedule'){ AcademicSchedule.render(group,item); return; }
@@ -64839,6 +64842,126 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
+     3학년부 · 진학 사이트 모음 — 기본 목록(SITES·UNIVS) + 선생님들이 더한 링크(kv site_links)
+     ======================================================== */
+  const SiteLinks = (function(){
+    const JB='https://www.jbe.go.kr/jinro/index.jbe?menuCd=DOM_';
+    const SITES=[
+      ['대입 정보·상담',[
+        ['대입정보포털 어디가','https://www.adiga.kr','대학·학과·전형 검색, 내신·수능 성적 분석, 온라인 상담 (대교협)'],
+        ['어디가 · 평가기준과 전년도 결과','https://www.adiga.kr/uct/acd/ade/criteriaAndResultView.do?menuId=PCUCTACD2000','대학이 공개한 전형별 평가기준과 지난해 입시결과'],
+        ['전북진로진학센터','https://www.jbe.go.kr/jinro/','전북교육청의 진로·진학 자료와 상담, 설명회 소식'],
+        ['전북 · 대입 정보 자료실',JB+'000001105003000000','학년도별 대입 자료와 대학 소식'],
+        ['전북 · 진학 상담 신청',JB+'000001105009001000','진로진학센터 주간 상담 안내와 신청'],
+        ['서울진로진학정보센터','https://www.jinhak.or.kr','고3 수시·정시 자료집, 설명회 영상과 강의 자료'],
+        ['서울대 아로리','https://snuarori.snu.ac.kr','학생부종합전형과 면접 안내, 전공 소개 (서울대 입학 웹진)'],
+        ['한국대학교육협의회','https://www.kcue.or.kr','대입전형 기본사항과 시행계획 발표'],
+        ['대학알리미','https://www.academyinfo.go.kr','경쟁률·등록금·취업률 등 대학 공시 정보']]],
+      ['수능·모의고사',[
+        ['대학수학능력시험','https://www.suneung.re.kr','수능·모의평가 공지와 시행 계획 (평가원)'],
+        ['수능 기출문제','https://www.suneung.re.kr/boardCnts/list.do?boardID=1500234&m=0403&s=suneung','역대 수능 문제와 정답'],
+        ['EBSi','https://www.ebsi.co.kr','수능 강의, 모의고사 풀서비스와 등급컷'],
+        ['EBSi 기출문제','https://www.ebsi.co.kr/ebs/xip/xipc/previousPaperList.ebs','수능·모의평가·학력평가 문제와 해설']]],
+      ['원서접수·합격 예측',[
+        ['진학어플라이','https://www.jinhakapply.com','대학 원서접수와 경쟁률'],
+        ['유웨이어플라이','https://www.uwayapply.com','대학 원서접수와 경쟁률'],
+        ['진학사','https://www.jinhak.com','합격 예측과 모의지원 (사설·일부 유료)'],
+        ['유웨이','https://www.uway.com','합격 예측과 입시 뉴스 (사설·일부 유료)']]],
+      ['진로·학과 탐색',[
+        ['커리어넷','https://www.career.go.kr','학과·직업 정보와 진로심리검사'],
+        ['고용24','https://www.work24.go.kr','직업 정보와 직업심리검사, 채용 정보'],
+        ['꿈길','https://www.ggoomgil.go.kr','진로체험처와 체험 프로그램 신청'],
+        ['K-MOOC','https://www.kmooc.kr','대학 공개강좌, 전공 탐색용'],
+        ['KOCW','https://www.kocw.net','대학 강의 영상과 강의 자료'],
+        ['RISS','https://www.riss.kr','학위·학술 논문 검색, 탐구 활동용']]],
+      ['학생부·교육과정',[
+        ['학교생활기록부 종합지원포털','https://star.moe.go.kr','학생부 기재요령과 질의응답 (교육부)'],
+        ['국가교육과정정보센터','https://ncic.re.kr','교육과정 원문과 성취기준'],
+        ['학교알리미','https://www.schoolinfo.go.kr','학교별 교육과정 편성과 평가 계획']]],
+      ['장학금',[
+        ['한국장학재단','https://www.kosaf.go.kr','국가장학금과 학자금 대출 신청'],
+        ['한국농어촌희망재단','https://www.rhof.or.kr','농어촌 학생 장학금']]],
+      ['전문대·사관학교 등',[
+        ['전문대학포털','https://www.procollege.kr','전문대 입학정보와 학과 안내'],
+        ['한국폴리텍대학','https://www.kopo.ac.kr','캠퍼스별 학과와 모집 안내'],
+        ['경찰대학','https://www.police.ac.kr','경찰대 입학 안내'],
+        ['육군사관학교','https://www.kma.ac.kr:461','육사 입학 안내'],
+        ['공군사관학교','https://rokaf.airforce.mil.kr/afa/index.do','공사 입학 안내']]]
+    ];
+    const UNIVS=[
+      ['전북·광주·전남',[['전북대','https://enter.jbnu.ac.kr'],['전주대','https://iphak.jj.ac.kr'],['원광대','https://ipsi.wku.ac.kr'],['군산대','https://www.kunsan.ac.kr/iphak/'],['우석대','https://enter.woosuk.ac.kr'],['전남대','https://admission.jnu.ac.kr'],['조선대','https://ibhak.chosun.ac.kr'],['전주교대','https://www.jnue.kr'],['광주교대','https://www.gnue.ac.kr']]],
+      ['충청·영남',[['충남대','https://ipsi.cnu.ac.kr'],['충북대','https://ipsi.chungbuk.ac.kr'],['공주대','https://ipsi.kongju.ac.kr'],['부산대','https://go.pusan.ac.kr'],['경북대','https://ipsi1.knu.ac.kr']]],
+      ['서울',[['서울대','https://admission.snu.ac.kr'],['고려대','https://oku.korea.ac.kr'],['연세대','https://admission.yonsei.ac.kr'],['서강대','https://admission.sogang.ac.kr'],['성균관대','https://admission.skku.edu'],['한양대','https://go.hanyang.ac.kr'],['중앙대','https://admission.cau.ac.kr'],['경희대','https://iphak.khu.ac.kr'],['한국외대','https://adms.hufs.ac.kr'],['서울시립대','https://admission.uos.ac.kr'],['이화여대','https://admission.ewha.ac.kr'],['숙명여대','https://admission.sookmyung.ac.kr'],['건국대','https://enter.konkuk.ac.kr'],['동국대','https://ipsi.dongguk.edu'],['홍익대','https://admission.hongik.ac.kr'],['국민대','https://admission.kookmin.ac.kr'],['숭실대','https://iphak.ssu.ac.kr'],['세종대','https://ipsi.sejong.ac.kr']]],
+      ['과학기술 특성화',[['KAIST','https://admission.kaist.ac.kr'],['GIST','https://admission.gist.ac.kr'],['KENTECH','https://admission.kentech.ac.kr']]]
+    ];
+    const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), $=id=>document.getElementById(id);
+    const sv=()=>KvSafe.open('links','site_links','진학 사이트 모음');
+    let data=null, q='', askId=null, turn=0;
+    // http(s) 주소만 받는다. 아니면 ''
+    function cleanUrl(s){ s=String(s||'').trim(); if(!s)return ''; if(!/^[a-z][a-z0-9+.-]*:/i.test(s)||/^[\w.-]+:\d/.test(s))s='https://'+s; try{ const u=new URL(s); return /^https?:$/.test(u.protocol)&&u.hostname.includes('.')&&!u.username?u.href:''; }catch(_){ return ''; } }
+    const norm=d=>({v:1,list:(d&&Array.isArray(d.list)?d.list:[]).filter(x=>x&&x.id&&x.name&&cleanUrl(x.url))});
+    const A=(url,inner,cls)=>'<a class="'+cls+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>';
+    const host=u=>{ try{ return new URL(u).hostname.replace(/^www\./,''); }catch(_){ return ''; } };
+
+    function css(){
+      if($('sl-style'))return; const s=document.createElement('style'); s.id='sl-style';
+      s.textContent=`
+      .sl{max-width:1040px;color:var(--text-primary)}
+      .sl h3{margin:22px 0 10px;font-size:1rem}.sl h3 small{margin-left:6px;font-weight:400;font-size:.82rem;color:var(--text-secondary)}
+      .sl input{padding:.55rem .75rem;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.9rem;min-width:0;box-sizing:border-box}
+      #sl-q{width:100%;max-width:340px}
+      .sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+      .sl-c{display:block;height:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);color:var(--text-primary);text-decoration:none}
+      .sl-c:hover,.sl-u:hover{background:var(--card-hover);border-color:var(--accent-primary)}
+      .sl-c b{display:block;font-size:.95rem;overflow-wrap:anywhere}.sl-c span{display:block;margin-top:4px;font-size:.84rem;line-height:1.5;color:var(--text-secondary);overflow-wrap:anywhere}
+      .sl-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 9px}.sl-row>b{flex:0 0 108px;font-size:.86rem;color:var(--text-secondary)}
+      .sl-u{padding:.38rem .8rem;border:1px solid var(--panel-border);border-radius:999px;background:var(--panel-bg);color:var(--text-primary);font-size:.88rem;font-weight:600;text-decoration:none}
+      .sl-add{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.sl-add input{flex:1 1 180px}
+      .sl-b{padding:.5rem 1rem;border:1px solid var(--accent-primary);border-radius:9px;background:var(--accent-primary);color:#fff;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+      .sl-mine{position:relative}.sl-mine .sl-c{padding-right:58px}
+      .sl-x{position:absolute;top:8px;right:8px;padding:2px 8px;border:0;border-radius:7px;background:transparent;color:var(--text-secondary);font:inherit;font-size:.8rem;cursor:pointer}.sl-x:hover{background:var(--card-hover)}.sl-x.ask{background:#c92a2a;color:#fff}
+      .sl-m{min-height:1.2em;font-size:.86rem;color:var(--text-secondary)}.sl-m.err{color:#dc2626}
+      @media(max-width:600px){.sl-row>b{flex-basis:100%}}
+      `;
+      document.head.appendChild(s);
+    }
+    function render(group,item){
+      css(); data=null; q=''; askId=null; const my=++turn;
+      content.classList.remove('frame-mode');
+      content.innerHTML='<div class="crumb">업무 · '+esc(group.group)+'</div><h1 class="page-title">'+esc(item.name)+'</h1><p class="page-desc">'+esc(item.desc||'')+'</p><div class="sl"><input id="sl-q" type="search" placeholder="사이트 찾기 (예: 장학, 기출, 전북대)" aria-label="사이트 찾기"><div id="sl-list"></div>'+
+        '<div id="sl-own"><h3>선생님들이 더한 링크 <small>모든 선생님께 보입니다</small></h3><div id="sl-body"><p class="sl-m">불러오는 중…</p></div></div></div>';
+      $('sl-q').oninput=e=>{ q=e.target.value.trim().toLowerCase(); list(); if(data)mine(); };
+      list(); load(my);
+    }
+    function load(my){ sv().load().then(d=>{ if(my!==turn||!$('sl-body'))return; data=norm(d); form(); }).catch(e=>{ if(my===turn&&$('sl-body'))KvSafe.fail('sl-body',e,()=>load(my)); }); }
+    const hit=(...a)=>!q||a.some(x=>String(x||'').toLowerCase().includes(q));
+    function list(){
+      let h='';
+      SITES.forEach(([t,l])=>{ const r=l.filter(x=>hit(t,x[0],x[2])); if(r.length)h+='<h3>'+t+'</h3><div class="sl-grid">'+r.map(x=>A(x[1],'<b>'+x[0]+'</b><span>'+x[2]+'</span>','sl-c')).join('')+'</div>'; });
+      const u=UNIVS.map(([t,l])=>[t,l.filter(x=>hit(t,x[0],x[0]+'학교','입학처'))]).filter(x=>x[1].length);
+      if(u.length)h+='<h3>대학 입학처</h3>'+u.map(([t,l])=>'<div class="sl-row"><b>'+t+'</b>'+l.map(x=>A(x[1],x[0],'sl-u')).join('')+'</div>').join('');
+      $('sl-list').innerHTML=h||'<p class="sl-m" style="margin-top:16px">기본 목록에는 찾는 사이트가 없습니다.</p>';
+    }
+    function form(){
+      $('sl-body').innerHTML='<form class="sl-add" id="sl-f"><input id="sl-n" maxlength="60" placeholder="사이트 이름" aria-label="사이트 이름"><input id="sl-u" maxlength="500" placeholder="주소 (예: www.adiga.kr)" aria-label="주소" inputmode="url"><input id="sl-d" maxlength="100" placeholder="설명 (선택)" aria-label="설명"><button class="sl-b">추가</button></form><p class="sl-m" id="sl-m" role="status"></p><div class="sl-grid" id="sl-mine"></div>';
+      $('sl-f').onsubmit=e=>{ e.preventDefault(); const n=$('sl-n').value.trim(), u=cleanUrl($('sl-u').value);
+        if(!n||!u){ msg(n?'주소를 다시 확인해 주세요. 예: https://www.adiga.kr':'사이트 이름을 적어 주세요.',1); return; }
+        if(data.list.some(x=>cleanUrl(x.url)===u)){ msg('이미 더한 주소입니다.',1); return; }
+        data.list.push({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,url:u,memo:$('sl-d').value.trim()});
+        $('sl-f').reset(); msg(''); save(); mine(); };
+      mine();
+    }
+    function msg(t,bad){ const m=$('sl-m'); if(m){ m.textContent=t; m.className='sl-m'+(bad?' err':''); } }
+    const save=()=>sv().save(data).catch(e=>msg('저장하지 못했습니다: '+e.message,1));
+    function mine(){
+      const l=data.list.filter(x=>hit(x.name,x.memo,x.url));
+      $('sl-mine').innerHTML=l.map(x=>'<div class="sl-mine">'+A(cleanUrl(x.url),'<b>'+esc(x.name)+'</b><span>'+esc(x.memo||host(x.url))+'</span>','sl-c')+'<button type="button" class="sl-x'+(askId===x.id?' ask':'')+'" data-x="'+esc(x.id)+'" aria-label="'+esc(x.name)+' 삭제">'+(askId===x.id?'정말 삭제':'삭제')+'</button></div>').join('')||'<p class="sl-m">'+(q?'찾는 링크가 없습니다.':'아직 더한 링크가 없습니다.')+'</p>';
+      $('sl-mine').querySelectorAll('.sl-x').forEach(b=>b.onclick=()=>{ const id=b.dataset.x; if(askId!==id){ askId=id; mine(); return; } askId=null; data.list=data.list.filter(x=>x.id!==id); save(); mine(); });
+    }
+    return { render, cleanUrl, SITES, UNIVS };
+  })();
+
+  /* ========================================================
      3학년부 · 데이터 백업/복원 — 모든 공용 데이터를 파일로 내보내고 되돌리기
      공용 kv 키를 그대로 읽고(kv_get) 되쓴다(kv_set). 백엔드 변경 없음.
      ======================================================== */
@@ -64850,6 +64973,7 @@ if (EMBEDDED) {
       {k:'univ_ipgyeol',label:'대학 위치'},
       {k:'gicho_survey_v1',label:'기초 조사서'},
       {k:'student_accounts_v1',label:'학생 계정'},
+      {k:'site_links',label:'진학 사이트 모음'},
       {k:'academic_schedule',label:'대입 주요일정'},
       {k:'curriculum',label:'교육과정'}
     ];
@@ -65312,7 +65436,7 @@ if (EMBEDDED) {
         '<ul><li><b>보관</b>: 1·2·3학년의 모든 자료를 연도별로 보관합니다. ‘지난 자료 보기’에서 언제든 볼 수 있습니다.</li>'+
         '<li><b>진급</b>: 1학년 명렬표와 내신을 2학년으로, 2학년은 3학년으로 올립니다.</li>'+
         '<li><b>비우기</b>: 야자·방과후 출석부, 교과별 명렬표, 챌린지, 지원·합불, 정시, 상담 일정, 기초 조사서는 빈 상태로 시작합니다.</li>'+
-        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정은 바꾸지 않습니다.</li></ul>';
+        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정, 진학 사이트 모음은 바꾸지 않습니다.</li></ul>';
       if(early)h+='<p class="ny-muted">다음 전환은 '+y+'년 12월부터 할 수 있습니다.</p></div>';
       else h+='<div class="ny-row"><label>끝나는 학년도 <select id="ny-from">'+(y?[y]:[g-1,g,g+1]).map(v=>'<option value="'+v+'"'+(v===(y||g)?' selected':'')+'>'+v+'학년도</option>').join('')+'</select></label><b id="ny-to"></b></div>'+
         '<div class="ny-row"><label><input type="checkbox" id="ny-notes"> 1·2학년 상담 기록도 함께 올리기</label></div>'+
