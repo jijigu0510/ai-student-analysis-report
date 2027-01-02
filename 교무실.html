@@ -58523,6 +58523,7 @@ if (EMBEDDED) {
       { id:'dashboard', name:'3학년부 홈', desc:'오늘 한눈에 보는 요약 화면입니다. 해야 할 일을 직접 적어 학급별로 체크하고, 다가오는 일정, 야자 결석 주의 학생, 지원·합불 현황, 기초조사서·지원현황 입력 점검을 모아 보여 주고 각 메뉴로 바로 이동합니다.' },
       { id:'adm-schedule', name:'대입 주요일정', desc:'2028학년도 대입전형(수능·수시·정시) 주요일정 안내입니다.' },
       { id:'site-links', name:'진학 사이트 모음', desc:'진학지도에 자주 쓰는 사이트와 대학 입학처를 모았습니다. 누르면 새 창으로 열립니다. 필요한 링크는 아래에서 직접 더할 수 있습니다.' },
+      { id:'ipsi-files', name:'입시 자료실', desc:'구글 드라이브의 입시자료 폴더와 선생님들이 더한 링크를 한곳에서 찾아 엽니다. 드라이브 폴더에 파일을 넣으면 목록에 자동으로 나옵니다.' },
       { id:'yaja-attend', name:'야자 출석부', desc:'1·2·3학년별로 순·학번·이름 명단을 만들고(엑셀·CSV 가져오기 지원), 날짜별 출석과 감독교사·서명을 기록합니다. 모든 선생님과 자동 공유됩니다.' },
       { id:'univ-map', name:'대학별 위치 확인하기', desc:'우리나라 지도에서 시·도를 누르면 시·군·구로 나뉩니다. 시·군·구를 누르면 그 지역 대학 목록이 나오고, 대학을 누르면 수시 입결이 표로 보입니다.' },
       { id:'gicho-survey', name:'기초 조사서', desc:'학생 기초 상담 조사서를 기록·보관합니다. 개인정보가 많아 접근 비밀번호로 암호화하여 저장합니다(3학년부 공유).' },
@@ -58684,6 +58685,7 @@ if (EMBEDDED) {
       if(key==='student_accounts_v1') return ['accounts'];
       if(key==='site_links') return ['site-links'];
       if(key==='deadlines') return ['dashboard'];
+      if(key==='ipsi_links') return ['ipsi-files'];
       if(key==='academic_schedule') return ['schedule'];
       if(key==='curriculum') return ['curr-student'];
       if(key==='events') return ['__workcal'];   // 학년부 일정(업무 홈 캘린더)
@@ -58816,6 +58818,7 @@ if (EMBEDDED) {
     if(item.id==='attend-report'){ AttendReport.render(group,item); return; }
     if(item.id==='apply-track'){ ApplyTrack.render(group,item); return; }
     if(item.id==='accounts'){ StudentAccounts.render(group,item); return; }
+    if(item.id==='ipsi-files'){ IpsiFiles.render(group,item); return; }
     if(item.id==='site-links'){ SiteLinks.render(group,item); return; }
     if(item.id==='backup'){ BackupRestore.render(group,item); return; }
     if(item.id==='new-year'){ NewYear.render(group,item); return; }
@@ -65105,6 +65108,146 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
+     3학년부 · 입시 자료실 — 구글 드라이브 폴더 목록(자동) + 선생님들이 더한 링크를 한 목록에서 찾는다
+     kv ipsi_files_index: Apps Script(scanIpsiFiles)가 만드는 목록. 여기서는 읽기만 한다.
+     kv ipsi_links: {v:1, list:[{id,name,url,cat,memo,at}]}
+     ======================================================== */
+  const IpsiFiles = (function(){
+    const API='/api/calendar', IDX='ipsi_files_index', PAGE=60;
+    const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])), $=id=>document.getElementById(id);
+    const nfc=s=>{ s=String(s==null?'':s); return s.normalize?s.normalize('NFC'):s; };
+    const TYPES=[['pdf','PDF',/^pdf$/],['xls','엑셀',/^(xlsx?|xlsm|csv|gsheet)$/],['hwp','한글',/^hwpx?$/],['doc','문서',/^(docx?|txt|gdoc)$/],['ppt','발표',/^(pptx?|gslide)$/],['img','사진',/^(jpe?g|png|gif|webp|heic)$/],['zip','압축',/^(zip|7z|egg|alz)$/]];
+    const typeOf=ext=>(TYPES.find(t=>t[2].test(ext))||['etc'])[0];
+    const label=t=>t==='link'?'링크':(TYPES.find(x=>x[0]===t)||[0,'기타'])[1];
+    const sv=()=>KvSafe.open('ipsi','ipsi_links','입시 자료실 링크');
+    const normLinks=d=>({v:1,list:(d&&Array.isArray(d.list)?d.list:[]).filter(x=>x&&x.id&&x.name&&SiteLinks.cleanUrl(x.url))});
+    // 드라이브 목록 + 링크 → 화면용 한 목록
+    function rows(idx,links){
+      const out=[];
+      ((idx&&idx.files)||[]).forEach(f=>{
+        if(!Array.isArray(f)||!/^[\w-]{10,}$/.test(f[0]||'')||!f[1])return;
+        const name=nfc(f[1]), path=nfc((idx.dirs||[])[f[2]]||''), m=/\.([a-z0-9]{1,5})$/i.exec(name), ext=f[5]||(m?m[1].toLowerCase():'');
+        out.push({name:name,path:path,cat:path.split('/')[0]||'분류 없음',type:typeOf(ext),url:'https://drive.google.com/open?id='+f[0],size:+f[3]||0,at:(+f[4]||0)*1000});
+      });
+      ((links&&links.list)||[]).forEach(x=>out.push({id:x.id,name:nfc(x.name),path:nfc(x.cat||''),cat:nfc(x.cat||'')||'분류 없음',type:'link',url:SiteLinks.cleanUrl(x.url),memo:x.memo||'',size:0,at:Date.parse(x.at)||0}));
+      return out;
+    }
+    // 낱말을 모두 포함하는 것만(띄어쓰기로 나눔)
+    function pick(list,o){
+      const w=nfc(o.q).toLowerCase().split(/\s+/).filter(Boolean);
+      const r=list.filter(x=>(!o.cat||x.cat===o.cat)&&(!o.type||x.type===o.type)&&w.every(k=>(x.name+' '+x.path+' '+(x.memo||'')).toLowerCase().includes(k)));
+      return r.sort(o.sort==='name'?(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true}):(a,b)=>b.at-a.at||a.name.localeCompare(b.name,'ko',{numeric:true}));
+    }
+    const sizeText=n=>!n?'':n<1048576?Math.max(1,Math.round(n/1024))+'KB':(n/1048576).toFixed(n<10485760?1:0)+'MB';
+    const p2=n=>String(n).padStart(2,'0');
+    const day=t=>{ if(!t)return ''; const d=new Date(t); return d.getFullYear()+'.'+p2(d.getMonth()+1)+'.'+p2(d.getDate()); };
+    const DEMO={v:1,at:Date.now(),name:'(체험용 가상 폴더)',url:'',dirs:['','수시','수시/면접','정시'],files:[['demo0000001','(체험) 수시 전형 일정.pdf',1,820000,1780000000,''],['demo0000002','(체험) 면접 예상 질문.hwpx',2,91000,1781000000,''],['demo0000003','(체험) 정시 지원 참고표.xlsx',3,2400000,1795000000,'']]};
+
+    let idx=null, idxErr='', links=null, all=[], f={}, form=null, askId=null, turn=0, refreshing=false;
+    async function call(body){
+      const r=await fetch(API+(body?'':'?action=kv_get&key='+IDX), body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{});
+      let j; try{ j=JSON.parse(await r.text()); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
+      if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||('HTTP '+r.status)); return j;
+    }
+    async function readIdx(){ const j=await call(); const v=j.value?JSON.parse(j.value):null; return v&&Array.isArray(v.files)?v:window.__DEMO?DEMO:null; }
+
+    function css(){
+      if($('if-style'))return; const s=document.createElement('style'); s.id='if-style';
+      s.textContent=`
+      .ifx{max-width:1040px;color:var(--text-primary)}
+      .ifx input,.ifx select{padding:.55rem .75rem;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.9rem;min-width:0;box-sizing:border-box}
+      .if-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.if-bar input{flex:1 1 240px}
+      .if-st{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 12px;font-size:.85rem;color:var(--text-secondary)}
+      .if-st a,.if-l{padding:0;border:0;background:transparent;color:var(--accent-primary);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;text-decoration:none}.if-st a:hover,.if-l:hover{text-decoration:underline}.if-l:disabled{opacity:.5;cursor:default}
+      .if-cats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+      .if-cat{padding:.35rem .8rem;border:1px solid var(--panel-border);border-radius:999px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.85rem;cursor:pointer}.if-cat small{color:var(--text-secondary)}
+      .if-cat[aria-pressed=true]{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}.if-cat[aria-pressed=true] small{color:#fff}
+      .if-list{border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);overflow:hidden}
+      .if-r{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--panel-border)}.if-r:first-child{border-top:0}.if-r:hover{background:var(--card-hover)}
+      .if-t{flex:0 0 46px;padding:3px 0;border-radius:6px;text-align:center;font-size:.75rem;font-weight:700;color:#fff;background:#68707f}
+      .if-t.pdf{background:#c92a2a}.if-t.xls{background:#2b7a3d}.if-t.hwp{background:#1c6fb8}.if-t.ppt{background:#b8500f}.if-t.link{background:#5b53c6}
+      .if-n{flex:1;min-width:0}.if-n a{color:var(--text-primary);font-size:.93rem;font-weight:600;text-decoration:none;overflow-wrap:anywhere}.if-n a:hover{color:var(--accent-primary);text-decoration:underline}
+      .if-n small{display:block;margin-top:2px;color:var(--text-secondary);font-size:.8rem;overflow-wrap:anywhere}
+      .if-m{flex:none;text-align:right;color:var(--text-secondary);font-size:.8rem;line-height:1.5;font-variant-numeric:tabular-nums}
+      .if-e{padding:26px 16px;text-align:center;color:var(--text-secondary);font-size:.9rem;line-height:1.7}
+      .if-more{display:block;width:100%;padding:11px;border:0;border-top:1px solid var(--panel-border);background:transparent;color:var(--accent-primary);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+      .if-note{margin:0 0 12px;padding:12px 14px;border:1px solid var(--panel-border);border-radius:10px;background:var(--card-hover);font-size:.87rem;line-height:1.6}
+      .if-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:0 0 12px;padding:14px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg)}.if-f>div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+      .if-err{color:#dc2626;font-size:.86rem}
+      .if-b{padding:.5rem 1rem;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}.if-b.p{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff}
+      .if-x{padding:0 4px;border:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:.8rem;cursor:pointer}.if-x:hover{text-decoration:underline}.if-x.r{color:#dc2626;font-weight:700}
+      @media(max-width:600px){.if-r{flex-wrap:wrap;gap:4px 10px}.if-n{flex:1 1 calc(100% - 60px)}.if-m{margin-left:56px;text-align:left}.if-m{word-spacing:.4em}.if-m br{display:none}}
+      `;
+      document.head.appendChild(s);
+    }
+    function render(group,item){
+      css(); idx=links=null; idxErr=''; all=[]; form=askId=null; refreshing=false; f={q:'',cat:'',type:'',sort:'new',n:PAGE}; const my=++turn;
+      content.classList.remove('frame-mode');
+      content.innerHTML='<div class="crumb">업무 · '+esc(group.group)+'</div><h1 class="page-title">'+esc(item.name)+'</h1><p class="page-desc">'+esc(item.desc||'')+'</p><div class="ifx">'+
+        '<div class="if-bar"><input id="if-q" type="search" placeholder="파일 찾기 (예: 면접 전북대, 2028)" aria-label="파일 찾기"><select id="if-type" aria-label="파일 형식"><option value="">모든 형식</option>'+TYPES.map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')+'<option value="link">링크</option><option value="etc">기타</option></select>'+
+        '<select id="if-sort" aria-label="정렬"><option value="new">최근 수정 순</option><option value="name">이름 순</option></select><button type="button" class="if-b p" id="if-add" disabled>＋ 링크 추가</button></div>'+
+        '<div class="if-st" id="if-st" role="status">불러오는 중…</div><div id="if-form"></div><div id="if-links-err"></div><div class="if-cats" id="if-cats"></div><div id="if-list"></div></div>';
+      let q; $('if-q').oninput=e=>{ clearTimeout(q); const v=e.target.value; q=setTimeout(()=>{ f.q=v; f.n=PAGE; draw(); },150); };
+      $('if-type').onchange=e=>{ f.type=e.target.value; f.n=PAGE; draw(); }; $('if-sort').onchange=e=>{ f.sort=e.target.value; draw(); };
+      $('if-add').onclick=()=>{ form=form==='new'?null:'new'; drawForm(); };
+      loadIdx(my); loadLinks(my);
+    }
+    const live=my=>my===turn&&!!$('if-list');
+    function loadIdx(my){ return readIdx().then(v=>{ if(!live(my))return; idx=v||{none:1}; idxErr=''; remix(); }).catch(e=>{ if(!live(my))return; idx=idx||{none:1}; idxErr=e.message||String(e); remix(); }); }
+    function loadLinks(my){ sv().load().then(d=>{ if(!live(my))return; links=normLinks(d); $('if-links-err').innerHTML=''; $('if-add').disabled=false; remix(); }).catch(e=>{ if(!live(my))return; $('if-links-err').className='if-note'; KvSafe.fail('if-links-err',e,()=>{ $('if-links-err').className=''; loadLinks(my); }); remix(); }); }
+    function remix(){ all=rows(idx,links); status(); draw(); }
+    function status(msg){
+      const s=$('if-st'); if(!s)return;
+      if(!idx){ s.textContent='불러오는 중…'; return; }
+      const n=(idx.files||[]).length, d=idx.at?new Date(idx.at):null, go=/^https:\/\/drive\.google\.com\//.test(idx.url||'');
+      s.innerHTML=(msg?'<span>'+esc(msg)+'</span>':idxErr?'<span class="if-err">드라이브 목록을 불러오지 못했습니다. '+esc(idxErr)+'</span>':idx.none?'<span>구글 드라이브 폴더가 아직 연결되지 않았습니다. Apps Script에서 <b>setupIpsiFiles</b>를 한 번 실행하면 파일이 여기에 나옵니다.</span>':
+        '<span>드라이브 파일 '+n.toLocaleString()+'개 · '+(d?day(idx.at)+' '+p2(d.getHours())+':'+p2(d.getMinutes())+' 기준':'')+(idx.partial?' · 파일이 많아 일부만 읽었습니다':'')+'</span>')+
+        (idx.none&&!idxErr?'':'<button type="button" class="if-l" id="if-re"'+(refreshing?' disabled':'')+'>지금 다시 확인</button>')+(go?'<a href="'+esc(idx.url)+'" target="_blank" rel="noopener noreferrer">드라이브 폴더 열기</a>':'');
+      const b=$('if-re'); if(b)b.onclick=refresh;
+    }
+    // 목록 만들기는 1분 넘게 걸릴 수 있어, 응답이 끊겨도 새 목록이 저장될 때까지 기다린다.
+    async function refresh(){
+      const my=turn, was=(idx&&idx.at)||0; if(refreshing)return; refreshing=true; idxErr=''; status('드라이브를 다시 확인하는 중… 파일이 많으면 몇 분 걸립니다.');
+      let bad=''; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+      if(window.__DEMO){ await wait(300); }
+      else {
+        let done=false; try{ const r=await call({action:'files_refresh'}); done=!r.busy; }catch(e){ const m=String(e.message||e); if(/알 수 없는 action/.test(m))bad='Apps Script를 새 코드로 바꾸고 새 버전으로 배포해 주세요.'; else if(!/시간 초과|HTTP 50[24]|해석할 수 없/.test(m))bad=m; }
+        for(let i=0;!bad&&i<(done?1:36)&&live(my);i++){ if(!done)await wait(5000); try{ const v=await readIdx(); if(v&&v.at>was){ idx=v; done=true; break; } }catch(_){ } }
+        if(!bad&&!done)bad='아직 끝나지 않았습니다. 잠시 후 다시 들어와 확인해 주세요.';
+      }
+      if(!live(my))return; refreshing=false; idxErr=bad; remix();
+    }
+    function draw(){
+      const el=$('if-list'); if(!el)return;
+      const cnt={}; all.forEach(x=>cnt[x.cat]=(cnt[x.cat]||0)+1); if(f.cat&&!cnt[f.cat])f.cat='';
+      const cats=Object.keys(cnt).sort((a,b)=>(a==='분류 없음')-(b==='분류 없음')||a.localeCompare(b,'ko',{numeric:true}));
+      $('if-cats').innerHTML=cats.length>1?[['','전체',all.length]].concat(cats.map(c=>[c,c,cnt[c]])).map(c=>'<button type="button" class="if-cat" data-c="'+esc(c[0])+'" aria-pressed="'+(f.cat===c[0])+'">'+esc(c[1])+' <small>'+c[2]+'</small></button>').join(''):'';
+      $('if-cats').querySelectorAll('button').forEach(b=>b.onclick=()=>{ f.cat=b.dataset.c; f.n=PAGE; draw(); });
+      if(!idx&&!links){ el.innerHTML=''; return; }
+      const r=pick(all,f);
+      el.innerHTML='<div class="if-list">'+(r.length?r.slice(0,f.n).map(x=>'<div class="if-r"><span class="if-t '+x.type+'">'+label(x.type)+'</span><div class="if-n"><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.name)+'</a><small>'+esc([x.path.split('/').join(' › '),x.memo].filter(Boolean).join(' · '))+'</small></div><div class="if-m">'+day(x.at)+(x.type==='link'?'<br>'+(askId===x.id?'<button type="button" class="if-x r" data-a="del" data-i="'+esc(x.id)+'">삭제하기</button><button type="button" class="if-x" data-a="no">취소</button>':'<button type="button" class="if-x" data-a="edit" data-i="'+esc(x.id)+'">수정</button><button type="button" class="if-x" data-a="ask" data-i="'+esc(x.id)+'">삭제</button>'):x.size?'<br> '+sizeText(x.size):'')+'</div></div>').join('')+(r.length>f.n?'<button type="button" class="if-more" id="if-more">더 보기 ('+(r.length-f.n).toLocaleString()+'개 남음)</button>':''):'<div class="if-e">'+(all.length?'찾는 파일이 없습니다.':'아직 모은 자료가 없습니다.')+'</div>')+'</div>';
+      const m=$('if-more'); if(m)m.onclick=()=>{ f.n+=PAGE; draw(); };
+      el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ const a=b.dataset.a, id=b.dataset.i; askId=null;
+        if(a==='del'){ links.list=links.list.filter(x=>x.id!==id); commit(); return; }
+        if(a==='edit'){ form=id; drawForm(); return; } if(a==='ask')askId=id; draw(); });
+    }
+    function drawForm(){
+      const box=$('if-form'); if(!form||!links){ box.innerHTML=''; return; }
+      const x=links.list.find(y=>y.id===form)||{}, cats=[...new Set(all.map(y=>y.cat))].filter(c=>c!=='분류 없음');
+      box.innerHTML='<form class="if-f"><input name="name" maxlength="120" value="'+esc(x.name||'')+'" placeholder="자료 이름" aria-label="자료 이름"><input name="url" maxlength="1500" inputmode="url" value="'+esc(x.url||'')+'" placeholder="공유 링크 (원드라이브·구글 드라이브 등)" aria-label="공유 링크"><input name="cat" maxlength="30" list="if-dl" value="'+esc(x.cat||'')+'" placeholder="분류 (예: 수시, 면접)" aria-label="분류"><datalist id="if-dl">'+cats.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist><input name="memo" maxlength="120" value="'+esc(x.memo||'')+'" placeholder="설명 (선택)" aria-label="설명"><div><button class="if-b p">저장</button><button type="button" class="if-b" data-no>취소</button><span class="if-err" role="alert"></span></div></form>';
+      const fm=box.firstChild; fm.elements.name.focus(); fm.scrollIntoView({block:'nearest'}); fm.querySelector('[data-no]').onclick=()=>{ form=null; drawForm(); };
+      fm.onsubmit=e=>{ e.preventDefault(); const v={}; ['name','url','cat','memo'].forEach(k=>v[k]=fm.elements[k].value.trim()); const u=SiteLinks.cleanUrl(v.url), er=fm.querySelector('.if-err');
+        if(!v.name||!u){ er.textContent=v.name?'공유 링크를 다시 확인해 주세요.':'자료 이름을 적어 주세요.'; return; }
+        if(links.list.some(y=>y.id!==form&&SiteLinks.cleanUrl(y.url)===u)){ er.textContent='이미 더한 링크입니다.'; return; }
+        v.url=u; v.cat=v.cat.replace(/\//g,'·'); const old=links.list.find(y=>y.id===form);
+        if(old)Object.assign(old,v); else links.list.push(Object.assign({id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:new Date().toISOString()},v));
+        form=null; drawForm(); commit(); };
+    }
+    function commit(){ remix(); const my=turn; sv().save(links).then(()=>sv().load()).then(d=>{ if(!live(my)||form||askId)return; links=normLinks(d); remix(); }).catch(()=>{}); }
+    return { render, rows, pick, typeOf };
+  })();
+
+  /* ========================================================
      3학년부 · 데이터 백업/복원 — 모든 공용 데이터를 파일로 내보내고 되돌리기
      공용 kv 키를 그대로 읽고(kv_get) 되쓴다(kv_set). 백엔드 변경 없음.
      ======================================================== */
@@ -65118,6 +65261,7 @@ if (EMBEDDED) {
       {k:'student_accounts_v1',label:'학생 계정'},
       {k:'site_links',label:'진학 사이트 모음'},
       {k:'deadlines',label:'마감 알림판'},
+      {k:'ipsi_links',label:'입시 자료실 링크'},
       {k:'academic_schedule',label:'학사일정'},
       {k:'curriculum',label:'교육과정'}
     ];
@@ -65580,7 +65724,7 @@ if (EMBEDDED) {
         '<ul><li><b>보관</b>: 1·2·3학년의 모든 자료를 연도별로 보관합니다. ‘지난 자료 보기’에서 언제든 볼 수 있습니다.</li>'+
         '<li><b>진급</b>: 1학년 명렬표와 내신을 2학년으로, 2학년은 3학년으로 올립니다.</li>'+
         '<li><b>비우기</b>: 야자·방과후 출석부, 교과별 명렬표, 챌린지, 지원·합불, 정시, 상담 일정, 기초 조사서는 빈 상태로 시작합니다.</li>'+
-        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정, 진학 사이트 모음, 마감 알림판은 바꾸지 않습니다.</li></ul>';
+        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정, 진학 사이트 모음, 입시 자료실, 마감 알림판은 바꾸지 않습니다.</li></ul>';
       if(early)h+='<p class="ny-muted">다음 전환은 '+y+'년 12월부터 할 수 있습니다.</p></div>';
       else h+='<div class="ny-row"><label>끝나는 학년도 <select id="ny-from">'+(y?[y]:[g-1,g,g+1]).map(v=>'<option value="'+v+'"'+(v===(y||g)?' selected':'')+'>'+v+'학년도</option>').join('')+'</select></label><b id="ny-to"></b></div>'+
         '<div class="ny-row"><label><input type="checkbox" id="ny-notes"> 1·2학년 상담 기록도 함께 올리기</label></div>'+
