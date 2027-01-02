@@ -725,6 +725,9 @@
     .cchips{display:flex;flex-direction:column;gap:2px;overflow:hidden;}
     .cchip{font-size:.66rem;font-weight:600;color:#fff;background:var(--cc);border-radius:4px;padding:1px 5px;
       white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .cschool{font-size:.68rem;font-weight:600;color:var(--text-primary);background:var(--card-hover);border-left:3px solid var(--cc);border-radius:3px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .cal-grid .cell.hol:not(.today) .cnum{color:#e05260;}
+    .cday-school{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;margin-bottom:.8rem;font-size:.88rem;color:var(--text-primary);} .cday-school .cschool{font-size:.86rem;white-space:normal;padding:3px 8px;} .cday-school button{border:0;background:transparent;color:var(--accent-primary);font:inherit;font-size:.82rem;cursor:pointer;}
     .cmore{font-size:.64rem;color:var(--text-secondary);font-weight:700;padding-left:2px;}
     .cal-day{margin-top:1.4rem;border-top:1px solid var(--panel-border);padding-top:1.1rem;}
     .cday-head{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;margin-bottom:.85rem;}
@@ -764,7 +767,7 @@
     .cal-status .cal-s-msg{color:var(--text-secondary);font-weight:500;}
     .cal-status.error .btn{padding:.3rem .6rem;font-size:.76rem;}
     .cal-acts{display:flex;gap:.5rem;flex-wrap:wrap;}
-    #cal-yaja-btn.on{background:var(--accent-primary);color:#fff;border-color:var(--accent-primary);}
+    #cal-yaja-btn.on,#cal-school-btn.on{background:var(--accent-primary);color:#fff;border-color:var(--accent-primary);}
     /* 야자 모드 달력 셀 */
     .yaja-on .cal-grid .cell{cursor:default;}
     .yaja-on .cal-grid .cell.has-yaja{background:var(--accent-soft);}
@@ -1104,6 +1107,10 @@
     .asch-wd{padding:.45rem 0;text-align:center;font-size:.84rem;font-weight:700;color:var(--text-secondary);background:var(--card-hover);}
     .asch-c{min-height:98px;padding:.4rem;background:var(--panel-bg);box-sizing:border-box;min-width:0;}
     .asch-c.out{background:var(--card-hover);}
+    .asch-c.in{cursor:pointer;} .asch-c.in:hover{box-shadow:inset 0 0 0 2px var(--accent-primary);}
+    button.asch-n{padding:0;border:0;background:transparent;font-family:inherit;cursor:pointer;}
+    .asch-ed{margin-left:auto;flex:none;border:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:.8rem;cursor:pointer;} .asch-ed:hover{color:var(--accent-primary);text-decoration:underline;}
+    .asch-er{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.6rem;} .asch-er input[type=date]{flex:0 0 9.5rem;width:auto;} .asch-er input[type=text]{flex:1 1 11rem;width:auto;min-width:0;} .asch-er.del input{text-decoration:line-through;opacity:.5;}
     .asch-n{display:inline-block;min-width:1.55rem;line-height:1.55rem;text-align:center;font-size:.86rem;font-weight:600;color:var(--text-primary);border-radius:999px;font-variant-numeric:tabular-nums;}
     .asch-sun .asch-n,.asch-wd.asch-sun,.asch-c.off .asch-n{color:#d9534f;} .asch-sat .asch-n,.asch-wd.asch-sat{color:#2f6fd9;}
     .asch-c.today .asch-n{background:var(--accent-primary);color:#fff;}
@@ -58676,6 +58683,7 @@ if (EMBEDDED) {
       if(key==='gicho_survey_v1') return ['gicho-survey'];
       if(key==='student_accounts_v1') return ['accounts'];
       if(key==='site_links') return ['site-links'];
+      if(key==='deadlines') return ['dashboard'];
       if(key==='academic_schedule') return ['schedule'];
       if(key==='curriculum') return ['curr-student'];
       if(key==='events') return ['__workcal'];   // 학년부 일정(업무 홈 캘린더)
@@ -59831,6 +59839,9 @@ if (EMBEDDED) {
     const CATC={}; CATS.forEach(c=>CATC[c.name]=c.c);
     const DOW=['일','월','화','수','목','금','토'];
     let vy, vm, sel, cache=[];
+    let school=[], showSchool=store.get('bago_cal_school')!=='0';   // 교무학사 · 학사일정(읽기만)
+    const schoolOf=ds=>showSchool?school.filter(e=>e.date===ds):[];
+    const schoolColor=e=>AcademicSchedule.COLOR[AcademicSchedule.catOf(e.content)];
 
     /* ----- 야자 감독 배정(학사일정 기반) ----- */
     const YKEY='yaja_2027';
@@ -59891,6 +59902,7 @@ if (EMBEDDED) {
             <button class="btn" id="cal-today">오늘</button>
           </div>
           <div class="cal-acts">
+            <button class="btn" id="cal-school-btn" title="교무학사의 학사일정을 달력에 함께 보기"></button>
             <button class="btn" id="cal-yaja-btn" title="야자 감독 배정 보기/수정">🌙 야자 감독</button>
             <button class="btn btn-accent" id="cal-add">＋ 일정 등록</button>
           </div>
@@ -59907,7 +59919,11 @@ if (EMBEDDED) {
       document.getElementById('cal-today').onclick=()=>{ const n=new Date(); vy=n.getFullYear(); vm=n.getMonth(); sel=todayStr(); reload(); };
       document.getElementById('cal-add').onclick=()=>openForm(null, sel);
       document.getElementById('cal-yaja-btn').onclick=toggleYaja;
+      const sb=document.getElementById('cal-school-btn'), mark=()=>{ sb.classList.toggle('on',showSchool); sb.setAttribute('aria-pressed',showSchool); sb.textContent='🏫 학사일정'+(showSchool?' 끄기':''); };
+      mark(); sb.onclick=()=>{ showSchool=!showSchool; store.set('bago_cal_school',showSchool?'1':'0'); mark(); drawGrid(); if(!yMode)drawDay(); };
       drawGrid(); drawDay(); reload();
+      AcademicSchedule.load().then(d=>{ school=AcademicSchedule.flat(d); if(!document.getElementById('cal-grid'))return; drawGrid(); if(!yMode)drawDay(); })
+        .catch(()=>{ if(sb.isConnected)sb.title='학사일정을 불러오지 못했습니다. 새로고침해 주세요.'; });
     }
 
     function setStatus(kind, msg){
@@ -59951,11 +59967,13 @@ if (EMBEDDED) {
             inner = `<span class="cell-noyaja">${evs.length?'·':''}</span>`;
           }
         } else {
-          const chips=evs.slice(0,3).map(e=>`<span class="cchip" style="--cc:${CATC[e.cat]||'#888'}" title="${esc(e.cat)}${e.time?' · '+esc(e.time):''}">${esc(e.content||e.cat)}</span>`).join('');
-          const more=evs.length>3?`<span class="cmore">+${evs.length-3}건 더</span>`:'';
+          const sc=schoolOf(ds), room=Math.max(1,4-Math.min(2,sc.length)), lim=Math.min(3,room), hid=Math.max(0,evs.length-lim)+Math.max(0,sc.length-2);
+          const schips=sc.slice(0,2).map(e=>`<span class="cschool" style="--cc:${schoolColor(e)}" title="학사일정 · ${esc(e.content)}">${esc(e.content)}</span>`).join('');
+          const chips=schips+evs.slice(0,lim).map(e=>`<span class="cchip" style="--cc:${CATC[e.cat]||'#888'}" title="${esc(e.cat)}${e.time?' · '+esc(e.time):''}">${esc(e.content||e.cat)}</span>`).join('');
+          const more=hid?`<span class="cmore">+${hid}건 더</span>`:'';
           inner = (chips||more)?`<div class="cchips">${chips}${more}</div>`:'';
         }
-        cells+=`<div class="cell${ds===tstr?' today':''}${ds===sel?' sel':''}${dow===0?' sun':dow===6?' sat':''}${yMode&&YJMAP[ds]?' has-yaja':''}" data-d="${ds}">
+        cells+=`<div class="cell${ds===tstr?' today':''}${ds===sel?' sel':''}${dow===0?' sun':dow===6?' sat':''}${yMode&&YJMAP[ds]?' has-yaja':''}${!yMode&&schoolOf(ds).some(e=>AcademicSchedule.catOf(e.content)==='holiday')?' hol':''}" data-d="${ds}">
           <span class="cnum">${d}</span>${inner}</div>`;
       }
       grid.innerHTML=cells;
@@ -59989,15 +60007,17 @@ if (EMBEDDED) {
 
     function drawDay(){
       const panel=document.getElementById('cal-day'); if(!panel)return;
-      const evs=evOfDay(sel);
+      const evs=evOfDay(sel), sc=schoolOf(sel);
       panel.innerHTML=`
         <div class="cday-head">
           <h3>${fmtKDate(sel)} 일정<span class="cday-count">${evs.length}건</span></h3>
           <button class="btn btn-accent" id="cday-add">＋ 이 날짜에 추가</button>
         </div>
+        ${sc.length?`<div class="cday-school"><b>🏫 학사일정</b>${sc.map(e=>`<span class="cschool" style="--cc:${schoolColor(e)}">${esc(e.content)}</span>`).join('')}<button type="button" id="cday-school">학사일정에서 고치기 ›</button></div>`:''}
         ${evs.length ? `<div class="cday-list">${evs.map(cardHtml).join('')}</div>`
           : `<div class="cday-empty">이 날짜에 등록된 일정이 없습니다.<br>'＋ 이 날짜에 추가'로 일정을 넣어 보세요.</div>`}`;
       document.getElementById('cday-add').onclick=()=>openForm(null, sel);
+      const gs=document.getElementById('cday-school'); if(gs)gs.onclick=()=>{ const b=document.querySelector('.nav-item[data-id="schedule"]'); if(b)b.click(); };
       panel.querySelectorAll('button[data-ev]').forEach(b=>{
         const id=b.dataset.ev, act=b.dataset.act;
         b.onclick=()=>{ const ev=cache.find(x=>String(x.id)===String(id)); if(!ev)return;
@@ -64183,6 +64203,92 @@ if (EMBEDDED) {
   })();
 
   /* ========================================================
+     학년부 홈 · 마감 알림판 — 장학금·기숙사·원서접수처럼 놓치기 쉬운 마감을 남은 날짜 순으로
+     kv deadlines: {v:1, list:[{id,text,due,time,kind,g,url,at}]}   g: ''(모든 학년)|'1'|'2'|'3'
+     ======================================================== */
+  const DeadlineBoard = (function(){
+    const KINDS=['장학금','기숙사','원서접수','등록','행사 신청','기타'];
+    const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||'')), isTime=s=>/^\d{2}:\d{2}$/.test(String(s||''));
+    const p=n=>String(n).padStart(2,'0');
+    const nowStr=()=>{ const d=new Date(); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); };
+    const norm=d=>({v:1,list:(d&&Array.isArray(d.list)?d.list:[]).filter(x=>x&&x.id&&x.text&&isDate(x.due))});
+    const endOf=x=>x.due+' '+(isTime(x.time)?x.time:'23:59');
+    const daysLeft=(due,now)=>Math.round((Date.parse(due)-Date.parse(now.slice(0,10)))/86400000);
+    // 그 학년에 보일 마감을 나눈다 → {open:[가까운 순], past:[최근 순]}
+    function split(list,g,now){
+      const l=list.filter(x=>!x.g||x.g===g).sort((a,b)=>endOf(a).localeCompare(endOf(b))||String(a.at||'').localeCompare(String(b.at||'')));
+      return {open:l.filter(x=>endOf(x)>=now),past:l.filter(x=>endOf(x)<now).reverse()};
+    }
+    const sv=()=>KvSafe.open('deadlines','deadlines','마감 알림판');
+    let g='3', data=null, form=null, askId=null, showPast=false, err='', tick=0;   // form: null | 'new' | 고치는 id
+
+    function css(){
+      if(document.getElementById('dl-style'))return;
+      const s=document.createElement('style'); s.id='dl-style';
+      s.textContent=`
+      #db-dead{margin-bottom:14px} #dl-new{white-space:nowrap} @media(max-width:600px){#db-dead h3 small{display:none}}
+      .dl-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-top:1px solid var(--panel-border)}
+      .dl-d{min-width:76px;padding:4px 8px;border-radius:8px;background:var(--card-hover);color:var(--text-primary);font-size:.84rem;font-weight:700;text-align:center;white-space:nowrap}
+      .dl-d.w{background:#c92a2a;color:#fff}.dl-row.old .dl-d{color:var(--text-muted);font-weight:400}
+      .dl-t{flex:1 1 200px;min-width:0;color:var(--text-primary);font-size:.93rem;line-height:1.5;overflow-wrap:anywhere}
+      .dl-t small{display:block;color:var(--text-secondary);font-size:.8rem}.dl-t a{color:var(--accent-primary)}
+      .dl-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px 0;border-top:1px solid var(--panel-border)}
+      .dl-f label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--text-secondary);min-width:0}.dl-f .full{grid-column:1/-1}
+      .dl-f input,.dl-f select{width:100%;box-sizing:border-box;min-width:0;padding:9px 11px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.9rem}
+      .dl-e{color:#e5484d;font-size:.85rem}
+      `;
+      document.head.appendChild(s);
+    }
+    const box=()=>document.getElementById('db-dead');
+    function render(grade){
+      css(); g=String(grade); form=askId=null; showPast=false; err=''; const el=box(), my=++tick; if(!el)return;
+      el.innerHTML='<div class="db-card"><h3>⏳ 마감 알림판 <small>장학금·기숙사·원서접수 등</small> <button type="button" class="db-go" id="dl-new" hidden>＋ 마감 추가</button></h3><div id="dl-body" class="db-muted">불러오는 중…</div></div>';
+      sv().load().then(d=>{ if(my!==tick||!box())return; data=norm(d); const b=document.getElementById('dl-new'); b.hidden=false; b.onclick=()=>{ form=form==='new'?null:'new'; askId=null; err=''; draw(1); }; draw(); })
+        .catch(e=>{ if(my===tick&&box())KvSafe.fail('dl-body',e,()=>render(g)); });
+    }
+    function formHtml(x){
+      const v=x||{due:'',text:'',time:'',kind:'장학금',g:g,url:''}, opt=(a,c)=>a.map(o=>'<option value="'+o[0]+'"'+(o[0]===c?' selected':'')+'>'+o[1]+'</option>').join('');
+      return '<form class="dl-f" id="dl-f"><label class="full">내용<input name="text" maxlength="120" value="'+esc(v.text)+'" placeholder="예: 전북 장학숙 입사설명회 참가 신청"></label>'+
+        '<label>마감일<input type="date" name="due" value="'+esc(v.due)+'"></label><label>마감 시각 (선택)<input type="time" name="time" value="'+esc(v.time||'')+'"></label>'+
+        '<label>종류<select name="kind">'+opt(KINDS.map(k=>[k,k]),v.kind)+'</select></label><label>대상<select name="g">'+opt([['','모든 학년'],['1','1학년'],['2','2학년'],['3','3학년']],v.g||'')+'</select></label>'+
+        '<label class="full">신청 주소 (선택)<input name="url" maxlength="500" inputmode="url" value="'+esc(v.url||'')+'" placeholder="예: www.jbiles.or.kr"></label>'+
+        '<div class="full"><button class="tb-b p">저장</button> <button type="button" class="tb-b" data-a="cancel">취소</button> <span class="dl-e" role="alert">'+esc(err)+'</span></div></form>';
+    }
+    function row(x,now){
+      if(form===x.id)return formHtml(x);
+      const n=daysLeft(x.due,now), old=endOf(x)<now, url=SiteLinks.cleanUrl(x.url), wd='일월화수목금토'[new Date(x.due+'T00:00:00').getDay()];
+      return '<div class="dl-row'+(old?' old':'')+'" data-id="'+esc(x.id)+'"><span class="dl-d'+(!old&&n<=3?' w':'')+'">'+(old?'마감됨':n===0?'오늘 마감':'D-'+n)+'</span>'+
+        '<div class="dl-t">'+esc(x.text)+'<small>'+(+x.due.slice(5,7))+'월 '+(+x.due.slice(8))+'일('+wd+')'+(isTime(x.time)?' '+x.time:'')+' 까지 · '+esc(x.kind||'기타')+(x.g?'':' · 모든 학년')+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">신청 페이지</a>':'')+'</small></div>'+
+        (askId===x.id?'<span><button type="button" class="tb-x r" data-a="del">삭제하기</button><button type="button" class="tb-x" data-a="cancel">취소</button></span>':'<span><button type="button" class="tb-x" data-a="edit">수정</button><button type="button" class="tb-x" data-a="ask">삭제</button></span>')+'</div>';
+    }
+    function draw(focus){
+      const b=document.getElementById('dl-body'); if(!b||!data)return; b.className='';
+      const now=nowStr(), s=split(data.list,g,now);
+      b.innerHTML=(form==='new'?formHtml():'')+(s.open.map(x=>row(x,now)).join('')||'<div class="db-muted">다가오는 마감이 없습니다. \'＋ 마감 추가\'로 적으면 모든 선생님께 보입니다.</div>')+
+        (s.past.length?'<div style="border-top:1px solid var(--panel-border);padding-top:8px"><button type="button" class="tb-x" id="dl-past" aria-expanded="'+showPast+'">'+(showPast?'▾':'▸')+' 지난 마감 '+s.past.length+'건</button></div>'+(showPast?s.past.map(x=>row(x,now)).join(''):''):'');
+      const q=document.getElementById('dl-past'); if(q)q.onclick=()=>{ showPast=!showPast; draw(); };
+      const f=document.getElementById('dl-f');
+      if(f){ if(focus)f.elements.text.focus(); f.querySelector('[data-a=cancel]').onclick=()=>{ form=null; err=''; draw(); }; f.onsubmit=submit; }
+      b.querySelectorAll('.dl-row').forEach(r=>r.querySelectorAll('[data-a]').forEach(k=>k.onclick=()=>{ const a=k.dataset.a, id=r.dataset.id; err='';
+        if(a==='del'){ data.list=data.list.filter(x=>x.id!==id); askId=null; commit(); return; }
+        form=a==='edit'?id:null; askId=a==='ask'?id:null; draw(1); }));
+    }
+    function submit(e){
+      e.preventDefault(); const f=e.target.elements, v={}; ['text','due','time','kind','g','url'].forEach(k=>v[k]=f[k].value.trim());
+      const u=v.url?SiteLinks.cleanUrl(v.url):'', m=e.target.querySelector('.dl-e');
+      const bad=!v.text?'내용을 적어 주세요.':!isDate(v.due)?'마감일을 골라 주세요.':v.url&&!u?'신청 주소를 다시 확인해 주세요.':''; if(bad){ m.textContent=bad; return; }
+      v.url=u;
+      if(form==='new')data.list.push(Object.assign({id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:new Date().toISOString()},v));
+      else { const x=data.list.find(y=>y.id===form); if(x)Object.assign(x,v); }
+      form=null; commit();
+    }
+    // 바로 저장하고, 끝나면 다른 선생님이 바꾼 내용까지 다시 읽는다. 실패하면 KvSafe가 화면 아래에 알린다.
+    function commit(){ draw(); const my=++tick; sv().save(data).then(()=>{ if(my!==tick||!box())return; return sv().load().then(d=>{ if(my!==tick||form||askId)return; data=norm(d); draw(); }); }).catch(()=>{}); }
+    return { render, norm, split, daysLeft };
+  })();
+
+  /* ========================================================
      학년부 홈 · 해야 할 일 — 직접 적고 학급별로 체크(모든 선생님 공유)
      kv tasks_<학년>: {v:1, list:[{id,text,due,at,done:{'<반>':'YYYY-MM-DD'}}]}
      ======================================================== */
@@ -64354,6 +64460,7 @@ if (EMBEDDED) {
             '<span class="db-today">📌 오늘 '+ymd(t)+' ('+wd+')</span>'+
             '<div class="db-seg" id="db-seg"><button data-g="1">1학년</button><button data-g="2">2학년</button><button data-g="3">3학년</button></div>'+
           '</div>'+
+          '<div id="db-dead"></div>'+
           '<div id="db-tasks"></div>'+
           '<div class="db-grid" id="db-grid"><div class="db-muted" style="grid-column:1/-1">불러오는 중…</div></div>'+
         '</div>';
@@ -64364,7 +64471,7 @@ if (EMBEDDED) {
     function markSeg(){ [...document.querySelectorAll('#db-seg button')].forEach(b=>b.classList.toggle('on',b.dataset.g===grade)); }
 
     function load(){
-      const g=grade; TaskBoard.render(g); const grid=document.getElementById('db-grid'); if(grid) grid.innerHTML='<div class="db-muted" style="grid-column:1/-1">불러오는 중…</div>';
+      const g=grade; TaskBoard.render(g); DeadlineBoard.render(g); const grid=document.getElementById('db-grid'); if(grid) grid.innerHTML='<div class="db-muted" style="grid-column:1/-1">불러오는 중…</div>';
       const t=new Date(), t2=new Date(); t2.setDate(t2.getDate()+7);
       const from=ymd(t), to=ymd(t2);
       Promise.all([
@@ -65010,6 +65117,7 @@ if (EMBEDDED) {
       {k:'gicho_survey_v1',label:'기초 조사서'},
       {k:'student_accounts_v1',label:'학생 계정'},
       {k:'site_links',label:'진학 사이트 모음'},
+      {k:'deadlines',label:'마감 알림판'},
       {k:'academic_schedule',label:'학사일정'},
       {k:'curriculum',label:'교육과정'}
     ];
@@ -65472,7 +65580,7 @@ if (EMBEDDED) {
         '<ul><li><b>보관</b>: 1·2·3학년의 모든 자료를 연도별로 보관합니다. ‘지난 자료 보기’에서 언제든 볼 수 있습니다.</li>'+
         '<li><b>진급</b>: 1학년 명렬표와 내신을 2학년으로, 2학년은 3학년으로 올립니다.</li>'+
         '<li><b>비우기</b>: 야자·방과후 출석부, 교과별 명렬표, 챌린지, 지원·합불, 정시, 상담 일정, 기초 조사서는 빈 상태로 시작합니다.</li>'+
-        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정, 진학 사이트 모음은 바꾸지 않습니다.</li></ul>';
+        '<li><b>그대로</b>: 학년부 일정, 야자 감독 배정, 학사일정, 교육과정, 학생 계정, 진학 사이트 모음, 마감 알림판은 바꾸지 않습니다.</li></ul>';
       if(early)h+='<p class="ny-muted">다음 전환은 '+y+'년 12월부터 할 수 있습니다.</p></div>';
       else h+='<div class="ny-row"><label>끝나는 학년도 <select id="ny-from">'+(y?[y]:[g-1,g,g+1]).map(v=>'<option value="'+v+'"'+(v===(y||g)?' selected':'')+'>'+v+'학년도</option>').join('')+'</select></label><b id="ny-to"></b></div>'+
         '<div class="ny-row"><label><input type="checkbox" id="ny-notes"> 1·2학년 상담 기록도 함께 올리기</label></div>'+
@@ -67919,23 +68027,9 @@ return { render: open };
      교무학사 · 학사일정 (.hwpx 업로드 → 분석 → 서버 공유)
      ======================================================== */
   const AcademicSchedule = (function(){
-    const API='/api/calendar';
     const KEY='academic_schedule';
     let busy=false, view='cal', month='';   // view: 달력(cal) | 목록(list), month: 'YYYY-MM'
-    const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-
-    function api(params, body){
-      const qs=new URLSearchParams(params||{}).toString();
-      const init = body
-        ? {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}
-        : {method:'GET'};
-      return fetch(API+(qs?('?'+qs):''), init).then(async r=>{
-        const t=await r.text(); let j;
-        try{ j=JSON.parse(t); }catch(_){ throw new Error('서버 응답을 해석할 수 없습니다.'); }
-        if(!r.ok || (j&&j.ok===false)) throw new Error((j&&j.error)||('HTTP '+r.status));
-        return j;
-      });
-    }
+    const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
     // ----- .hwpx 학사일정 표 파싱 (OWPML 격자 좌표 기반) -----
     const DAY_COLS=[2,3,7,11,15,19,23];            // 일 월 화 수 목 금 토 (날짜 셀 colAddr)
@@ -67996,21 +68090,59 @@ return { render: open };
     function fmtTime(ms){ if(!ms) return '-'; const d=new Date(+ms), p=n=>String(n).padStart(2,'0');
       return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 
+    const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
+    const COLOR={exam:'#d9534f',holiday:'#e67e22',term:'#2f6fd9',eval:'#8b5cf6',etc:'#7b8494'};
+    const WD=['일','월','화','수','목','금','토'];
+    const dowOf=s=>WD[new Date(s+'T00:00:00').getDay()];
+    const sv=()=>KvSafe.open('schedule',KEY,'학사일정');
+
+    /* ---- 데이터: 파일에서 읽은 events 는 그대로 두고, 직접 고친 내용만 edits 에 따로 둔다 ----
+       edits: { '<일정 id>': {date,content} | {del:1} }  — 직접 더한 일정의 id 는 'm…', 파일 일정의 id 는 날짜|내용|순번.
+       id 별로 나뉘어 있어 여러 선생님이 동시에 고쳐도 KvSafe 가 합칠 수 있다. */
+    function flat(d){
+      const ed=(d&&d.edits)||{}, seen={}, out=[];
+      ((d&&d.events)||[]).forEach(e=>{
+        if(!e||!isDate(e.date)||!e.content)return;
+        const k=e.date+'|'+e.content, id=k+'|'+(seen[k]=(seen[k]||0)+1), x=ed[id];
+        if(x&&x.del)return;
+        out.push({id:id,date:x?x.date:e.date,content:x?x.content:String(e.content)});
+      });
+      Object.keys(ed).filter(id=>/^m/.test(id)&&isDate(ed[id].date)&&ed[id].content).sort().forEach(id=>out.push({id:id,date:ed[id].date,content:ed[id].content}));
+      return out.filter(e=>isDate(e.date)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+    }
+    // changes: [{id|'' , date, content, del}] 를 반영한 새 데이터
+    function apply(d,changes){
+      const out=Object.assign({},d||{}), ed=out.edits=Object.assign({},(d&&d.edits)||{}); if(!Array.isArray(out.events))out.events=[];
+      changes.forEach(c=>{
+        if(c.del){ if(/^m/.test(c.id))delete ed[c.id]; else if(c.id)ed[c.id]={del:1}; return; }
+        ed[c.id||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7))]={date:c.date,content:c.content};
+      });
+      return out;
+    }
+    // 새 파일로 바꿀 때: 직접 더한 일정은 남기고(새 파일에 같은 일정이 있으면 뺀다), 예전 파일 일정을 고친 기록은 버린다
+    function replaceFile(d,payload){
+      const has=new Set(payload.events.map(e=>e.date+'|'+e.content)), ed=(d&&d.edits)||{}, keep={};
+      Object.keys(ed).forEach(id=>{ if(/^m/.test(id)&&!has.has(ed[id].date+'|'+ed[id].content))keep[id]=ed[id]; });
+      return Object.assign({},payload,{edits:keep});
+    }
+
+    let data=null, ready=false, turn=0;
     function render(group,item){
-      content.classList.remove('frame-mode');
+      data=null; ready=false; month=''; content.classList.remove('frame-mode');
       content.innerHTML=`
         <div class="crumb">업무 · ${esc(group.group)}</div>
         <h1 class="page-title">학사일정</h1>
-        <p class="page-desc">학사일정(.hwpx) 파일을 올리면 내용을 분석해 달력으로 보여 주고, 링크를 가진 모든 선생님에게 공유됩니다.</p>
+        <p class="page-desc">달력에서 날짜를 누르면 일정을 더하거나 고치고 지울 수 있습니다. 학사일정(.hwpx) 파일을 올려 한꺼번에 넣을 수도 있으며, 모든 선생님에게 공유됩니다.</p>
         <div class="asch-up" id="asch-up">
           <input type="file" id="asch-file" accept=".hwpx" style="display:none;">
           <div class="asch-up-ico">📅</div>
           <div><b>학사일정 파일 올리기</b><div class="asch-up-sub">여기를 클릭하거나 .hwpx 파일을 끌어다 놓으세요</div></div>
         </div>
-        <div class="asch-status" id="asch-status"></div>
+        <div class="asch-status" id="asch-status" role="status"></div>
         <div id="asch-body"></div>`;
       const up=document.getElementById('asch-up'), file=document.getElementById('asch-file');
       up.onclick=()=>file.click();
+      file.onclick=e=>e.stopPropagation();
       file.onchange=()=>{ if(file.files&&file.files[0]) onUpload(file.files[0]); file.value=''; };
       ['dragover','dragenter'].forEach(ev=>up.addEventListener(ev,e=>{ e.preventDefault(); up.classList.add('drag'); }));
       ['dragleave','drop'].forEach(ev=>up.addEventListener(ev,e=>{ e.preventDefault(); up.classList.remove('drag'); }));
@@ -68019,90 +68151,107 @@ return { render: open };
     }
 
     function setStatus(html){ const s=document.getElementById('asch-status'); if(s) s.innerHTML=html||''; }
+    const load=()=>sv().load().then(d=>d&&typeof d==='object'?d:null);
 
     function loadStored(){
-      setStatus('<span class="asch-muted">불러오는 중…</span>');
-      api({action:'kv_get', key:KEY}).then(j=>{
-        let data=null; if(j.value){ try{ data=JSON.parse(j.value); }catch(_){ data=null; } }
-        renderBody(data); setStatus('');
-      }).catch(err=>{
-        setStatus(`<span class="asch-err">학사일정 서버에 연결하지 못했습니다. ${esc(err.message||err)}</span>`);
-        renderBody(null);
-      });
+      const my=++turn; setStatus('<span class="asch-muted">불러오는 중…</span>');
+      load().then(d=>{ if(my!==turn||!document.getElementById('asch-body'))return; data=d; ready=true; setStatus(''); paint(); })
+        .catch(e=>{ if(my!==turn||!document.getElementById('asch-body'))return; setStatus(''); KvSafe.fail('asch-body',e,loadStored); });
+    }
+    // 화면에 바로 보이고 저장한다. 끝나면 그 사이 다른 선생님이 바꾼 내용까지 다시 읽는다.
+    async function commit(next,okMsg){
+      data=next; paint(); const my=++turn; setStatus('<span class="asch-muted">저장 중…</span>');
+      try{
+        await sv().save(data); const d=await load(); if(my!==turn||!document.getElementById('asch-body'))return;
+        data=d; paint(); setStatus('<span class="asch-ok">✓ '+okMsg+'</span>');
+      }catch(err){ if(my===turn)setStatus('<span class="asch-err">저장하지 못했습니다. '+esc(err.message||err)+'</span>'); }
     }
 
     async function onUpload(f){
       if(busy) return;
+      if(!ready){ setStatus('<span class="asch-err">저장된 학사일정을 먼저 불러와야 합니다. 잠시 후 다시 올려 주세요.</span>'); return; }
       if(!/\.hwpx$/i.test(f.name)){ alert('.hwpx 형식의 학사일정 파일만 올릴 수 있습니다.'); return; }
-      const cur=document.getElementById('asch-body');
-      if(cur && cur.dataset.has==='1' && !confirm('이미 반영된 학사일정이 있습니다. 새 파일로 교체할까요?')) return;
+      if(data && (data.events||[]).length && !confirm('이미 반영된 학사일정이 있습니다. 새 파일로 교체할까요?\n\n직접 더한 일정은 남고, 예전 파일의 일정을 고치거나 지운 내용은 사라집니다.')) return;
       busy=true; setStatus('<span class="asch-muted">파일 분석 중…</span>');
       try{
         const {events, baseYear}=await parseHwpx(f);
-        setStatus('<span class="asch-muted">서버에 저장 중…</span>');
-        const payload={ events, baseYear, filename:f.name, reflectedAt:Date.now(), count:events.length };
-        const r=await api({}, {action:'kv_set', key:KEY, value:JSON.stringify(payload)});
-        payload.reflectedAt=r.updated||payload.reflectedAt;
-        renderBody(payload);
-        setStatus(`<span class="asch-ok">✓ ${events.length}건의 일정을 반영했습니다.</span>`);
+        month=''; await commit(replaceFile(data,{ events, baseYear, filename:f.name, reflectedAt:Date.now(), count:events.length }), events.length+'건의 일정을 반영했습니다.');
       }catch(err){
         setStatus(`<span class="asch-err">반영 실패: ${esc(err.message||err)}</span>`);
       }finally{ busy=false; }
     }
 
-    function renderBody(data){
-      const body=document.getElementById('asch-body'); if(!body) return;
-      if(!data || !data.events || !data.events.length){
-        body.dataset.has='0';
-        body.innerHTML=`<div class="asch-empty">아직 반영된 학사일정이 없습니다.<br>위에서 학사일정(.hwpx) 파일을 올려 주세요.</div>`;
-        return;
-      }
-      body.dataset.has='1';
-      const evs=[...data.events].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
-      const groups={}; evs.forEach(e=>{ const k=e.date.slice(0,7); (groups[k]=groups[k]||[]).push(e); });
-      const meta=`<div class="asch-meta">
-          <span class="asch-chip">📎 ${esc(data.filename||'학사일정')}</span>
-          <span class="asch-chip">총 ${evs.length}건</span>
-          <span class="asch-chip">반영: ${esc(fmtTime(data.reflectedAt))}</span>
-        </div>`;
-      const section=k=>{
-        const [y,m]=k.split('-');
-        const rows=groups[k].map(e=>{
-          const d=+e.date.slice(8,10);
-          return `<div class="asch-row">
-            <span class="asch-date">${+m}.${d} <span class="asch-dow">(${esc(e.dow)})</span></span>
-            <span class="asch-ev ${catOf(e.content)}">${esc(e.content)}</span>
-          </div>`;
-        }).join('');
-        return `<section class="asch-month"><div class="asch-mhd">${+y}년 ${+m}월</div>${rows}</section>`;
-      };
-      const keys=Object.keys(groups).sort(), first=keys[0], last=keys[keys.length-1], now=ymd(new Date());
-      const fit=k=>k<first?first:k>last?last:k;      // 일정이 있는 기간 안으로
-      month=fit(month||now.slice(0,7));
-      const paint=()=>{
-        const tab=(v,n)=>`<button type="button" class="asch-b${view===v?' on':''}" data-v="${v}" aria-pressed="${view===v}">${n}</button>`;
-        const [y,m]=month.split('-').map(Number);
-        body.innerHTML=meta+`<div class="asch-bar">${view==='cal'?`<button type="button" class="asch-b" data-go="${addMonth(month,-1)}" aria-label="이전 달"${month===first?' disabled':''}>◀</button><h2 aria-live="polite">${y}년 ${m}월</h2><button type="button" class="asch-b" data-go="${addMonth(month,1)}" aria-label="다음 달"${month===last?' disabled':''}>▶</button>${now.slice(0,7)===fit(now.slice(0,7))?`<button type="button" class="asch-b" data-go="${now.slice(0,7)}">이번 달</button>`:''}`:''}<div class="asch-view">${tab('cal','달력')}${tab('list','목록')}</div></div>`
-          +(view==='cal' ? calendar(month,groups[month]||[],now)+`<div class="asch-mlist">${groups[month]?section(month):'<div class="asch-empty">이 달에는 일정이 없습니다.</div>'}</div>` : keys.map(section).join(''));
-        body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ month=fit(b.dataset.go); paint(); });
-        body.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ view=b.dataset.v; paint(); });
-      };
-      paint();
-    }
     const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     function addMonth(k,n){ const [y,m]=k.split('-').map(Number); return ymd(new Date(y,m-1+n,1)).slice(0,7); }
+    // 볼 수 있는 달: 그 학년도 3월~다음 해 2월. 일정이 그 밖에 있으면 거기까지 넓힌다.
+    function range(d,evs,now){
+      const y=+(d&&d.baseYear)||(+now.slice(0,4)-(+now.slice(5,7)<3?1:0)); let a=y+'-03', b=(y+1)+'-02';
+      if(evs.length){ const f=evs[0].date.slice(0,7), l=evs[evs.length-1].date.slice(0,7); if(f<a)a=f; if(l>b)b=l; }
+      return [a,b];
+    }
+    function paint(){
+      const body=document.getElementById('asch-body'); if(!body) return;
+      const evs=flat(data), groups={}, now=ymd(new Date()), [first,last]=range(data,evs,now);
+      evs.forEach(e=>{ const k=e.date.slice(0,7); (groups[k]=groups[k]||[]).push(e); });
+      const fit=k=>k<first?first:k>last?last:k;
+      month=fit(month||now.slice(0,7));
+      const file=!!(data&&(data.events||[]).length), own=Object.keys((data&&data.edits)||{}).length;
+      const meta=`<div class="asch-meta">${file?`<span class="asch-chip">📎 ${esc(data.filename||'학사일정')}</span>`:''}<span class="asch-chip">총 ${evs.length}건</span>${own?`<span class="asch-chip">직접 고친 일정 ${own}건</span>`:''}${file?`<span class="asch-chip">반영: ${esc(fmtTime(data.reflectedAt))}</span>`:''}</div>`;
+      const section=k=>`<section class="asch-month"><div class="asch-mhd">${+k.slice(0,4)}년 ${+k.slice(5)}월</div>${groups[k].map(e=>`<div class="asch-row">
+            <span class="asch-date">${+e.date.slice(5,7)}.${+e.date.slice(8)} <span class="asch-dow">(${dowOf(e.date)})</span></span>
+            <span class="asch-ev ${catOf(e.content)}">${esc(e.content)}</span>
+            <button type="button" class="asch-ed" data-d="${e.date}" aria-label="${esc(e.content)} 고치기">고치기</button>
+          </div>`).join('')}</section>`;
+      const tab=(v,n)=>`<button type="button" class="asch-b${view===v?' on':''}" data-v="${v}" aria-pressed="${view===v}">${n}</button>`;
+      const [y,m]=month.split('-').map(Number), thisM=now.slice(0,7);
+      body.innerHTML=meta+`<div class="asch-bar">${view==='cal'?`<button type="button" class="asch-b" data-go="${addMonth(month,-1)}" aria-label="이전 달"${month===first?' disabled':''}>◀</button><h2 aria-live="polite">${y}년 ${m}월</h2><button type="button" class="asch-b" data-go="${addMonth(month,1)}" aria-label="다음 달"${month===last?' disabled':''}>▶</button>${thisM===fit(thisM)?`<button type="button" class="asch-b" data-go="${thisM}">이번 달</button>`:''}`:''}<div class="asch-view">${tab('cal','달력')}${tab('list','목록')}</div></div>`
+        +(view==='cal' ? calendar(month,groups[month]||[],now)+`<div class="asch-mlist">${groups[month]?section(month):'<div class="asch-empty">이 달에는 일정이 없습니다. 날짜를 눌러 더할 수 있습니다.</div>'}</div>`
+          : Object.keys(groups).sort().map(section).join('')||'<div class="asch-empty">아직 일정이 없습니다. 달력에서 날짜를 눌러 더하거나 위에서 파일을 올려 주세요.</div>');
+      body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ month=fit(b.dataset.go); paint(); });
+      body.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ view=b.dataset.v; paint(); });
+      body.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>edit(b.dataset.d));
+    }
     function calendar(k,evs,now){
-      const [y,m]=k.split('-').map(Number), lead=new Date(y,m-1,1).getDay(), days=new Date(y,m,0).getDate(), W=['일','월','화','수','목','금','토'];
+      const [y,m]=k.split('-').map(Number), lead=new Date(y,m-1,1).getDay(), days=new Date(y,m,0).getDate();
       const wk=i=>i===0?' asch-sun':i===6?' asch-sat':'', blank='<div class="asch-c out"></div>';
-      let h=W.map((n,i)=>`<div class="asch-wd${wk(i)}">${n}</div>`).join('')+blank.repeat(lead);
+      let h=WD.map((n,i)=>`<div class="asch-wd${wk(i)}">${n}</div>`).join('')+blank.repeat(lead);
       for(let d=1;d<=days;d++){
         const date=k+'-'+String(d).padStart(2,'0'), l=evs.filter(e=>e.date===date);
-        h+=`<div class="asch-c${wk((lead+d-1)%7)}${date===now?' today':''}${l.some(e=>catOf(e.content)==='holiday')?' off':''}"><span class="asch-n">${d}</span>${l.map(e=>`<div class="asch-t ${catOf(e.content)}">${esc(e.content)}</div>`).join('')}</div>`;
+        h+=`<div class="asch-c in${wk((lead+d-1)%7)}${date===now?' today':''}${l.some(e=>catOf(e.content)==='holiday')?' off':''}" data-d="${date}"><button type="button" class="asch-n" aria-label="${m}월 ${d}일 일정 고치기${l.length?' ('+l.length+'건)':''}">${d}</button>${l.map(e=>`<div class="asch-t ${catOf(e.content)}">${esc(e.content)}</div>`).join('')}</div>`;
       }
       return `<div class="asch-cal">${h+blank.repeat((7-(lead+days)%7)%7)}</div><div class="asch-keys">${[['exam','고사·수능'],['eval','평가'],['term','입학·방학·졸업'],['holiday','휴일'],['etc','그 밖의 일정']].map(x=>`<span class="asch-k ${x[0]}"><i></i>${x[1]}</span>`).join('')}</div>`;
     }
 
-    return { render };
+    /* ---- 하루 일정 고치기 창 ---- */
+    let onKey=null;
+    function close(){ const o=document.getElementById('asch-ov'); if(o)o.remove(); if(onKey){ document.removeEventListener('keydown',onKey); onKey=null; } }
+    function edit(date){
+      if(!ready)return; close();
+      const old=flat(data).filter(e=>e.date===date), ov=document.createElement('div'); ov.className='reg-overlay'; ov.id='asch-ov';
+      const row=e=>`<div class="asch-er" data-id="${esc(e?e.id:'')}"><input type="date" value="${date}" aria-label="날짜"><input type="text" maxlength="200" value="${esc(e?e.content:'')}" placeholder="일정 내용 (예: 2학기 1차 지필평가)" aria-label="일정 내용"><button type="button" class="btn" data-x>삭제</button></div>`;
+      ov.innerHTML=`<div class="cal-modal" role="dialog" aria-modal="true" aria-label="학사일정 고치기"><div class="modal-bar"><h3>${+date.slice(5,7)}월 ${+date.slice(8)}일 (${dowOf(date)}) 학사일정</h3><button type="button" class="modal-close" data-c title="닫기 (Esc)" aria-label="닫기">×</button></div>
+        <form class="cal-form"><div id="asch-ers">${old.length?old.map(row).join(''):row()}</div><div><button type="button" class="btn" id="asch-more">＋ 일정 더하기</button></div><div class="asch-err" id="asch-em" role="alert"></div>
+        <div class="cf-actions"><button type="button" class="btn" data-c>취소</button><button type="submit" class="btn btn-accent">저장</button></div></form></div>`;
+      document.body.appendChild(ov);
+      const box=ov.querySelector('#asch-ers');
+      const wire=r=>{ r.querySelector('[data-x]').onclick=ev=>{ if(!r.dataset.id){ r.remove(); return; } const off=r.classList.toggle('del'); r.querySelectorAll('input').forEach(i=>i.disabled=off); ev.currentTarget.textContent=off?'되돌리기':'삭제'; }; };
+      box.querySelectorAll('.asch-er').forEach(wire);
+      ov.querySelector('#asch-more').onclick=()=>{ box.insertAdjacentHTML('beforeend',row()); const r=box.lastElementChild; wire(r); r.querySelector('[type=text]').focus(); };
+      ov.querySelectorAll('[data-c]').forEach(b=>b.onclick=close);
+      ov.onmousedown=e=>{ if(e.target===ov)close(); };
+      onKey=e=>{ if(e.key==='Escape')close(); }; document.addEventListener('keydown',onKey);
+      const last=box.querySelector('.asch-er:last-child [type=text]'); if(last)last.focus();
+      ov.querySelector('form').onsubmit=e=>{ e.preventDefault(); const ch=[]; let bad='';
+        box.querySelectorAll('.asch-er').forEach(r=>{ const id=r.dataset.id, [d,t]=[...r.querySelectorAll('input')].map(i=>i.value.trim()), o=old.find(x=>x.id===id);
+          if(r.classList.contains('del')){ ch.push({id:id,del:1}); return; }
+          if(!id&&!t)return;
+          if(!t)bad='일정 내용을 적거나 삭제를 눌러 주세요.'; else if(!isDate(d))bad='날짜를 골라 주세요.';
+          else if(!o||o.date!==d||o.content!==t)ch.push({id:id,date:d,content:t}); });
+        if(bad){ ov.querySelector('#asch-em').textContent=bad; return; }
+        close(); if(ch.length)commit(apply(data,ch),'저장했습니다. 모든 선생님에게 공유됩니다.'); };
+    }
+
+    return { render, load, flat, apply, replaceFile, catOf, COLOR };
   })();
 
   /* ========================================================
