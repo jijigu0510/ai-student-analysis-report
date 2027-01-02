@@ -171,7 +171,7 @@
         var base=58+((idx*7+j*5+mo*3)%38);
         var total=sb[2], raw=Math.round(total*base/100);
         var grade5=base>=90?1:base>=80?2:base>=70?3:base>=60?4:5;
-        mock.push({no:s.hak,name:s.name,grade:'고3',year:2026,month:mo,subject:sb[0],option:sb[1],rate:base,raw:raw,total:total,grade5:grade5,weakArea:weak[(idx+j)%weak.length]});
+        mock.push({no:s.hak,name:s.name,grade:'고3',year:2026,month:mo,subject:sb[0],option:sb[1],rate:base,raw:raw,total:total,grade5:grade5,weakArea:weak[(idx+j)%weak.length],at:'2026-'+(mo<10?'0':'')+mo+'-2'+j+'T09:00:00.000Z'});
       }); }); });
 
       /* ---------- 데모 저장소(이 브라우저에만) ---------- */
@@ -208,7 +208,8 @@
         var n=({'국어':45,'영어':45,'수학':30})[r.subject]||20, base=Math.floor(r.total/n), extra=r.total-base*n, a=[], p=[];
         for(var i=0;i<n;i++){ var sh=r.subject==='수학'&&((i>=15&&i<22)||i>=28); a.push(String(sh?(i*13)%90+10:(i*7+(i%4)*3+n)%5+1)); p.push(String(base+(i%3===2&&extra-->0?1:0))); }
         for(var k=0;extra>0;k++) if(k%3!==2){ p[k]=String(+p[k]+1); extra--; }
-        return {answers:a,points:p,areas:null,topics:null,forms:null};
+        var nat=''; for(var q=0;q<n;q++) if(q%3===1&&nat.length<60) nat+=(q<9?'0':'')+(q+1)+(20+(q*23)%55);   // 체험용 가짜 전국 오답률·등급컷
+        return {answers:a,points:p,areas:null,topics:null,forms:null,nat:nat,cuts:[91,82,73,61,45,31,20,12].map(function(c){ var v=Math.round(c*r.total/100); return n>=30?v+'-'+(v+2):String(v); }).join(',')};
       }
       function mkResp(r){
         var h=0; (r.no+r.subject+r.month).split('').forEach(function(c){ h=(h*31+c.charCodeAt(0))%9973; });
@@ -237,14 +238,14 @@
           if(action==='studentStats'){ var no=sp.get('no'),g=sp.get('grade'); return J({ok:true, name:'', records: mock.filter(function(r){ return String(r.no)===String(no)&&(!g||r.grade===g); })}); }
           if(action==='classStats'){ var g2=sp.get('grade'),y=+sp.get('year'),m=+sp.get('month'),su=sp.get('subject'),op=sp.get('option')||'';
             var st=mock.filter(function(r){ return r.grade===g2&&r.year===y&&r.month===m&&r.subject===su&&String(r.option||'')===op; })
-              .map(function(r){ return {no:r.no,name:r.name,count:r.total,scored:r.total,right:r.raw,rate:r.rate,raw:r.raw,total:r.total,grade5:r.grade5,weakArea:r.weakArea,responses:mkResp(r)}; });
+              .map(function(r){ return {no:r.no,name:r.name,count:r.total,scored:r.total,right:r.raw,rate:r.rate,raw:r.raw,total:r.total,grade5:(r.subject==='영어'||r.subject==='한국사')?r.grade5:null,weakArea:r.weakArea,responses:mkResp(r)}; });
             return J({ok:true, students:st, areas:[]}); }
           if(action==='deleteAttempts'){ var dk=(bd.students||[]).map(function(x){ return x.no+'|'+x.name; }), before=mock.length;
             mock=mock.filter(function(r){ return !(r.grade===bd.grade&&r.year===bd.year&&r.month===bd.month&&r.subject===bd.subject&&String(r.option||'')===bd.option&&dk.indexOf(r.no+'|'+r.name)>=0); });
             return J({ok:true, deleted:before-mock.length}); }
           if(action==='getHistory'){ var hn=sp.get('studentNo'),hm=sp.get('studentName');
             return J({ok:true, rows:mock.filter(function(r){ return String(r.no)===hn&&r.name===hm; }).map(function(r,i){ return {id:'demo'+i,at:r.at,grade:r.grade,year:r.year,month:r.month,subject:r.subject,option:r.option||null,count:r.total,scored:r.total,right:r.raw,rate:r.rate,responses:mkResp(r)}; })}); }
-          return J({ok:true});
+          return J({ok:true, cuts:bd.cuts!==undefined});
         }
         return null;
       };
@@ -1527,6 +1528,9 @@ html.dark .mx{
 .mx .mx-dist span{padding:2px 7px; border-radius:6px; background:var(--surface2); font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap}
 .mx .mx-dist span.key{background:var(--ok-soft); color:var(--ok); font-weight:600}
 .mx .mx-dist span.none{color:var(--ink3)}
+.mx .mx-past{margin-top:10px}
+.mx .mx-past .mx-dist{margin-top:6px; min-width:0}
+.mx .mx-past i{font-style:normal; color:var(--ink3)}
 .mx table.mx-stu{min-width:620px}
 .mx table.mx-stu th:first-child, .mx table.mx-stu td:first-child{width:34px}
 .mx table.mx-stu td:nth-child(3){white-space:nowrap}
@@ -62512,7 +62516,7 @@ if (EMBEDDED) {
       const cur=recs.filter(r=>(r.year+'-'+r.month)===mockSel[hak]).slice();
       cur.sort((a,b)=>{ const i=SUBJECT_ORDER.indexOf(a.subject), j=SUBJECT_ORDER.indexOf(b.subject); return (i<0?99:i)-(j<0?99:j); });
       let tbl='<table class="s360-tbl"><thead><tr><th class="l">과목</th><th>선택</th><th>정답률</th><th>원점수</th><th>등급</th><th class="l">취약 영역</th></tr></thead><tbody>';
-      cur.forEach(r=>{ tbl+='<tr><td class="l">'+esc(r.subject)+'</td><td>'+esc(r.option||'—')+'</td><td>'+(r.rate==null?'—':r.rate+'%')+'</td><td>'+(r.raw==null?'—':r.raw+(r.total?(' / '+r.total):''))+'</td><td>'+(r.grade5==null?'—':r.grade5+'등급')+'</td><td class="l">'+esc(r.weakArea||'—')+'</td></tr>'; });
+      cur.forEach(r=>{ tbl+='<tr><td class="l">'+esc(r.subject)+'</td><td>'+esc(r.option||'—')+'</td><td>'+(r.rate==null?'—':r.rate+'%')+'</td><td>'+(r.raw==null?'—':r.raw+(r.total?(' / '+r.total):''))+'</td><td>'+(r.grade5!=null&&r.grade5!==''?r.grade5+'등급':r.est?'예상 '+esc(r.est.text):'—')+'</td><td class="l">'+esc(r.weakArea||'—')+'</td></tr>'; });
       tbl+='</tbody></table>';
       el.innerHTML=chips+trend+tbl+(v.stale?'<div class="s360-muted" style="margin-top:6px">지금 정답표를 불러오지 못해 저장할 때의 점수를 보여 드립니다.</div>':'');
       el.querySelectorAll('.s360-chip').forEach(b=>b.onclick=()=>{ mockSel[hak]=b.dataset.k; renderMock(v, hak); });
@@ -67159,6 +67163,7 @@ function repairBank(){
     if(!Array.isArray(e.points)  || e.points.length  !== e.count) e.points  = new Array(e.count).fill(null);
   }
   S.attempts = S.attempts.filter(a=> a && a.examId && S.bank[a.examId] && Array.isArray(a.responses));
+  S.attempts.forEach(a=>{ if(!a.at) a.at = new Date().toISOString(); });
 }
 
 /* 학년을 바꾸면 없는 과목·선택과목이 남을 수 있으므로 매 렌더 전에 정리한다 */
@@ -67217,6 +67222,58 @@ function absGrade(scale, raw){
   for(const [cut,g] of scale) if(raw>=cut) return g;
   return 9;
 }
+/* 등급컷: "91-92,85,…" 1~8등급. 고3 국어·수학은 추정 범위라 두 등급에 걸칠 수 있다. '-'는 그 등급을 받은 학생이 없는 경우 */
+function parseCuts(text){
+  const t = String(text||"").trim().replace(/\s*[~–]\s*/g,"-").split(/[,\s]+/).filter(Boolean);
+  if(t.length!==8 || !t.every(x=>/^(-|\d+(\.\d+)?(-\d+(\.\d+)?)?)$/.test(x))) return null;
+  const c = t.map(x=>{ if(x==="-") return null; const v=x.split("-").map(Number); return [Math.min(...v), Math.max(...v)]; });
+  const real = c.filter(Boolean);
+  return real.length && real.every((x,i)=> !i || (x[0]<real[i-1][0] && x[1]<real[i-1][1])) ? c : null;
+}
+const cutsOf = exam=> parseCuts((KEYS[examId(exam)]||{}).cuts);
+const roughCuts = exam=> exam.grade==="고3" && (exam.subject==="국어"||exam.subject==="수학");
+function estGrade(exam, raw){
+  const def = subjectDef(exam.grade, exam.subject, exam.year), c = raw==null || (def&&def.abs) ? null : cutsOf(exam);
+  if(!c) return null;
+  const at = k=>{ const i=c.findIndex(x=>x && raw>=x[k]); return i<0 ? 9 : i+1; }, best = at(0), worst = at(1);
+  return {best, worst, text: best===worst ? best+"등급" : best+"~"+worst+"등급"};
+}
+/* 전국(EBSi 채점 학생) 정답률. 오답률 상위 15문항만 공개되므로 나머지는 '이 값 이상'으로 본다 */
+function nationOf(exam){
+  const t = String((KEYS[examId(exam)]||{}).nat||"").match(/\d{4}/g);
+  if(!t) return null;
+  const m = {}; t.forEach(x=>{ m[Number(x.slice(0,2))] = Number(x.slice(2)); });
+  const low = Math.min(...Object.values(m));
+  return exam.items.map((_,i)=> exam.answers[i]==="*" ? null : m[i+1]!=null ? {right:100-m[i+1], exact:true} : {right:100-low, exact:false});
+}
+const nationText = x=> !x ? "—" : x.right+"%"+(x.exact?"":" 이상");
+
+/* 약한 영역의 기출 문항 고르기: 틀린 문항과 같은 내용 → 지금 실력에 맞는 난도 → 최근 시험 순, 한 시험에서 두 문항까지 */
+const areaKey = a=> String(a||"").replace(/\s*단답$/,"").replace(/^대수 · /,"수학Ⅰ · ").replace(/^미적분Ⅰ · /,"수학Ⅱ · ");
+const DEMO = (()=>{ try{ return localStorage.getItem("bago_demo")==="1"; }catch(e){ return false; } })();
+const pastPool = {keys:null};
+function pastItems(exam){
+  if(pastPool.keys!==KEYS){ for(const k in pastPool) delete pastPool[k]; pastPool.keys = KEYS; }
+  const id = [exam.grade,exam.subject,exam.option||""].join("|");
+  return pastPool[id] = pastPool[id] || Object.keys(KEYS).flatMap(k=>{
+    const e = S.bank[k];
+    if(!e || e.grade!==exam.grade || e.subject!==exam.subject || (e.option||"")!==(exam.option||"") || !(KEYS[k].areas||DEMO)) return [];
+    const na = nationOf(e);
+    return e.items.map((it,i)=>({key:k, year:e.year, month:e.month, n:i+1, area:areaKey(it.area), topic:it.topic||"", na:na&&na[i], ease:!na||!na[i] ? 75 : na[i].exact ? na[i].right : (na[i].right+100)/2}));
+  });
+}
+function pastFor(exam, area, rate, topics, taken, count){
+  const a = areaKey(area); if(!a || a==="기타") return [];
+  const aim = rate<0.5 ? 70 : 50, me = examId(exam), skip = new Set(taken||[]), per = {}, out = [];
+  pastItems(exam).filter(x=>x.area===a && x.key!==me && !skip.has(x.key))
+    .map(x=>({...x, score:(x.topic&&topics.includes(x.topic)?2:0) - Math.abs(x.ease-aim)/25 + (x.year-2021)*0.2 + x.month*0.01}))
+    .sort((x,y)=> y.score-x.score || x.n-y.n)
+    .some(x=>{ if((per[x.key]||0)<2){ per[x.key]=(per[x.key]||0)+1; out.push(x); } return out.length>=count; });
+  return out.sort((x,y)=> y.ease-x.ease || y.year-x.year || y.month-x.month || x.n-y.n);
+}
+const pastLabel = x=> `${x.year}년 ${x.month}월 ${x.n}번`;
+const missedTopics = (rows, area)=> rows.filter(r=>!r.correct && areaKey(r.area)===areaKey(area)).map(r=>r.topic).filter(Boolean);
+
 function severity(rate){ return rate < 0.5 ? "critical" : rate < 0.75 ? "watch" : "good"; }
 function sevLabel(rate){ return rate < 0.5 ? "집중 보완" : rate < 0.75 ? "점검 필요" : "안정"; }
 function fillClass(rate){ return rate < 0.5 ? "low" : rate < 0.75 ? "mid" : "high"; }
@@ -67770,6 +67827,10 @@ function entriesOf(students, exam){
   return students.filter(s=>Array.isArray(s.responses) && s.responses.length===exam.count)
     .map(s=>({s, e:exam, r:s.responses.map(x=>x===""?null:x)}));
 }
+/* 전국보다 정답률이 15%p 이상 낮은 문항 */
+function behindNation(st, na){
+  return !na ? [] : st.filter((o,i)=> na[i] && o.cnt>=10 && na[i].right-pct(o.rate)>=15).map(o=>({o, na:na[o.n-1], gap:na[o.n-1].right-pct(o.rate)})).sort((x,y)=>y.gap-x.gap);
+}
 const MARK = ["","①","②","③","④","⑤"];
 const markOf = (v,short)=> short ? String(v) : (MARK[v]||String(v));
 let itemSort = "rate";
@@ -67798,23 +67859,30 @@ function itemSection(ctx, ban){
 
   /* 수업에서 다시 볼 문항 */
   const hard = st.filter(o=>o.cnt && o.rate<0.5).sort((a,b)=>a.rate-b.rate), trap = st.filter(o=>o.trap && o.rate>=0.5);
-  const few = Math.min(...st.map(o=>o.cnt))<10;
+  const few = Math.min(...st.map(o=>o.cnt))<10, na = nationOf(exam), behind = behindNation(st, na), gapOf = {};
+  behind.forEach(x=>{ gapOf[x.o.n] = x.gap; });
   box.appendChild(el("div",{class:"diag "+(hard.length?"critical":"good")}, el("div",{class:"sev"}), el("div",{class:"grow"},
     el("h4",{},"수업에서 다시 볼 문항"),
     el("p",{}, hard.length ? `정답률 50% 미만 ${hard.length}문항: ${hard.slice(0,10).map(o=>o.n+"번("+pct(o.rate)+"%)").join(", ")}${hard.length>10?" 등":""}` : "정답률이 50% 미만인 문항은 없습니다."),
     trap.length ? el("p",{}, `한 오답에 30% 이상 몰린 문항: ${trap.map(o=>o.n+"번("+markOf(o.top.v,short[o.n-1])+")").join(", ")}`) : null,
     few ? el("p",{class:"muted"},"10명 미만인 문항이 있습니다. 한두 명의 답에도 비율이 크게 바뀌니 참고로만 보세요.") : null)));
 
+  if(na) box.appendChild(el("div",{class:"diag "+(behind.length?"watch":st.some(o=>o.cnt>=10)?"good":"")}, el("div",{class:"sev"}), el("div",{class:"grow"},
+    el("h4",{},"전국보다 많이 틀린 문항"),
+    el("p",{}, behind.length ? `정답률이 전국보다 15%p 이상 낮은 ${behind.length}문항: ${behind.slice(0,8).map(x=>`${x.o.n}번(우리 ${pct(x.o.rate)}%, 전국 ${nationText(x.na)})`).join(", ")}${behind.length>8?" 등":""}`
+      : st.some(o=>o.cnt>=10) ? "전국보다 15%p 이상 낮은 문항은 없습니다." : "답안이 10명 이상인 문항부터 비교합니다."),
+    el("p",{class:"muted"},"전국은 EBSi에서 채점한 학생들의 정답률입니다. 많이 틀린 15문항만 공개되어 나머지는 '몇 % 이상'으로 나옵니다."))));
   const bans = Array.from(new Set(all.map(x=>banOf(x.s.no)))).sort();
   const byBan = ban==="전체" && bans.length>1 ? bans.map(b=>({b, st:itemStats(exam, all.filter(x=>banOf(x.s.no)===b), common)})) : [];
   const rateText = o=> o.cnt ? pct(o.rate)+"%" : "—";
 
   const tblBox = el("div",{class:"scrollx"});
+  const gapAll = o=> na[o.n-1] && o.cnt ? na[o.n-1].right-pct(o.rate) : -999;
   const drawTable = ()=>{
-    const rows = st.slice().sort((a,b)=> itemSort==="rate" ? (a.rate??2)-(b.rate??2) || a.n-b.n : a.n-b.n);
+    const rows = st.slice().sort((a,b)=> itemSort==="rate" ? (a.rate??2)-(b.rate??2) || a.n-b.n : itemSort==="gap" && na ? gapAll(b)-gapAll(a) || a.n-b.n : a.n-b.n);
     tblBox.textContent="";
     tblBox.appendChild(el("table",{class:"tbl mx-items"},
-      el("thead",{}, el("tr",{}, ...["번호","영역","정답","정답률","학생들이 고른 답","많이 고른 오답","틀린 학생"].map(t=>el("th",{},t)))),
+      el("thead",{}, el("tr",{}, ...["번호","영역","정답","정답률",na&&"전국","학생들이 고른 답","많이 고른 오답","틀린 학생"].filter(Boolean).map(t=>el("th",{},t)))),
       el("tbody",{}, ...rows.map(o=>{
         const sh = short[o.n-1], dist = sh
           ? Object.entries(o.dist).sort((a,b)=>b[1]-a[1]).slice(0,4)
@@ -67825,6 +67893,7 @@ function itemSection(ctx, ban){
           el("td",{class:"num"}, o.key==="*" ? "모두" : markOf(o.key, sh)),
           el("td",{class:"mx-rate"}, el("span",{class:"mono"}, rateText(o)),
             el("div",{class:"bar-track"}, el("div",{class:"bar-fill "+fillClass(o.rate||0), style:`width:${o.cnt?pct(o.rate):0}%`}))),
+          na ? el("td",{class:"num", style:"white-space:nowrap"}, nationText(na[o.n-1]), gapOf[o.n] ? el("div",{}, el("span",{class:"pill warn"},"▼ "+gapOf[o.n]+"%p")) : null) : null,
           el("td",{}, el("div",{class:"mx-dist"}, ...dist.map(([v,n])=>el("span",{class: v===String(o.key)?"key":""}, markOf(v,sh)+" "+n)),
             o.blank ? el("span",{class:"none"}, "미입력 "+o.blank) : null)),
           el("td",{}, o.top ? `${markOf(o.top.v,sh)} ${o.top.cnt}명 (${pct(o.top.share)}%)` : "—",
@@ -67837,12 +67906,12 @@ function itemSection(ctx, ban){
   const sortBtn = (k,t)=>el("button",{class:"btn sm"+(itemSort===k?" primary":""), "aria-pressed":String(itemSort===k), onClick:e=>{
     itemSort=k; [...e.currentTarget.parentNode.children].forEach(b=>{ if(b.dataset.k){ const on=b.dataset.k===k; b.className="btn sm"+(on?" primary":""); b.setAttribute("aria-pressed",String(on)); } }); drawTable(); }, "data-k":k}, t);
   box.appendChild(el("div",{class:"card pad"},
-    el("div",{class:"row",style:"margin-bottom:12px"}, sortBtn("rate","많이 틀린 순"), sortBtn("n","번호 순"), el("span",{class:"grow"}),
+    el("div",{class:"row",style:"margin-bottom:12px"}, sortBtn("rate","많이 틀린 순"), sortBtn("n","번호 순"), na ? sortBtn("gap","전국보다 낮은 순") : null, el("span",{class:"grow"}),
       el("button",{class:"btn sm", onClick:()=>{
         if(!window.XLSX){ alert("엑셀 라이브러리를 불러오지 못했습니다. 새로고침한 뒤 다시 눌러 주세요."); return; }
         const wb = XLSX.utils.book_new();
-        const a = [["번호","영역","유형","정답","인원","맞은 학생","정답률(%)","①","②","③","④","⑤","미입력","많이 고른 오답","그 오답 인원"]]
-          .concat(st.map(o=>{ const sh=short[o.n-1]; return [o.n,o.area,o.topic,o.key==="*"?"모두 정답":o.key,o.cnt,o.right,o.cnt?pct(o.rate):""]
+        const a = [["번호","영역","유형","정답","인원","맞은 학생","정답률(%)","전국 정답률(%)","①","②","③","④","⑤","미입력","많이 고른 오답","그 오답 인원"]]
+          .concat(st.map(o=>{ const sh=short[o.n-1]; return [o.n,o.area,o.topic,o.key==="*"?"모두 정답":o.key,o.cnt,o.right,o.cnt?pct(o.rate):"", na&&na[o.n-1] ? (na[o.n-1].exact?na[o.n-1].right:na[o.n-1].right+" 이상") : ""]
             .concat([1,2,3,4,5].map(v=>sh?"":(o.dist[v]||0))).concat([o.blank, o.top?o.top.v:"", o.top?o.top.cnt:""]); }));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), "문항별 분석");
         if(byBan.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["번호","영역","전체"].concat(byBan.map(x=>banText(x.b)))]
@@ -67898,6 +67967,7 @@ function viewResult(root){
   const g = gradeAttempt(exam, cur.responses);
   const def = subjectDef(exam.grade, exam.subject, exam.year);
   const grade = def && def.abs && g.hasPoints ? absGrade(def.abs, g.raw) : null;
+  const est = g.hasPoints ? estGrade(exam, g.raw) : null;
 
   /* --- 요약 --- */
   const stats = el("div",{class:"stats"},
@@ -67910,6 +67980,9 @@ function viewResult(root){
     grade ? el("div",{class:"stat"}, el("div",{class:"k"},"절대평가 등급"),
       el("div",{class:"v"}, grade, el("small",{},"등급")),
       el("div",{class:"s"}, exam.subject==="영어"?"영어 절대평가 기준":"한국사 절대평가 기준")) : null,
+    est ? el("div",{class:"stat"}, el("div",{class:"k"},"예상 등급"),
+      el("div",{class:"v"}, est.text.replace("등급",""), el("small",{},"등급")),
+      el("div",{class:"s"}, roughCuts(exam) ? "입시기관 추정 등급컷 기준" : "등급컷 기준")) : null,
     el("div",{class:"stat"}, el("div",{class:"k"},"가장 약한 영역"),
       el("div",{class:"v", style:"font-size:19px; font-family:inherit; font-weight:600"}, g.areas[0] ? g.areas[0].area : "—"),
       el("div",{class:"s"}, g.areas[0] ? `정답률 ${pct(g.areas[0].rate)}% · ${g.areas[0].n}문항` : "")),
@@ -67952,7 +68025,9 @@ function viewResult(root){
       el("div",{}, el("h4",{},"모든 영역이 75% 이상입니다."),
         el("p",{},"이번 회차에서 뚜렷한 취약 영역은 없습니다. 틀린 문항의 오답 원인을 '몰라서 / 실수로 / 시간이 없어서'로 나눠 기록해두면 다음 회차에서 무엇을 지켜야 할지가 분명해집니다."))));
   }
+  const taken = S.attempts.map(a=>a.examId);
   weak.forEach(a=>{
+    const past = pastFor(exam, a.area, a.rate, missedTopics(g.rows, a.area), taken, 5);
     const isChronic = chronic.find(c=>c.area===a.area);
     const tips = coachFor(a.area);
     diagBox.appendChild(el("div",{class:"diag "+severity(a.rate)},
@@ -67963,9 +68038,14 @@ function viewResult(root){
           el("span",{class:"pill neutral mono"}, `${a.right}/${a.n} · ${pct(a.rate)}%`),
           isChronic ? el("span",{class:"pill no"}, `최근 ${isChronic.times}회 연속 취약`) : null),
         a.wrong.length ? el("p",{}, el("span",{class:"muted"},"틀린 문항 "), el("span",{class:"mono"}, a.wrong.join(", ")+"번")) : null,
-        el("ul",{}, ...tips.map(t=>el("li",{},t)))
+        el("ul",{}, ...tips.map(t=>el("li",{},t))),
+        past.length ? el("div",{class:"mx-past"}, el("b",{},"풀어 볼 기출"), el("span",{class:"small muted"}," 쉬운 것부터"),
+          el("div",{class:"mx-dist"}, ...past.map(x=>el("span",{title:x.topic}, pastLabel(x), x.na&&x.na.exact ? el("i",{}," 정답률 "+x.na.right+"%") : null)))) : null
       )));
   });
+  if(diagBox.querySelector(".mx-past")) diagBox.appendChild(el("div",{class:"row",style:"margin-top:12px"},
+    el("a",{class:"btn sm", href:ebsiLink(exam.grade), target:"_blank", rel:"noopener"},"EBSi에서 기출문제 찾기"),
+    el("span",{class:"small muted"}, `모두 ${exam.grade} ${exam.subject}${exam.option?" ("+exam.option+")":""} 문항입니다.`)));
   root.appendChild(el("section",{class:"block"},
     el("div",{class:"sec-head"}, el("h2",{},"무엇을 더 공부해야 하나"),
       el("p",{},"정답률이 낮은 영역부터, 이 영역에서 실제로 무엇이 문제인지와 함께.")),
@@ -68264,6 +68344,35 @@ function viewBank(root){
         })()
       ))));
 
+  /* 등급컷 */
+  if(!(def && def.abs)) root.appendChild(el("section",{class:"block"},
+    el("details",{class:"help"},
+      el("summary",{},"등급컷 입력하기 (예상 등급 계산용)"),
+      el("div",{class:"body"},
+        el("p",{},"1등급부터 8등급까지 원점수 컷 8개를 순서대로 적습니다. 추정치라 범위로 나온 컷은 91-92처럼 적고, 받은 학생이 없는 등급은 -로 적습니다."),
+        (()=>{
+          const inp = el("input",{type:"text", style:"width:100%", "aria-label":"1~8등급 원점수 컷", placeholder:"예: 91-92 84 76-77 62-63 42 22-23 12 10", value:String((KEYS[id]||{}).cuts||"").replace(/,/g," ")});
+          const pst = el("div",{class:"small muted", role:"status"});
+          const say = (t,c)=>{ pst.textContent=t; pst.style.color=`var(--${c})`; };
+          return el("div",{}, inp, el("div",{class:"row", style:"margin-top:10px"},
+            el("button",{class:"btn sm primary", onClick:async()=>{
+              const t = inp.value.trim().replace(/\s*[~–]\s*/g,"-").split(/[,\s]+/).filter(Boolean).join(","), c = parseCuts(t);
+              if(!booted){ say("⚠ 정답표를 아직 불러오지 못해 저장할 수 없습니다.","no"); return; }
+              if(!existing || !hasAnswers(existing)){ say("⚠ 정답을 먼저 등록하세요.","no"); return; }
+              if(t && !c){ say("⚠ 컷 8개를 높은 점수부터 적어 주세요.","no"); return; }
+              if(c && Math.max(...c.filter(Boolean).map(x=>x[1]))>def.total){ say(`⚠ 만점(${def.total}점)보다 높은 컷이 있습니다.`,"no"); return; }
+              say("저장하는 중…","ink3");
+              const K = KEYS[id]||{}, txt = a=>(a||[]).map(x=>x==null?"":String(x));
+              try{
+                const res = await callServer("saveKey",{key:id, answers:txt(existing.answers), points:txt(K.points), areas:K.areas||[], topics:K.topics||[], forms:K.forms||[], cuts:t});
+                if(!res.cuts){ say("⚠ 등급컷을 저장하려면 모의고사 Apps Script를 새 버전으로 배포해야 합니다.","no"); return; }
+                KEYS[id] = {...K, answers:existing.answers, cuts:t};
+                say(t ? "저장했습니다." : "직접 적은 등급컷을 지웠습니다.","ok");
+              }catch(e){ say("⚠ 저장하지 못했습니다. 다시 눌러 주세요.","no"); }
+            }},"등급컷 저장"), pst));
+        })()
+      ))));
+
   /* 등록 현황 */
   const list = Object.entries(S.bank).sort((a,b)=> (b[1].year-a[1].year)||(b[1].month-a[1].month));
   if(list.length){
@@ -68336,7 +68445,7 @@ function regrade(students, exam){
     const x = entriesOf([s], exam)[0]; if(!x) return s;
     const g = gradeAttempt(exam, x.r);
     return {...s, rate:pct(g.rate), areas:g.areas, weakArea:g.areas[0]?g.areas[0].area:"",
-      raw:g.hasPoints?g.raw:s.raw, total:g.hasPoints?g.totalPts:s.total, grade5:def&&def.abs&&g.hasPoints?absGrade(def.abs,g.raw):s.grade5};
+      raw:g.hasPoints?g.raw:s.raw, total:g.hasPoints?g.totalPts:s.total, grade5:def&&def.abs&&g.hasPoints?absGrade(def.abs,g.raw):s.grade5, est:g.hasPoints?estGrade(exam,g.raw):null};
   });
 }
 /* 다른 화면(학생 통합 보기·성적 요약)도 지금 정답표로 채점하도록 정답만 불러온다 */
@@ -68414,6 +68523,19 @@ function renderClassBody(wrap, res){
     wrap.appendChild(el("section",{class:"block"},
       el("div",{class:"sec-head"}, el("h2",{},"등급 분포")),
       el("div",{class:"card pad"}, bars)));
+  }
+
+  const ests = graded.length ? [] : list.filter(s=>s.est);
+  if(ests.length){
+    const n = Array(10).fill(0); ests.forEach(s=>{ n[s.est.worst]++; });
+    const top = Math.max(...n), split = ests.some(s=>s.est.best!==s.est.worst);
+    wrap.appendChild(el("section",{class:"block"},
+      el("div",{class:"sec-head"}, el("h2",{},"예상 등급 분포"), el("p",{}, `${ests.length}명 · ${roughCuts(res.exam) ? "입시기관 추정 등급컷 기준" : "등급컷 기준"}`)),
+      el("div",{class:"card pad"}, el("div",{class:"bars"}, ...[1,2,3,4,5,6,7,8,9].map(g=>el("div",{class:"bar-row"},
+        el("div",{class:"name"}, g+"등급"),
+        el("div",{class:"bar-track"}, el("div",{class:"bar-fill "+(g<=3?"high":g<=5?"mid":"low"), style:`width:${Math.round(n[g]/top*100)}%`})),
+        el("div",{class:"val"}, n[g]+"명")))),
+        roughCuts(res.exam) ? el("p",{class:"small muted",style:"margin:12px 0 0"}, "고3 국어·수학은 확정된 원점수 등급컷이 없어 추정치로 계산합니다. 실제 성적표와 다를 수 있습니다."+(split?" 두 등급에 걸친 학생은 낮은 등급으로 셌습니다.":"")) : null)));
   }
 
   wrap.appendChild(itemSection(res, classBan));
@@ -68499,7 +68621,7 @@ function reportCtx(res){
 function reportPage(c, s){
   const exam = c.exam, g = gradeAttempt(exam, entriesOf([s], exam)[0].r), b = c.ban[banOf(s.no)]||{areas:{}};
   const num = (v,u)=> v==null ? "—" : v+u;
-  const gr = c.def&&c.def.abs&&g.hasPoints ? absGrade(c.def.abs,g.raw) : null;
+  const gr = c.def&&c.def.abs&&g.hasPoints ? absGrade(c.def.abs,g.raw) : null, est = g.hasPoints ? estGrade(exam,g.raw) : null;
   const round = x=>Math.round(x*10)/10;
   const box = (k,v,t)=>`<div class="bx"><span>${esc(k)}</span><b>${esc(v)}</b><i>${esc(t||"")}</i></div>`;
   const show = (v,i)=> v==null||v==="" ? "빈칸" : markOf(v, c.short[i]);
@@ -68512,11 +68634,11 @@ function reportPage(c, s){
     return `<tr><td class="l">${esc(a.area)}</td><td>${a.right} / ${a.n}</td><td class="bar"><div><u style="width:${m}%"></u></div></td><td><b>${m}%</b></td><td>${num(v,"%")}</td><td>${num(w,"%")}</td></tr>`; }).join("");
   const weak = mine.filter(a=>a.rate<0.75).slice(0,2);
   return `<section class="pg"><header><h1>모의고사 개인별 결과지</h1><p>${esc(examLabel(exam))}</p><div class="who">${esc(s.no)} <b>${esc(s.name)}</b></div></header>
-<div class="row">${box("맞은 문항", g.right+" / "+g.scoredCount, g.blanks?"빈칸 "+g.blanks+"개":"")}${g.hasPoints?box("원점수", String(round(g.raw)), "만점 "+round(g.totalPts)+"점"):""}${gr!=null?box("등급", gr+"등급","원점수 기준"):""}${box("정답률", pct(g.rate)+"%","")}${box("반 평균", num(b.mean,"%"),"정답률")}${box("전체 평균", num(c.mean,"%"),"정답률")}</div>
+<div class="row">${box("맞은 문항", g.right+" / "+g.scoredCount, g.blanks?"빈칸 "+g.blanks+"개":"")}${g.hasPoints?box("원점수", String(round(g.raw)), "만점 "+round(g.totalPts)+"점"):""}${gr!=null?box("등급", gr+"등급","원점수 기준"):""}${est?box("예상 등급", est.text, roughCuts(exam)?"추정 등급컷 기준":"등급컷 기준"):""}${box("정답률", pct(g.rate)+"%","")}${box("반 평균", num(b.mean,"%"),"정답률")}${box("전체 평균", num(c.mean,"%"),"정답률")}</div>
 <h2>문항별 결과</h2><div class="grid">${cells}</div><p class="tip">○는 맞은 문항, 굵은 테두리는 틀린 문항입니다(내 답 → 정답).</p>
 <h2>영역별 정답률</h2><table><thead><tr><th class="l">영역</th><th>맞은 문항</th><th class="l">내 정답률</th><th></th><th>반 평균</th><th>전체 평균</th></tr></thead><tbody>${areas}</tbody></table>
 ${wrong.length?`<h2>먼저 다시 볼 문항</h2><table><thead><tr><th>번호</th><th class="l">영역</th><th class="l">내용</th><th>내 답</th><th>정답</th><th>전체 정답률</th></tr></thead><tbody>${wrong.slice(0, mine.length>6?5:7).map(({r,o})=>`<tr><td>${r.n}</td><td class="l">${esc(r.area)}</td><td class="l">${esc(r.topic||"")}</td><td>${esc(show(r.given,r.n-1))}</td><td>${esc(keyOf(r.key,r.n-1))}</td><td>${o.cnt>=5?pct(o.rate)+"%":"—"}</td></tr>`).join("")}</tbody></table><p class="tip">틀린 문항 중 다른 학생들이 많이 맞힌 순서입니다.</p>`:""}
-${weak.length?`<h2>공부 방향</h2><ul>${weak.map(a=>`<li><b>${esc(a.area)}</b> ${esc(coachFor(a.area)[0]||"")}</li>`).join("")}</ul>`:""}
+${weak.length?`<h2>공부 방향</h2><ul>${weak.map(a=>`<li><b>${esc(a.area)}</b> ${esc(coachFor(a.area)[0]||"")}${(x=>x.length?`<br>풀어 볼 기출: ${esc(x.map(pastLabel).join(", "))}`:"")(pastFor(exam, a.area, a.rate, missedTopics(g.rows, a.area), null, 4))}</li>`).join("")}</ul>${weak.some(a=>pastFor(exam, a.area, a.rate, [], null, 1).length)?`<p class="tip">기출은 모두 ${esc(exam.grade+" "+exam.subject+(exam.option?"("+exam.option+")":""))} 문항이며 EBSi에서 내려받을 수 있습니다.</p>`:""}`:""}
 <footer>메모</footer></section>`;
 }
 const REPORT_CSS = `@page{size:A4;margin:11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -68590,7 +68712,7 @@ function studentSection(res, list){
           chk.twice[k] ? el("div",{}, el("span",{class:"pill warn"}, "기록 "+chk.twice[k].length+"개: "+chk.twice[k].join(", "))) : null),
         el("td",{class:"num"}, s.rate==null? "—" : s.rate+"%"),
         el("td",{class:"num"}, s.raw==null? "—" : (s.raw + (s.total!=null? "/"+s.total : ""))),
-        el("td",{class:"num"}, s.grade5==null? "—" : s.grade5),
+        el("td",{class:"num"}, s.grade5!=null ? s.grade5 : s.est ? el("span",{class:"muted"},"예상 "+s.est.text.replace("등급","")) : "—"),
         el("td",{}, s.weakArea||"—"));
     })));
   sync();
