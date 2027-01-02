@@ -1094,6 +1094,29 @@
     .asch-ev.term{color:#2f6fd9;font-weight:600;}
     .asch-ev.eval{color:#8b5cf6;}
     @media(max-width:560px){ .asch-date{width:3.8rem;} }
+    .asch-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 .8rem;max-width:1040px;}
+    .asch-bar h2{margin:0 .3rem;font-size:1.2rem;min-width:8.2rem;text-align:center;color:var(--text-primary);}
+    .asch-b{border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-primary);font:inherit;font-size:.88rem;padding:.4rem .8rem;cursor:pointer;}
+    .asch-b:hover:not(:disabled){background:var(--card-hover);} .asch-b:disabled{opacity:.4;cursor:default;}
+    .asch-b.on{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff;}
+    .asch-view{margin-left:auto;display:flex;gap:.3rem;}
+    .asch-cal{max-width:1040px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--panel-border);border-radius:12px;overflow:hidden;background:var(--panel-border);gap:1px;}
+    .asch-wd{padding:.45rem 0;text-align:center;font-size:.84rem;font-weight:700;color:var(--text-secondary);background:var(--card-hover);}
+    .asch-c{min-height:98px;padding:.4rem;background:var(--panel-bg);box-sizing:border-box;min-width:0;}
+    .asch-c.out{background:var(--card-hover);}
+    .asch-n{display:inline-block;min-width:1.55rem;line-height:1.55rem;text-align:center;font-size:.86rem;font-weight:600;color:var(--text-primary);border-radius:999px;font-variant-numeric:tabular-nums;}
+    .asch-sun .asch-n,.asch-wd.asch-sun,.asch-c.off .asch-n{color:#d9534f;} .asch-sat .asch-n,.asch-wd.asch-sat{color:#2f6fd9;}
+    .asch-c.today .asch-n{background:var(--accent-primary);color:#fff;}
+    .asch-t{margin-top:.25rem;padding:.2rem .4rem;border-left:3px solid var(--text-secondary);border-radius:4px;background:var(--card-hover);color:var(--text-primary);font-size:.8rem;line-height:1.4;overflow-wrap:anywhere;}
+    .asch-t.exam,.asch-k.exam i{border-color:#d9534f;} .asch-t.holiday,.asch-k.holiday i{border-color:#e67e22;} .asch-t.term,.asch-k.term i{border-color:#2f6fd9;} .asch-t.eval,.asch-k.eval i{border-color:#8b5cf6;}
+    .asch-keys{display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:.7rem 0 1rem;font-size:.82rem;color:var(--text-secondary);}
+    .asch-k i{display:inline-block;height:.8rem;margin-right:.35rem;border-left:4px solid var(--text-secondary);border-radius:2px;vertical-align:-.1rem;}
+    .asch-mlist{display:none;}
+    @media(max-width:700px){
+      .asch-c{min-height:50px;padding:.2rem;text-align:center;} .asch-t{height:5px;margin-top:3px;padding:0;border:0;border-radius:3px;font-size:0;background:var(--text-secondary);}
+      .asch-t.exam{background:#d9534f;} .asch-t.holiday{background:#e67e22;} .asch-t.term{background:#2f6fd9;} .asch-t.eval{background:#8b5cf6;}
+      .asch-mlist{display:block;} .asch-view{margin-left:0;} .asch-bar h2{min-width:7rem;font-size:1.08rem;}
+    }
 
     /* 교육과정 · 학년별 교육과정 확인하기 */
     .gc-seg{display:inline-flex;gap:.25rem;background:var(--card-hover);border:1px solid var(--panel-border);border-radius:10px;padding:.25rem;margin-bottom:.9rem;flex-wrap:wrap;}
@@ -64987,7 +65010,7 @@ if (EMBEDDED) {
       {k:'gicho_survey_v1',label:'기초 조사서'},
       {k:'student_accounts_v1',label:'학생 계정'},
       {k:'site_links',label:'진학 사이트 모음'},
-      {k:'academic_schedule',label:'대입 주요일정'},
+      {k:'academic_schedule',label:'학사일정'},
       {k:'curriculum',label:'교육과정'}
     ];
     const PERGRADE=[
@@ -65068,7 +65091,7 @@ if (EMBEDDED) {
         '<div class="br">'+
           '<div class="br-card">'+
             '<h3>💾 백업 — 파일로 내보내기</h3>'+
-            '<p>지금까지 입력한 <b>모든 공용 데이터</b>(명렬표·야자/방과후 출결·지원현황·상담기록·상담일정·내신·기초조사서·대입 주요일정·교육과정)와 <b>학년부 일정</b>을 파일 하나로 내려받습니다. 안전한 곳(개인 드라이브 등)에 보관하세요.</p>'+
+            '<p>지금까지 입력한 <b>모든 공용 데이터</b>(명렬표·야자/방과후 출결·지원현황·상담기록·상담일정·내신·기초조사서·학사일정·교육과정)와 <b>학년부 일정</b>을 파일 하나로 내려받습니다. 안전한 곳(개인 드라이브 등)에 보관하세요.</p>'+
             '<button class="br-btn" id="br-export">📥 백업 파일 내려받기</button>'+
             '<div class="br-msg" id="br-exmsg"></div>'+
           '</div>'+
@@ -67898,7 +67921,7 @@ return { render: open };
   const AcademicSchedule = (function(){
     const API='/api/calendar';
     const KEY='academic_schedule';
-    let busy=false;
+    let busy=false, view='cal', month='';   // view: 달력(cal) | 목록(list), month: 'YYYY-MM'
     const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
     function api(params, body){
@@ -67978,7 +68001,7 @@ return { render: open };
       content.innerHTML=`
         <div class="crumb">업무 · ${esc(group.group)}</div>
         <h1 class="page-title">학사일정</h1>
-        <p class="page-desc">학사일정(.hwpx) 파일을 올리면 내용을 분석해 월별로 정리하고, 링크를 가진 모든 선생님에게 공유됩니다.</p>
+        <p class="page-desc">학사일정(.hwpx) 파일을 올리면 내용을 분석해 달력으로 보여 주고, 링크를 가진 모든 선생님에게 공유됩니다.</p>
         <div class="asch-up" id="asch-up">
           <input type="file" id="asch-file" accept=".hwpx" style="display:none;">
           <div class="asch-up-ico">📅</div>
@@ -68042,7 +68065,7 @@ return { render: open };
           <span class="asch-chip">총 ${evs.length}건</span>
           <span class="asch-chip">반영: ${esc(fmtTime(data.reflectedAt))}</span>
         </div>`;
-      const sections=Object.keys(groups).sort().map(k=>{
+      const section=k=>{
         const [y,m]=k.split('-');
         const rows=groups[k].map(e=>{
           const d=+e.date.slice(8,10);
@@ -68052,8 +68075,31 @@ return { render: open };
           </div>`;
         }).join('');
         return `<section class="asch-month"><div class="asch-mhd">${+y}년 ${+m}월</div>${rows}</section>`;
-      }).join('');
-      body.innerHTML=meta+sections;
+      };
+      const keys=Object.keys(groups).sort(), first=keys[0], last=keys[keys.length-1], now=ymd(new Date());
+      const fit=k=>k<first?first:k>last?last:k;      // 일정이 있는 기간 안으로
+      month=fit(month||now.slice(0,7));
+      const paint=()=>{
+        const tab=(v,n)=>`<button type="button" class="asch-b${view===v?' on':''}" data-v="${v}" aria-pressed="${view===v}">${n}</button>`;
+        const [y,m]=month.split('-').map(Number);
+        body.innerHTML=meta+`<div class="asch-bar">${view==='cal'?`<button type="button" class="asch-b" data-go="${addMonth(month,-1)}" aria-label="이전 달"${month===first?' disabled':''}>◀</button><h2 aria-live="polite">${y}년 ${m}월</h2><button type="button" class="asch-b" data-go="${addMonth(month,1)}" aria-label="다음 달"${month===last?' disabled':''}>▶</button>${now.slice(0,7)===fit(now.slice(0,7))?`<button type="button" class="asch-b" data-go="${now.slice(0,7)}">이번 달</button>`:''}`:''}<div class="asch-view">${tab('cal','달력')}${tab('list','목록')}</div></div>`
+          +(view==='cal' ? calendar(month,groups[month]||[],now)+`<div class="asch-mlist">${groups[month]?section(month):'<div class="asch-empty">이 달에는 일정이 없습니다.</div>'}</div>` : keys.map(section).join(''));
+        body.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ month=fit(b.dataset.go); paint(); });
+        body.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ view=b.dataset.v; paint(); });
+      };
+      paint();
+    }
+    const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    function addMonth(k,n){ const [y,m]=k.split('-').map(Number); return ymd(new Date(y,m-1+n,1)).slice(0,7); }
+    function calendar(k,evs,now){
+      const [y,m]=k.split('-').map(Number), lead=new Date(y,m-1,1).getDay(), days=new Date(y,m,0).getDate(), W=['일','월','화','수','목','금','토'];
+      const wk=i=>i===0?' asch-sun':i===6?' asch-sat':'', blank='<div class="asch-c out"></div>';
+      let h=W.map((n,i)=>`<div class="asch-wd${wk(i)}">${n}</div>`).join('')+blank.repeat(lead);
+      for(let d=1;d<=days;d++){
+        const date=k+'-'+String(d).padStart(2,'0'), l=evs.filter(e=>e.date===date);
+        h+=`<div class="asch-c${wk((lead+d-1)%7)}${date===now?' today':''}${l.some(e=>catOf(e.content)==='holiday')?' off':''}"><span class="asch-n">${d}</span>${l.map(e=>`<div class="asch-t ${catOf(e.content)}">${esc(e.content)}</div>`).join('')}</div>`;
+      }
+      return `<div class="asch-cal">${h+blank.repeat((7-(lead+days)%7)%7)}</div><div class="asch-keys">${[['exam','고사·수능'],['eval','평가'],['term','입학·방학·졸업'],['holiday','휴일'],['etc','그 밖의 일정']].map(x=>`<span class="asch-k ${x[0]}"><i></i>${x[1]}</span>`).join('')}</div>`;
     }
 
     return { render };
